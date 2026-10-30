@@ -1,0 +1,98 @@
+# AGENTS.md
+
+Panduan untuk AI coding agent di repo ini. Baca ini dulu sebelum mengubah kode.
+
+## Proyek
+
+Dashboard **CTQ Audit** (RQC + TQC) untuk lini produksi sepatu. Menggantikan Looker Studio + AppSheet.
+Satu aplikasi Laravel (monorepo):
+
+- **Filament** `/admin` — admin, setup CTQ, input RQC, impor TQC.
+- **Inertia + Vue** `/` — dashboard auditor (RQC, TQC, gabungan).
+
+Dokumen acuan ada di `docs/`:
+
+- `docs/prd/` — PRD (sumber kebutuhan)
+- `docs/database/` — skema 16 tabel (HTML)
+- `docs/decisions/` — keputusan yang sudah dikunci
+
+Jangan ubah keputusan di `docs/decisions/` tanpa persetujuan user.
+
+## Stack
+
+- PHP 8.3, Laravel 12
+- Filament 4
+- Inertia 2 + Vue 3 + Vite 7 + Tailwind 3
+- MySQL (`ctq_audit`); jangan kembali ke SQLite
+- ECharts (`vue-echarts`) untuk dashboard
+- `phpoffice/phpspreadsheet` untuk impor XLS
+- `spatie/laravel-activitylog` untuk log aktivitas
+- Sanctum **tidak dipakai** (sudah dihapus)
+
+## Perintah
+
+```bash
+composer dev          # serve + queue + pail + vite
+npm run dev           # vite saja
+php artisan serve     # server saja
+php artisan test      # test suite
+./vendor/bin/pint     # format PHP
+php artisan migrate
+php artisan make:filament-resource Nama --generate
+php artisan make:filament-user
+```
+
+## Arsitektur
+
+- Model di `app/Models`, migration di `database/migrations`, seeder di `database/seeders`.
+- Filament resource di `app/Filament/Resources`, page di `app/Filament/Pages`, widget di `app/Filament/Widgets`.
+- Panel config: `app/Providers/Filament/AdminPanelProvider.php`.
+- Halaman Vue di `resources/js/Pages`, komponen di `resources/js/Components`, layout di `resources/js/Layouts`.
+- Route web di `routes/web.php`; controller di `app/Http/Controllers`.
+- Jangan edit `vendor/` atau `node_modules/`.
+- Jangan tambah paket tanpa alasan jelas; cek `docs/decisions` dulu.
+
+## Auth & role
+
+- Login satu field: **NIK atau email** (Filament dan Vue `/login`).
+- `users.nik` unik, `email` tetap ada, ada `is_active`.
+- Role: `roving`, `admin`, `pembaca`.
+- `pembaca` = read-only (tanpa create/edit/delete).
+- Akses Filament: semua role (menu mengikuti role).
+- Akses dashboard Vue: `admin` + `pembaca`.
+
+## Aturan domain (jangan diubah tanpa keputusan baru)
+
+- RQC: input roving, sampel **20 per sesi**, **40 per hari per area**.
+- RQC defect rate area = **total defect area / 20** per sesi.
+- TQC: penyebut **960 per cell per hari** (`tqc_daily_checks`), bukan dari kolom `qty_check` file.
+- Pass rate = `1 − defect / sampel`. Jangan rata-ratakan persentase harian.
+- Agregasi mingguan/bulanan: jumlahkan defect & sampel dulu, baru hitung.
+- Master pass rate = `(RQC + TQC) / 2` (50:50).
+- Gabungan pass rate = `1 − (defect RQC + defect TQC) / (sampel RQC + sampel TQC)`.
+- Defect rate = `1 − pass rate`.
+- Ambang: harian **20%**, mingguan **5%**.
+- Minggu = **Senin–Jumat**; data Sabtu diabaikan dari mingguan.
+- Cell bisa berganti model antar hari.
+
+## Impor
+
+- Trial: **CSV**. XLS dinormalisasi manual → CSV.
+- CSV: BOM UTF-8 + CRLF, bulan Indonesia (`02 Januari 2026`).
+- Kolom 14 tanpa judul = `defect_code`; kolom 15 = qty defect; kolom 16 `qty_check` diabaikan untuk penyebut.
+- PO alfanumerik (`902069753`, `MTF-0046039874`) — jangan buang karakter non-digit.
+- Impor harus idempoten + preview + log baris gagal.
+- Jangan commit file CSV/XLS produksi (lihat `docs/imports/.gitignore`).
+
+## Konvensi kode
+
+- PHP: ikuti gaya Laravel + Pint.
+- Vue: `<script setup>`, Composition API.
+- Tailwind v3 (bukan v4).
+- Validasi di Form Request / Filament schema, bukan di controller saja.
+- Query agregasi dashboard pakai query builder/eloquent, index tanggal + cell + model.
+- UI & pesan boleh bahasa Indonesia.
+
+## Status
+
+Fase F0 (fondasi: MySQL, auth NIK/email, role, dependency) belum dieksekusi.
