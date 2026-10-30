@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\UserRole;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,17 +19,42 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_users_can_authenticate_using_email(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $response = $this->post('/login', [
             'email' => $user->email,
             'password' => 'password',
         ]);
 
-        $this->assertAuthenticated();
+        $this->assertAuthenticatedAs($user);
         $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    public function test_users_can_authenticate_using_nik(): void
+    {
+        $user = User::factory()->admin()->create(['nik' => '264168']);
+
+        $response = $this->post('/login', [
+            'email' => '264168',
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($user);
+        $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    public function test_inactive_users_can_not_authenticate(): void
+    {
+        $user = User::factory()->inactive()->create();
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertGuest();
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
@@ -40,6 +67,41 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertGuest();
+    }
+
+    public function test_admin_can_access_filament_panel(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Admin]);
+
+        $this->assertTrue($user->canAccessPanel(Filament::getPanel('admin')));
+    }
+
+    public function test_inactive_user_can_not_access_filament_panel(): void
+    {
+        $user = User::factory()->inactive()->admin()->create();
+
+        $this->assertFalse($user->canAccessPanel(Filament::getPanel('admin')));
+    }
+
+    public function test_only_admin_and_pembaca_can_access_dashboard(): void
+    {
+        $this->assertTrue(User::factory()->admin()->create()->canAccessDashboard());
+        $this->assertTrue(User::factory()->pembaca()->create()->canAccessDashboard());
+        $this->assertFalse(User::factory()->create()->canAccessDashboard());
+    }
+
+    public function test_roving_user_can_not_open_the_dashboard(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/dashboard')->assertForbidden();
+    }
+
+    public function test_pembaca_can_open_the_dashboard(): void
+    {
+        $user = User::factory()->pembaca()->create();
+
+        $this->actingAs($user)->get('/dashboard')->assertOk();
     }
 
     public function test_users_can_logout(): void

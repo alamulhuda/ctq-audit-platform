@@ -28,7 +28,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ];
     }
@@ -36,13 +36,26 @@ class LoginRequest extends FormRequest
     /**
      * Attempt to authenticate the request's credentials.
      *
+     * The `email` field accepts either an email address or a NIK.
+     *
      * @throws ValidationException
      */
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $credentials = [
+            $this->credentialsKey() => $this->credentialsValue(),
+            'password' => $this->string('password')->toString(),
+        ];
+
+        $authenticated = Auth::attemptWhen(
+            $credentials,
+            fn ($user): bool => (bool) $user->is_active,
+            $this->boolean('remember'),
+        );
+
+        if (! $authenticated) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -51,6 +64,16 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+    }
+
+    protected function credentialsKey(): string
+    {
+        return filter_var($this->credentialsValue(), FILTER_VALIDATE_EMAIL) ? 'email' : 'nik';
+    }
+
+    protected function credentialsValue(): string
+    {
+        return trim($this->string('email')->toString());
     }
 
     /**

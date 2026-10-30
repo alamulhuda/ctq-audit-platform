@@ -33,7 +33,11 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        $default = $request->user()->canAccessDashboard()
+            ? route('dashboard', absolute: false)
+            : route('filament.admin.pages.dashboard', absolute: false);
+
+        return redirect()->intended($default);
     }
 
     /**
