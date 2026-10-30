@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skema database CTQ audit</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#5d6670;--bd:#dfe3e8;--a0:#5d6670;--a1:#0f766e;--a2:#6d28d9;--pkb:#fef3c7;--pkt:#92400e;--fkb:#dbeafe;--fkt:#1e40af;--ukb:#dcfce7;--ukt:#166534}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1d2125;--tx:#e8eaed;--mu:#9aa3ad;--bd:#31373d;--a0:#9aa3ad;--a1:#2dd4bf;--a2:#a78bfa;--pkb:#422006;--pkt:#fcd34d;--fkb:#172554;--fkt:#93c5fd;--ukb:#052e16;--ukt:#86efac}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1d2125;--tx:#e8eaed;--mu:#9aa3ad;--bd:#31373d;--a0:#9aa3ad;--a1:#2dd4bf;--a2:#a78bfa;--pkb:#422006;--pkt:#fcd34d;--fkb:#172554;--fkt:#93c5fd;--ukb:#052e16;--ukt:#86efac}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+p{color:var(--mu);margin:0;max-width:78ch}
+h2{font-size:16px;font-weight:500;margin:26px 0 10px}
+h2 small{color:var(--mu);font-weight:400;font-size:13px;margin-left:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+.card{background:var(--card);border:1px solid var(--bd);border-top:3px solid var(--a);border-radius:8px;padding:10px 12px}
+.g0{--a:var(--a0)}.g1{--a:var(--a1)}.g2{--a:var(--a2)}
+.card:target{outline:2px solid var(--a)}
+h3{font:500 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 6px;color:var(--a)}
+.t{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+td{padding:3px 8px 3px 0;vertical-align:top;border-top:1px solid var(--bd)}
+.c{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+.y,.x{color:var(--mu)}
+.y{white-space:nowrap}
+b{font:500 10px system-ui,sans-serif;padding:1px 4px;border-radius:3px;margin-right:2px}
+.PK{background:var(--pkb);color:var(--pkt)}
+.FK{background:var(--fkb);color:var(--fkt)}
+.UK{background:var(--ukb);color:var(--ukt)}
+a{color:inherit;text-decoration:underline dotted}
+</style></head>
+<body><main>
+<h1>Skema database CTQ audit</h1>
+<p id="s"></p>
+<div id="app"></div>
+</main>
+<script>
+const R={user:'users',model:'models',area:'areas',cell:'cells',ctq_type:'ctq_types',model_process:'model_processes',process_defect:'process_defects',purchase_order:'purchase_orders',rqc_inspection:'rqc_inspections',rqc_item:'rqc_items',tqc_import:'tqc_imports',tqc_inspection:'tqc_inspections'};
+const G=[
+['Master dan setup','dikelola di Filament',[
+['users',[['id','bigint','PK'],['nik','string','UK'],['name','string'],['email','string','','untuk login'],['password','string'],['role','string','','roving, admin, atau pembaca'],['is_active','bool']]],
+['models',[['id','bigint','PK'],['name','string','UK']]],
+['areas',[['id','bigint','PK'],['name','string','UK']]],
+['cells',[['id','bigint','PK'],['name','string','','unik bersama factory'],['factory','string','','boleh kosong']]],
+['ctq_types',[['id','bigint','PK'],['name','string','UK']]],
+['purchase_orders',[['id','bigint','PK'],['po_number','string','UK','tanpa nol di depan'],['pwi_no','string','','asumsi satu per PO'],['model_id','bigint','FK'],['article','string'],['qty_order','int'],['destination','string','','dari TQC, boleh kosong']]],
+['model_processes',[['id','bigint','PK'],['model_id','bigint','FK'],['area_id','bigint','FK'],['name','string','','unik bersama model dan area'],['ctq_type_id','bigint','FK'],['qty_check_default','int','','bawaan 20'],['sort_order','int'],['is_active','bool','','nonaktifkan, jangan hapus']]],
+['process_defects',[['id','bigint','PK'],['model_process_id','bigint','FK'],['name','string','','unik bersama proses'],['sort_order','int'],['is_active','bool','','nonaktifkan, jangan hapus']]],
+['settings',[['key','string','PK'],['value','json','','batas defect, rentang bawaan, bobot master, definisi minggu']]]
+]],
+['RQC','input roving lewat Filament',[
+['rqc_inspections',[['id','bigint','PK'],['user_id','bigint','FK','roving'],['inspected_date','date'],['checking_time','string','','MORNING atau AFTERNOON'],['cell_id','bigint','FK'],['model_id','bigint','FK'],['purchase_order_id','bigint','FK'],['area_id','bigint','FK','satu pengecekan satu area'],['note','text','','opsional']]],
+['rqc_items',[['id','bigint','PK'],['rqc_inspection_id','bigint','FK','unik bersama model_process_id'],['model_process_id','bigint','FK'],['ctq_type_id','bigint','FK','salinan dari setup'],['qty_check','int'],['qty_defect','int','','dihitung otomatis'],['photo','string'],['action_plan','text'],['photo_action_plan','string'],['stop_line_duration','string'],['root_cause','text'],['corrective','text']]],
+['rqc_item_defects',[['id','bigint','PK'],['rqc_item_id','bigint','FK'],['process_defect_id','bigint','FK'],['qty','int']]]
+]],
+['TQC','impor file xls dari ERP',[
+['tqc_imports',[['id','bigint','PK'],['user_id','bigint','FK','pengunggah'],['file_name','string'],['rows_read','int'],['status','string'],['imported_at','datetime']]],
+['tqc_inspections',[['id','bigint','PK'],['tqc_import_id','bigint','FK'],['inspected_date','date','','unik bersama jam, cell, PO, seq, PWI'],['time_start','time'],['time_end','time'],['cell_id','bigint','FK'],['purchase_order_id','bigint','FK'],['seq','int'],['category','string','','contoh Assembly']]],
+['tqc_defects',[['id','bigint','PK'],['tqc_inspection_id','bigint','FK','unik bersama tipe dan defect name'],['type','string'],['defect_name','string'],['ctq_type_id','bigint','FK'],['defect_code','string','','kolom tanpa judul'],['qty','int']]],
+['tqc_daily_checks',[['id','bigint','PK'],['check_date','date','','unik bersama cell dan model'],['cell_id','bigint','FK'],['model_id','bigint','FK'],['target_per_hour','int','','bawaan 120'],['hours','int','','bawaan 8'],['qty_check','int','','target_per_hour x hours, bawaan 960'],['origin','string','','file atau manual']]]
+]]
+];
+const app=document.getElementById('app');let n=0;
+G.forEach(([g,d,ts],i)=>{
+const s=document.createElement('section');
+s.innerHTML='<h2>'+g+'<small>'+ts.length+' tabel, '+d+'</small></h2>';
+const grid=document.createElement('div');grid.className='grid';
+ts.forEach(([name,cols])=>{
+n++;
+const c=document.createElement('article');c.id='t-'+name;c.className='card g'+i;
+c.innerHTML='<h3>'+name+'</h3><div class="t"><table>'+cols.map(([a,b,k='',x=''])=>{
+const ref=k.includes('FK')?R[a.slice(0,-3)]:'';
+const bd=k?k.split(',').map(v=>'<b class="'+v+'">'+v+'</b>').join(''):'';
+let note=ref?'<a href="#t-'+ref+'">ke '+ref+'</a>'+(x?' ('+x+')':''):x;
+return '<tr><td class="c">'+a+'</td><td class="y">'+b+'</td><td>'+bd+'</td><td class="x">'+note+'</td></tr>';
+}).join('')+'</table></div>';
+grid.appendChild(c);
+});
+s.appendChild(grid);app.appendChild(s);
+});
+document.getElementById('s').textContent='Satu database dengan '+n+' tabel. PK kunci utama, FK kunci asing (klik nama tabelnya untuk melompat), UK unik. v_quality_daily adalah view gabungan RQC dan TQC, bukan tabel.';
+</script>
+</body></html>
