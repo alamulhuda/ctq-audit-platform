@@ -95,4 +95,5 @@ php artisan make:filament-user
 
 ## Status
 
-Fase F0 (fondasi: MySQL, auth NIK/email, role, dependency) belum dieksekusi.
+- **F0 selesai**: MySQL `ctq_audit`, auth NIK/email (Filament + Breeze), role, middleware dashboard, dependency (ECharts, PhpSpreadsheet, ActivityLog) terpasang. Test memakai MySQL `ctq_audit_test`.
+- Berikutnya: **F1** master + Setup CTQ.
