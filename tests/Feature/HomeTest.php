@@ -42,4 +42,21 @@ class HomeTest extends TestCase
             ->get('/')
             ->assertRedirect(route('filament.admin.pages.dashboard'));
     }
+
+    public function test_shared_auth_user_only_exposes_needed_fields(): void
+    {
+        $user = User::factory()->admin()->create();
+
+        $this->actingAs($user)
+            ->get('/')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.id', $user->id)
+                ->where('auth.user.name', $user->name)
+                ->where('auth.user.email', $user->email)
+                ->where('auth.user.role', 'admin')
+                ->where('auth.user.is_admin', true)
+                ->missing('auth.user.nik')
+                ->missing('auth.user.password')
+            );
+    }
 }

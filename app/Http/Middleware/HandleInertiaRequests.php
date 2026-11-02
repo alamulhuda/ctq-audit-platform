@@ -32,7 +32,17 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                // Hanya field yang dipakai frontend. Jangan kirim seluruh model
+                // (nik, is_active, dsb) ke browser.
+                'user' => fn () => $request->user()
+                    ? [
+                        'id' => $request->user()->id,
+                        'name' => $request->user()->name,
+                        'email' => $request->user()->email,
+                        'role' => $request->user()->role->value,
+                        'is_admin' => $request->user()->isAdmin(),
+                    ]
+                    : null,
             ],
         ];
     }
