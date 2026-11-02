@@ -28,6 +28,14 @@ class RqcInspectionService
                 ]);
             }
 
+            $selectedModelId = $data['model_id'] ?? null;
+
+            if (filled($selectedModelId) && (int) $selectedModelId !== (int) $purchaseOrder->model_id) {
+                throw ValidationException::withMessages([
+                    'purchase_order_id' => 'PO tidak sesuai dengan model yang dipilih.',
+                ]);
+            }
+
             $areaId = (int) ($data['area_id'] ?? 0);
 
             if (! Area::query()->whereKey($areaId)->exists()) {

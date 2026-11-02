@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\RqcInspections\Schemas;
 
 use App\Models\CtqType;
+use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
@@ -49,35 +50,64 @@ class RqcInspectionForm
                             ->searchable()
                             ->preload()
                             ->required(),
+                        Select::make('model_id')
+                            ->label('Model')
+                            ->options(fn (): array => ProductionModel::query()
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function (Set $set): void {
+                                $set('purchase_order_id', null);
+                                $set('items', []);
+                            }),
                         Select::make('purchase_order_id')
                             ->label('PO')
-                            ->options(fn (): array => PurchaseOrder::query()
-                                ->with('model')
-                                ->orderBy('po_number')
-                                ->get()
-                                ->mapWithKeys(fn (PurchaseOrder $purchaseOrder): array => [
-                                    $purchaseOrder->getKey() => trim("{$purchaseOrder->po_number} — {$purchaseOrder->model?->name}"),
-                                ])
-                                ->all())
                             ->searchable()
                             ->required()
                             ->live()
-                            ->afterStateUpdated(function (?int $state, Get $get, Set $set): void {
-                                $purchaseOrder = PurchaseOrder::query()->find($state);
+                            ->disabled(fn (Get $get): bool => blank($get('model_id')))
+                            ->helperText(fn (Get $get): ?string => blank($get('model_id'))
+                                ? 'Pilih model terlebih dahulu.'
+                                : null)
+                            ->getSearchResultsUsing(function (string $search, Get $get): array {
+                                $modelId = (int) $get('model_id');
 
-                                $set('model_id', $purchaseOrder?->model_id);
+                                if (! $modelId) {
+                                    return [];
+                                }
+
+                                return PurchaseOrder::query()
+                                    ->where('model_id', $modelId)
+                                    ->where(function ($query) use ($search): void {
+                                        $query
+                                            ->where('po_number', 'like', "%{$search}%")
+                                            ->orWhere('article', 'like', "%{$search}%");
+                                    })
+                                    ->orderBy('po_number')
+                                    ->limit(50)
+                                    ->get()
+                                    ->mapWithKeys(fn (PurchaseOrder $purchaseOrder): array => [
+                                        $purchaseOrder->getKey() => trim("{$purchaseOrder->po_number} — {$purchaseOrder->article}"),
+                                    ])
+                                    ->all();
+                            })
+                            ->getOptionLabelUsing(function (?string $value): ?string {
+                                $purchaseOrder = PurchaseOrder::query()->find($value);
+
+                                return $purchaseOrder
+                                    ? trim("{$purchaseOrder->po_number} — {$purchaseOrder->article}")
+                                    : null;
+                            })
+                            ->afterStateUpdated(function (Get $get, Set $set): void {
                                 $set('items', RqcSetup::formItems(
-                                    $purchaseOrder?->model_id,
+                                    $get('model_id') ? (int) $get('model_id') : null,
                                     $get('area_id') ? (int) $get('area_id') : null,
                                 ));
                             }),
-                        Hidden::make('model_id'),
-                        Placeholder::make('model')
-                            ->label('Model')
-                            ->content(fn (Get $get): string => PurchaseOrder::query()
-                                ->with('model')
-                                ->find($get('purchase_order_id'))
-                                ?->model?->name ?? '-'),
                         Placeholder::make('article')
                             ->label('Article')
                             ->content(fn (Get $get): string => PurchaseOrder::query()
