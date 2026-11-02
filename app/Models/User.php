@@ -83,13 +83,12 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Route tujuan setelah login, ditentukan oleh role.
      *
-     * Ini satu-satunya tempat menentukan "rumah" tiap role. Saat halaman input
-     * RQC (F2) tersedia, cukup ganti route untuk Roving di sini.
+     * Ini satu-satunya tempat menentukan "rumah" tiap role.
      */
     public function homeRouteName(): string
     {
         if ($this->isRoving()) {
-            return 'filament.admin.pages.dashboard';
+            return 'filament.admin.resources.rqc-inspections.create';
         }
 
         return $this->canAccessDashboard()

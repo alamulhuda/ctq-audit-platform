@@ -34,13 +34,13 @@ class HomeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Dashboard'));
     }
 
-    public function test_roving_is_redirected_to_the_admin_panel(): void
+    public function test_roving_is_redirected_to_the_rqc_input_page(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)
             ->get('/')
-            ->assertRedirect(route('filament.admin.pages.dashboard'));
+            ->assertRedirect(route('filament.admin.resources.rqc-inspections.create'));
     }
 
     public function test_shared_auth_user_only_exposes_needed_fields(): void

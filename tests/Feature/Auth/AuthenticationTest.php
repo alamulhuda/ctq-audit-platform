@@ -96,7 +96,7 @@ class AuthenticationTest extends TestCase
 
         $this->actingAs($user)
             ->get('/dashboard')
-            ->assertRedirect(route('filament.admin.pages.dashboard'));
+            ->assertRedirect(route('filament.admin.resources.rqc-inspections.create'));
     }
 
     public function test_logged_in_user_opening_login_is_redirected_by_role(): void
@@ -105,7 +105,7 @@ class AuthenticationTest extends TestCase
 
         $this->actingAs($roving)
             ->get('/login')
-            ->assertRedirect(route('filament.admin.pages.dashboard'));
+            ->assertRedirect(route('filament.admin.resources.rqc-inspections.create'));
 
         $pembaca = User::factory()->pembaca()->create();
 
