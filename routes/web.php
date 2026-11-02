@@ -13,9 +13,11 @@ Route::get('/', function (Request $request) {
         return redirect()->route('login');
     }
 
-    return $user->canAccessDashboard()
-        ? Inertia::render('Dashboard')
-        : redirect()->route('filament.admin.pages.dashboard');
+    if (! $user->canAccessDashboard()) {
+        return redirect()->route($user->homeRouteName());
+    }
+
+    return Inertia::render('Dashboard');
 })->name('home');
 
 Route::get('/dashboard', function () {

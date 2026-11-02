@@ -90,11 +90,28 @@ class AuthenticationTest extends TestCase
         $this->assertFalse(User::factory()->create()->canAccessDashboard());
     }
 
-    public function test_roving_user_can_not_open_the_dashboard(): void
+    public function test_roving_user_is_redirected_away_from_the_dashboard(): void
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get('/dashboard')->assertForbidden();
+        $this->actingAs($user)
+            ->get('/dashboard')
+            ->assertRedirect(route('filament.admin.pages.dashboard'));
+    }
+
+    public function test_logged_in_user_opening_login_is_redirected_by_role(): void
+    {
+        $roving = User::factory()->create();
+
+        $this->actingAs($roving)
+            ->get('/login')
+            ->assertRedirect(route('filament.admin.pages.dashboard'));
+
+        $pembaca = User::factory()->pembaca()->create();
+
+        $this->actingAs($pembaca)
+            ->get('/login')
+            ->assertRedirect(route('dashboard', absolute: false));
     }
 
     public function test_pembaca_can_open_the_dashboard(): void
