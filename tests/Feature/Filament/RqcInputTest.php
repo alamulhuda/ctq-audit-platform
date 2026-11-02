@@ -7,6 +7,7 @@ use App\Filament\Resources\RqcInspections\Pages\ListRqcInspections;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\CtqType;
+use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
@@ -61,6 +62,7 @@ class RqcInputTest extends TestCase
         $this->actingAs($roving);
 
         Livewire::test(CreateRqcInspection::class)
+            ->set('data.model_id', $this->purchaseOrder->model_id)
             ->set('data.purchase_order_id', $this->purchaseOrder->id)
             ->set('data.area_id', $this->area->id)
             ->assertFormSet(function (array $state): void {
@@ -72,6 +74,69 @@ class RqcInputTest extends TestCase
                 $this->assertCount(2, $item['defects']);
                 $this->assertContains($this->lineUp->id, array_column($item['defects'], 'process_defect_id'));
             });
+    }
+
+    public function test_purchase_order_is_disabled_until_a_model_is_selected(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(CreateRqcInspection::class)
+            ->assertFormFieldDisabled('purchase_order_id')
+            ->set('data.model_id', $this->purchaseOrder->model_id)
+            ->assertFormFieldEnabled('purchase_order_id');
+    }
+
+    public function test_po_search_only_returns_pos_for_the_selected_model(): void
+    {
+        $otherPo = PurchaseOrder::query()
+            ->whereKeyNot($this->purchaseOrder->id)
+            ->firstOrFail();
+
+        $this->actingAs(User::factory()->create());
+
+        $component = Livewire::test(CreateRqcInspection::class)
+            ->set('data.model_id', $this->purchaseOrder->model_id);
+
+        $poField = $component->instance()
+            ->getSchema('form')
+            ->getFlatFields()['purchase_order_id'];
+
+        $results = $poField->getSearchResults('');
+
+        $this->assertArrayHasKey($this->purchaseOrder->id, $results);
+        $this->assertArrayNotHasKey($otherPo->id, $results);
+    }
+
+    public function test_changing_the_model_clears_the_po_and_items(): void
+    {
+        $otherModelId = ProductionModel::query()
+            ->whereKeyNot($this->purchaseOrder->model_id)
+            ->value('id');
+
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(CreateRqcInspection::class)
+            ->set('data.model_id', $this->purchaseOrder->model_id)
+            ->set('data.purchase_order_id', $this->purchaseOrder->id)
+            ->set('data.area_id', $this->area->id)
+            ->assertNotSet('data.items', [])
+            ->set('data.model_id', $otherModelId)
+            ->assertSet('data.purchase_order_id', null)
+            ->assertSet('data.items', []);
+    }
+
+    public function test_po_must_belong_to_the_selected_model(): void
+    {
+        $otherModelId = ProductionModel::query()
+            ->whereKeyNot($this->purchaseOrder->model_id)
+            ->value('id');
+
+        $roving = User::factory()->create();
+        $payload = $this->payload(['model_id' => $otherModelId]);
+
+        $this->expectException(ValidationException::class);
+
+        app(RqcInspectionService::class)->create($payload, $roving);
     }
 
     public function test_roving_can_submit_an_rqc_session(): void
@@ -218,8 +283,8 @@ class RqcInputTest extends TestCase
             'inspected_date' => '2026-11-02',
             'checking_time' => RqcInspection::MORNING,
             'cell_id' => $this->cell->id,
-            'purchase_order_id' => $this->purchaseOrder->id,
             'model_id' => $this->purchaseOrder->model_id,
+            'purchase_order_id' => $this->purchaseOrder->id,
             'area_id' => $this->area->id,
             'note' => 'Catatan sesi',
             'items' => [
