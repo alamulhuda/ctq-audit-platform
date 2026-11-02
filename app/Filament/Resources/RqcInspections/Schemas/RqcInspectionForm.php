@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Filament\Resources\RqcInspections\Schemas;
+
+use App\Models\CtqType;
+use App\Models\ModelProcess;
+use App\Models\ProcessDefect;
+use App\Models\PurchaseOrder;
+use App\Models\RqcInspection;
+use App\Support\RqcSetup;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+
+class RqcInspectionForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->columns(2)
+            ->components([
+                Section::make('Sesi pengecekan')
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->components([
+                        Placeholder::make('roving')
+                            ->label('Roving')
+                            ->content(fn (): string => auth()->user()?->name ?? '-'),
+                        DatePicker::make('inspected_date')
+                            ->label('Tanggal')
+                            ->default(today())
+                            ->required(),
+                        Select::make('checking_time')
+                            ->label('Waktu')
+                            ->options(RqcInspection::checkingTimeOptions())
+                            ->required(),
+                        Select::make('cell_id')
+                            ->label('Cell')
+                            ->relationship('cell', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        Select::make('purchase_order_id')
+                            ->label('PO')
+                            ->options(fn (): array => PurchaseOrder::query()
+                                ->with('model')
+                                ->orderBy('po_number')
+                                ->get()
+                                ->mapWithKeys(fn (PurchaseOrder $purchaseOrder): array => [
+                                    $purchaseOrder->getKey() => trim("{$purchaseOrder->po_number} — {$purchaseOrder->model?->name}"),
+                                ])
+                                ->all())
+                            ->searchable()
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function (?int $state, Get $get, Set $set): void {
+                                $purchaseOrder = PurchaseOrder::query()->find($state);
+
+                                $set('model_id', $purchaseOrder?->model_id);
+                                $set('items', RqcSetup::formItems(
+                                    $purchaseOrder?->model_id,
+                                    $get('area_id') ? (int) $get('area_id') : null,
+                                ));
+                            }),
+                        Hidden::make('model_id'),
+                        Placeholder::make('model')
+                            ->label('Model')
+                            ->content(fn (Get $get): string => PurchaseOrder::query()
+                                ->with('model')
+                                ->find($get('purchase_order_id'))
+                                ?->model?->name ?? '-'),
+                        Placeholder::make('article')
+                            ->label('Article')
+                            ->content(fn (Get $get): string => PurchaseOrder::query()
+                                ->find($get('purchase_order_id'))
+                                ?->article ?? '-'),
+                        Placeholder::make('qty_order')
+                            ->label('Qty order')
+                            ->content(fn (Get $get): string => (string) (PurchaseOrder::query()
+                                ->find($get('purchase_order_id'))
+                                ?->qty_order ?? '-')),
+                        Select::make('area_id')
+                            ->label('Area')
+                            ->relationship('area', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(fn (Get $get, Set $set) => $set('items', RqcSetup::formItems(
+                                $get('model_id') ? (int) $get('model_id') : null,
+                                $get('area_id') ? (int) $get('area_id') : null,
+                            ))),
+                        Textarea::make('note')
+                            ->label('Catatan')
+                            ->rows(2)
+                            ->columnSpanFull(),
+                    ]),
+                Section::make('Proses dan defect')
+                    ->description('Pilih PO dan area untuk memuat proses dari setup CTQ. Qty defect dihitung otomatis.')
+                    ->columnSpanFull()
+                    ->components([
+                        Repeater::make('items')
+                            ->label('Proses')
+                            ->addable(false)
+                            ->deletable(false)
+                            ->reorderable(false)
+                            ->collapsible()
+                            ->itemLabel(fn (Get $get): string => ModelProcess::query()
+                                ->find($get('model_process_id'))
+                                ?->name ?? 'Proses')
+                            ->schema([
+                                Hidden::make('model_process_id'),
+                                Hidden::make('ctq_type_id'),
+                                Hidden::make('qty_check'),
+                                Placeholder::make('process')
+                                    ->label('Proses')
+                                    ->content(fn (Get $get): string => ModelProcess::query()
+                                        ->find($get('model_process_id'))
+                                        ?->name ?? '-'),
+                                Placeholder::make('ctq_type')
+                                    ->label('Tipe CTQ')
+                                    ->content(fn (Get $get): string => CtqType::query()
+                                        ->find($get('ctq_type_id'))
+                                        ?->name ?? '-'),
+                                Placeholder::make('qty_check_display')
+                                    ->label('Qty check')
+                                    ->content(fn (Get $get): string => (string) $get('qty_check')),
+                                Placeholder::make('qty_defect_display')
+                                    ->label('Qty defect')
+                                    ->content(fn (Get $get): string => (string) collect($get('defects') ?? [])
+                                        ->sum(fn (array $defect): int => (int) ($defect['qty'] ?? 0))),
+                                Placeholder::make('defect_rate_display')
+                                    ->label('Defect rate')
+                                    ->content(function (Get $get): string {
+                                        $qtyCheck = (int) ($get('qty_check') ?? 0);
+                                        $qtyDefect = (int) collect($get('defects') ?? [])
+                                            ->sum(fn (array $defect): int => (int) ($defect['qty'] ?? 0));
+
+                                        return $qtyCheck > 0
+                                            ? number_format(($qtyDefect / $qtyCheck) * 100, 1).'%'
+                                            : '-';
+                                    }),
+                                Repeater::make('defects')
+                                    ->label('Defect')
+                                    ->addable(false)
+                                    ->deletable(false)
+                                    ->reorderable(false)
+                                    ->columns(2)
+                                    ->columnSpanFull()
+                                    ->schema([
+                                        Hidden::make('process_defect_id'),
+                                        Placeholder::make('name')
+                                            ->label('Nama defect')
+                                            ->content(fn (Get $get): string => ProcessDefect::query()
+                                                ->find($get('process_defect_id'))
+                                                ?->name ?? '-'),
+                                        TextInput::make('qty')
+                                            ->label('Qty defect')
+                                            ->numeric()
+                                            ->integer()
+                                            ->minValue(0)
+                                            ->default(0)
+                                            ->live(),
+                                    ]),
+                                FileUpload::make('photo')
+                                    ->label('Foto defect')
+                                    ->image()
+                                    ->disk('public')
+                                    ->directory('rqc/defect-photos')
+                                    ->maxSize(5120),
+                                Textarea::make('action_plan')
+                                    ->label('Action plan')
+                                    ->rows(2),
+                                FileUpload::make('photo_action_plan')
+                                    ->label('Foto action plan')
+                                    ->image()
+                                    ->disk('public')
+                                    ->directory('rqc/action-plan-photos')
+                                    ->maxSize(5120),
+                                TextInput::make('stop_line_duration')
+                                    ->label('Durasi stop line')
+                                    ->maxLength(255),
+                                Textarea::make('root_cause')
+                                    ->label('Root cause')
+                                    ->rows(2),
+                                Textarea::make('corrective')
+                                    ->label('Corrective')
+                                    ->rows(2),
+                            ])
+                            ->columns(2)
+                            ->columnSpanFull()
+                            ->visible(fn (Get $get): bool => filled($get('model_id')) && filled($get('area_id'))),
+                        Placeholder::make('setup_hint')
+                            ->content('Belum ada proses. Pilih PO dan area yang sudah punya setup CTQ.')
+                            ->visible(fn (Get $get): bool => blank($get('model_id')) || blank($get('area_id'))),
+                    ]),
+            ]);
+    }
+}

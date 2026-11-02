@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Filament\Resources\RqcInspections\Tables;
+
+use App\Models\RqcInspection;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+class RqcInspectionsTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->defaultSort('inspected_date', 'desc')
+            ->columns([
+                TextColumn::make('inspected_date')
+                    ->label('Tanggal')
+                    ->date('d M Y')
+                    ->sortable(),
+                TextColumn::make('checking_time')
+                    ->label('Waktu')
+                    ->formatStateUsing(fn (?string $state): string => RqcInspection::checkingTimeOptions()[$state] ?? '-'),
+                TextColumn::make('cell.name')
+                    ->label('Cell')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('model.name')
+                    ->label('Model')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('area.name')
+                    ->label('Area')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('purchaseOrder.po_number')
+                    ->label('PO')
+                    ->searchable()
+                    ->toggleable(),
+                TextColumn::make('total_defect')
+                    ->label('Total defect')
+                    ->state(fn (RqcInspection $record): int => $record->total_defect)
+                    ->alignCenter(),
+                TextColumn::make('defect_rate')
+                    ->label('Defect rate')
+                    ->state(fn (RqcInspection $record): string => number_format($record->defect_rate * 100, 1).'%')
+                    ->alignCenter(),
+                TextColumn::make('items_count')
+                    ->label('Proses')
+                    ->counts('items')
+                    ->alignCenter()
+                    ->toggleable(),
+                TextColumn::make('user.name')
+                    ->label('Roving')
+                    ->searchable()
+                    ->sortable()
+                    ->visible(fn (): bool => (bool) auth()->user()?->isAdmin()),
+            ])
+            ->filters([
+                Filter::make('inspected_date')
+                    ->label('Rentang tanggal')
+                    ->schema([
+                        DatePicker::make('from')->label('Dari'),
+                        DatePicker::make('until')->label('Sampai'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when(
+                            $data['from'] ?? null,
+                            fn (Builder $query, string $date): Builder => $query->whereDate('inspected_date', '>=', $date),
+                        )
+                        ->when(
+                            $data['until'] ?? null,
+                            fn (Builder $query, string $date): Builder => $query->whereDate('inspected_date', '<=', $date),
+                        )),
+                SelectFilter::make('checking_time')
+                    ->label('Waktu')
+                    ->options(RqcInspection::checkingTimeOptions()),
+                SelectFilter::make('cell_id')
+                    ->label('Cell')
+                    ->relationship('cell', 'name')
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('model_id')
+                    ->label('Model')
+                    ->relationship('model', 'name')
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('area_id')
+                    ->label('Area')
+                    ->relationship('area', 'name')
+                    ->searchable()
+                    ->preload(),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+            ]);
+    }
+}
