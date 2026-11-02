@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Model as ProductionModel;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class RqcInspection extends Model
+{
+    public const MORNING = 'MORNING';
+
+    public const AFTERNOON = 'AFTERNOON';
+
+    protected $fillable = [
+        'user_id',
+        'inspected_date',
+        'checking_time',
+        'cell_id',
+        'model_id',
+        'purchase_order_id',
+        'area_id',
+        'note',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'inspected_date' => 'date',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function checkingTimeOptions(): array
+    {
+        return [
+            self::MORNING => 'Pagi',
+            self::AFTERNOON => 'Sore',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function cell(): BelongsTo
+    {
+        return $this->belongsTo(Cell::class);
+    }
+
+    public function model(): BelongsTo
+    {
+        return $this->belongsTo(ProductionModel::class);
+    }
+
+    public function purchaseOrder(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseOrder::class);
+    }
+
+    public function area(): BelongsTo
+    {
+        return $this->belongsTo(Area::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(RqcItem::class);
+    }
+
+    public function scopeForUser(Builder $query, User|int $user): void
+    {
+        $query->where('user_id', $user instanceof User ? $user->getKey() : $user);
+    }
+
+    public function getTotalDefectAttribute(): int
+    {
+        $sum = $this->getAttribute('items_sum_qty_defect');
+
+        return (int) ($sum ?? $this->items()->sum('qty_defect'));
+    }
+
+    public function getSampleSizeAttribute(): int
+    {
+        return max(0, (int) Setting::get('rqc_sample_size', 20));
+    }
+
+    public function getDefectRateAttribute(): float
+    {
+        return $this->sample_size > 0
+            ? $this->total_defect / $this->sample_size
+            : 0.0;
+    }
+
+    public function getPassRateAttribute(): float
+    {
+        return 1 - $this->defect_rate;
+    }
+}
