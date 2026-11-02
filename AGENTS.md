@@ -97,4 +97,5 @@ php artisan make:filament-user
 
 - **F0 selesai**: MySQL `ctq_audit`, auth NIK/email (Filament + Breeze), role, middleware dashboard, dependency (ECharts, PhpSpreadsheet, ActivityLog) terpasang. Test memakai MySQL `ctq_audit_test`.
 - **F1 selesai**: 8 tabel master/setup (`models`, `areas`, `cells`, `ctq_types`, `purchase_orders`, `model_processes`, `process_defects`, `settings`), resource Filament, defect lewat relation manager, seeder contoh, activity log. `pembaca` read-only; `settings` admin-only.
-- Berikutnya: **F2** input RQC.
+- **F2 selesai**: 3 tabel RQC (`rqc_inspections`, `rqc_items`, `rqc_item_defects`), form input Filament dari setup CTQ, snapshot tipe CTQ + qty check, qty defect otomatis, validasi qty <= qty check, sesi unik per roving/tanggal/waktu/cell/area, roving hanya melihat input sendiri, admin melihat semua.
+- Berikutnya: **F3** dashboard RQC dari setup.
