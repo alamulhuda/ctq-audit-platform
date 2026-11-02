@@ -101,8 +101,11 @@ class RqcInputTest extends TestCase
             ->getSchema('form')
             ->getFlatFields()['purchase_order_id'];
 
+        $options = $poField->getOptions();
         $results = $poField->getSearchResults('');
 
+        $this->assertArrayHasKey($this->purchaseOrder->id, $options);
+        $this->assertArrayNotHasKey($otherPo->id, $options);
         $this->assertArrayHasKey($this->purchaseOrder->id, $results);
         $this->assertArrayNotHasKey($otherPo->id, $results);
     }

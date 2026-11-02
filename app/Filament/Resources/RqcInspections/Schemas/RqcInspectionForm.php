@@ -66,6 +66,9 @@ class RqcInspectionForm
                             }),
                         Select::make('purchase_order_id')
                             ->label('PO')
+                            ->options(fn (Get $get): array => self::purchaseOrderOptions(
+                                $get('model_id') ? (int) $get('model_id') : null
+                            ))
                             ->searchable()
                             ->required()
                             ->live()
@@ -73,28 +76,10 @@ class RqcInspectionForm
                             ->helperText(fn (Get $get): ?string => blank($get('model_id'))
                                 ? 'Pilih model terlebih dahulu.'
                                 : null)
-                            ->getSearchResultsUsing(function (string $search, Get $get): array {
-                                $modelId = (int) $get('model_id');
-
-                                if (! $modelId) {
-                                    return [];
-                                }
-
-                                return PurchaseOrder::query()
-                                    ->where('model_id', $modelId)
-                                    ->where(function ($query) use ($search): void {
-                                        $query
-                                            ->where('po_number', 'like', "%{$search}%")
-                                            ->orWhere('article', 'like', "%{$search}%");
-                                    })
-                                    ->orderBy('po_number')
-                                    ->limit(50)
-                                    ->get()
-                                    ->mapWithKeys(fn (PurchaseOrder $purchaseOrder): array => [
-                                        $purchaseOrder->getKey() => trim("{$purchaseOrder->po_number} — {$purchaseOrder->article}"),
-                                    ])
-                                    ->all();
-                            })
+                            ->getSearchResultsUsing(fn (string $search, Get $get): array => self::purchaseOrderOptions(
+                                $get('model_id') ? (int) $get('model_id') : null,
+                                $search,
+                            ))
                             ->getOptionLabelUsing(function (?string $value): ?string {
                                 $purchaseOrder = PurchaseOrder::query()->find($value);
 
@@ -234,5 +219,34 @@ class RqcInspectionForm
                             ->visible(fn (Get $get): bool => blank($get('model_id')) || blank($get('area_id'))),
                     ]),
             ]);
+    }
+
+    /**
+     * PO options for the selected model. This is also the initial list shown
+     * when the dropdown opens, because Filament only queries search results
+     * once the user types.
+     *
+     * @return array<int, string>
+     */
+    protected static function purchaseOrderOptions(?int $modelId, ?string $search = null): array
+    {
+        if (! $modelId) {
+            return [];
+        }
+
+        return PurchaseOrder::query()
+            ->where('model_id', $modelId)
+            ->when(filled($search), fn ($query) => $query->where(function ($query) use ($search): void {
+                $query
+                    ->where('po_number', 'like', "%{$search}%")
+                    ->orWhere('article', 'like', "%{$search}%");
+            }))
+            ->orderBy('po_number')
+            ->limit(50)
+            ->get()
+            ->mapWithKeys(fn (PurchaseOrder $purchaseOrder): array => [
+                $purchaseOrder->getKey() => trim("{$purchaseOrder->po_number} — {$purchaseOrder->article}"),
+            ])
+            ->all();
     }
 }
