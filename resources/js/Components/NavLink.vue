@@ -10,6 +10,14 @@ const props = defineProps({
     active: {
         type: Boolean,
     },
+    /**
+     * Tautan ke aplikasi lain (mis. panel Filament) harus dibuka sebagai
+     * navigasi browser biasa di tab baru, bukan kunjungan Inertia.
+     */
+    external: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const classes = computed(() =>
@@ -20,7 +28,16 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <Link :href="href" :class="classes">
+    <a
+        v-if="external"
+        :href="href"
+        :class="classes"
+        target="_blank"
+        rel="noopener noreferrer"
+    >
+        <slot />
+    </a>
+    <Link v-else :href="href" :class="classes">
         <slot />
     </Link>
 </template>

@@ -37,6 +37,14 @@ const showingNavigationDropdown = ref(false);
                                 >
                                     Dashboard
                                 </NavLink>
+                                <NavLink
+                                    v-if="$page.props.auth.user.is_admin"
+                                    :href="route('filament.admin.pages.dashboard')"
+                                    :active="false"
+                                    external
+                                >
+                                    Admin
+                                </NavLink>
                             </div>
                         </div>
 
@@ -143,6 +151,14 @@ const showingNavigationDropdown = ref(false);
                             :active="route().current('dashboard')"
                         >
                             Dashboard
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            v-if="$page.props.auth.user.is_admin"
+                            :href="route('filament.admin.pages.dashboard')"
+                            :active="false"
+                            external
+                        >
+                            Admin
                         </ResponsiveNavLink>
                     </div>
 
