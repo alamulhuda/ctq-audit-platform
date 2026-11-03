@@ -31,8 +31,21 @@ function formatPercent(value) {
                 <h1 class="text-xl font-semibold text-gray-900">Riwayat input</h1>
                 <Link
                     :href="route('rqc.index')"
-                    class="rounded-lg bg-amber-500 px-3 py-2 text-sm font-semibold text-white"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm active:bg-brand-800"
                 >
+                    <svg
+                        class="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke-width="2"
+                        stroke="currentColor"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M12 4.5v15m7.5-7.5h-15"
+                        />
+                    </svg>
                     Input baru
                 </Link>
             </div>
@@ -112,7 +125,7 @@ function formatPercent(value) {
                     class="rounded-lg px-3 py-2 text-sm"
                     :class="
                         link.active
-                            ? 'bg-amber-500 font-semibold text-white'
+                            ? 'bg-brand-700 font-semibold text-white'
                             : link.url
                               ? 'bg-white text-gray-700 shadow-sm'
                               : 'cursor-default bg-gray-100 text-gray-400'

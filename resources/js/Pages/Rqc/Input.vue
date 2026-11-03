@@ -1,7 +1,7 @@
 <script setup>
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { compressImage } from '@/Support/compressImage';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
@@ -24,6 +24,10 @@ const sessionMessage = ref('');
 const clientError = ref('');
 const expanded = ref({});
 const photoPreviews = ref({});
+const draftSavedAt = ref('');
+const photoNotice = ref('');
+const completed = ref(false);
+const pendingDraft = ref(null);
 
 let sessionTimer = null;
 
@@ -154,6 +158,11 @@ async function loadSetup() {
         }));
         expanded.value = {};
         photoPreviews.value = {};
+
+        if (pendingDraft.value) {
+            applyDraftItems(pendingDraft.value);
+            pendingDraft.value = null;
+        }
     } catch {
         clientError.value = 'Gagal memuat setup proses. Coba pilih area lagi.';
     } finally {
@@ -200,7 +209,247 @@ watch(
     },
 );
 
-onBeforeUnmount(() => window.clearTimeout(sessionTimer));
+onBeforeUnmount(() => {
+    window.clearTimeout(sessionTimer);
+    window.clearTimeout(draftTimer);
+    window.removeEventListener('beforeunload', handleBeforeUnload);
+    stopBeforeGuard?.();
+});
+
+const page = usePage();
+const draftKey = `rqc:draft:${page.props.auth.user.id}:${props.model.id}`;
+let draftTimer = null;
+let stopBeforeGuard = null;
+
+function hasDraftContent() {
+    if (
+        form.checking_time ||
+        form.cell_id ||
+        form.area_id ||
+        form.purchase_order_id ||
+        String(form.note ?? '').trim()
+    ) {
+        return true;
+    }
+
+    return form.items.some(
+        (item) =>
+            item.defects.some((defect) => Number(defect.qty) > 0) ||
+            String(item.action_plan ?? '').trim() ||
+            String(item.stop_line_duration ?? '').trim() ||
+            String(item.root_cause ?? '').trim() ||
+            String(item.corrective ?? '').trim() ||
+            Boolean(item.photo),
+    );
+}
+
+function readDraft() {
+    try {
+        const raw = window.localStorage.getItem(draftKey);
+
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function saveDraft() {
+    if (completed.value || form.processing) {
+        return;
+    }
+
+    if (!hasDraftContent()) {
+        clearDraft();
+
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(
+            draftKey,
+            JSON.stringify({
+                version: 1,
+                saved_at: new Date().toISOString(),
+                session: {
+                    inspected_date: form.inspected_date,
+                    checking_time: form.checking_time,
+                    cell_id: form.cell_id,
+                    area_id: form.area_id,
+                    purchase_order_id: form.purchase_order_id,
+                    note: form.note,
+                },
+                items: form.items.map((item) => ({
+                    model_process_id: item.model_process_id,
+                    defects: item.defects.map((defect) => ({
+                        process_defect_id: defect.process_defect_id,
+                        qty: Number(defect.qty) || 0,
+                    })),
+                    action_plan: item.action_plan,
+                    stop_line_duration: item.stop_line_duration,
+                    root_cause: item.root_cause,
+                    corrective: item.corrective,
+                    has_photo: Boolean(item.photo),
+                })),
+            }),
+        );
+
+        draftSavedAt.value = new Date().toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    } catch {
+        // localStorage penuh/diblokir: jangan ganggu proses input.
+    }
+}
+
+function clearDraft() {
+    try {
+        window.localStorage.removeItem(draftKey);
+    } catch {
+        // abaikan
+    }
+
+    draftSavedAt.value = '';
+}
+
+function scheduleDraftSave() {
+    window.clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(saveDraft, 400);
+}
+
+function applyDraftItems(draft) {
+    const savedItems = Array.isArray(draft.items) ? draft.items : [];
+
+    savedItems.forEach((saved) => {
+        const index = form.items.findIndex(
+            (item) => item.model_process_id === saved.model_process_id,
+        );
+
+        if (index < 0) {
+            return;
+        }
+
+        const item = form.items[index];
+
+        (saved.defects ?? []).forEach((savedDefect) => {
+            const defect = item.defects.find(
+                (row) => row.process_defect_id === savedDefect.process_defect_id,
+            );
+
+            if (defect) {
+                defect.qty = Math.max(0, Number(savedDefect.qty) || 0);
+            }
+        });
+
+        item.action_plan = saved.action_plan ?? '';
+        item.stop_line_duration = saved.stop_line_duration ?? '';
+        item.root_cause = saved.root_cause ?? '';
+        item.corrective = saved.corrective ?? '';
+
+        if (processTotal(index) > 0) {
+            expanded.value[index] = true;
+        }
+    });
+
+    if (savedItems.some((item) => item.has_photo)) {
+        photoNotice.value =
+            'Foto defect tidak ikut dipulihkan dari draft. Ambil ulang bila perlu.';
+    }
+
+    if (savedItems.some((item) => (item.defects ?? []).some((d) => Number(d.qty) > 0))) {
+        step.value = 2;
+    }
+}
+
+function restoreDraft(draft) {
+    const session = draft.session ?? {};
+
+    form.inspected_date = session.inspected_date ?? props.today;
+    form.checking_time = session.checking_time ?? '';
+    form.cell_id = session.cell_id ?? '';
+    form.purchase_order_id = session.purchase_order_id ?? '';
+    form.note = session.note ?? '';
+
+    if (!session.area_id) {
+        applyDraftItems(draft);
+
+        return;
+    }
+
+    pendingDraft.value = draft;
+    form.area_id = session.area_id;
+}
+
+function handleBeforeUnload(event) {
+    if (completed.value || !hasDraftContent()) {
+        return;
+    }
+
+    event.preventDefault();
+    event.returnValue = '';
+
+    return '';
+}
+
+function isDraftSession(draft) {
+    const session = draft?.session ?? {};
+
+    return Boolean(
+        session.checking_time ||
+            session.cell_id ||
+            session.area_id ||
+            session.purchase_order_id ||
+            String(session.note ?? '').trim(),
+    );
+}
+
+watch(
+    () => [
+        form.inspected_date,
+        form.checking_time,
+        form.cell_id,
+        form.area_id,
+        form.purchase_order_id,
+        form.note,
+        form.items,
+    ],
+    scheduleDraftSave,
+    { deep: true },
+);
+
+window.addEventListener('beforeunload', handleBeforeUnload);
+
+stopBeforeGuard = router.on('before', (event) => {
+    if (completed.value || form.processing || !hasDraftContent()) {
+        return;
+    }
+
+    if (window.confirm('Ada isian yang belum disimpan. Tinggalkan halaman ini?')) {
+        return;
+    }
+
+    event.preventDefault?.();
+
+    return false;
+});
+
+const savedDraft = readDraft();
+
+if (savedDraft && isDraftSession(savedDraft)) {
+    const savedAt = savedDraft.saved_at
+        ? new Date(savedDraft.saved_at).toLocaleString('id-ID')
+        : 'sesi sebelumnya';
+
+    if (
+        window.confirm(
+            `Lanjutkan draft ${props.model.name} yang tersimpan ${savedAt}? Pilih Batal untuk membuang draft.`,
+        )
+    ) {
+        restoreDraft(savedDraft);
+    } else {
+        clearDraft();
+    }
+}
 
 async function onPhoto(event, index) {
     const file = event.target.files?.[0];
@@ -276,6 +525,16 @@ function previousStep() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function goBack() {
+    if (step.value > 1) {
+        previousStep();
+
+        return;
+    }
+
+    router.visit(route('rqc.index'));
+}
+
 function submit() {
     clientError.value = '';
 
@@ -285,9 +544,15 @@ function submit() {
         return;
     }
 
+    saveDraft();
+
     form.post(route('rqc.input.store', props.model.id), {
         forceFormData: true,
         preserveScroll: true,
+        onSuccess: () => {
+            completed.value = true;
+            clearDraft();
+        },
         onError: (errors) => {
             clientError.value = 'Periksa kembali isian yang ditandai merah.';
 
@@ -313,19 +578,35 @@ const errorList = computed(() => Object.values(form.errors));
 
     <RovingLayout>
         <div class="space-y-4 pb-28">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <p class="text-sm text-gray-500">Input RQC</p>
-                    <h1 class="text-xl font-semibold text-gray-900">
-                        {{ model.name }}
-                    </h1>
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-2">
+                    <button
+                        type="button"
+                        class="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-600 active:bg-gray-200"
+                        aria-label="Kembali"
+                        @click="goBack"
+                    >
+                        <svg
+                            class="h-5 w-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke-width="1.8"
+                            stroke="currentColor"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                d="M15.75 19.5L8.25 12l7.5-7.5"
+                            />
+                        </svg>
+                    </button>
+                    <div class="min-w-0">
+                        <p class="text-xs text-gray-500">Input RQC</p>
+                        <h1 class="truncate text-lg font-semibold text-gray-900">
+                            {{ model.name }}
+                        </h1>
+                    </div>
                 </div>
-                <Link
-                    :href="route('rqc.index')"
-                    class="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-200"
-                >
-                    Ganti model
-                </Link>
             </div>
 
             <ol class="flex items-center gap-2 text-xs font-medium text-gray-500">
@@ -338,7 +619,7 @@ const errorList = computed(() => Object.values(form.errors));
                         class="flex h-6 w-6 items-center justify-center rounded-full text-xs"
                         :class="
                             step > index
-                                ? 'bg-amber-500 text-white'
+                                ? 'bg-brand-600 text-white'
                                 : 'bg-gray-200 text-gray-600'
                         "
                     >
@@ -349,6 +630,14 @@ const errorList = computed(() => Object.values(form.errors));
                     </span>
                 </li>
             </ol>
+
+            <p
+                v-if="draftSavedAt"
+                class="flex items-center gap-1.5 text-xs text-gray-500"
+            >
+                <span class="h-1.5 w-1.5 rounded-full bg-green-500" />
+                Draft tersimpan otomatis · {{ draftSavedAt }}
+            </p>
 
             <div
                 v-if="clientError"
@@ -389,7 +678,7 @@ const errorList = computed(() => Object.values(form.errors));
                                 class="h-12 rounded-xl border text-sm font-medium"
                                 :class="
                                     form.checking_time === key
-                                        ? 'border-amber-500 bg-amber-50 text-amber-700'
+                                        ? 'border-brand-600 bg-brand-50 text-brand-700'
                                         : 'border-gray-300 bg-white text-gray-700'
                                 "
                                 @click="form.checking_time = key"
@@ -467,7 +756,7 @@ const errorList = computed(() => Object.values(form.errors));
 
                 <p
                     v-if="sessionExists || isDoneCombo"
-                    class="rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"
+                    class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800"
                 >
                     {{ sessionMessage || 'Sesi ini sudah diinput hari ini.' }}
                 </p>
@@ -489,6 +778,12 @@ const errorList = computed(() => Object.values(form.errors));
 
             <!-- Langkah 2: proses & defect -->
             <section v-if="step === 2" class="space-y-3">
+                <div
+                    v-if="photoNotice"
+                    class="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800"
+                >
+                    {{ photoNotice }}
+                </div>
                 <div
                     v-for="(process, index) in processes"
                     :key="process.id"
@@ -564,7 +859,7 @@ const errorList = computed(() => Object.values(form.errors));
                     <button
                         v-if="processTotal(index) > 0"
                         type="button"
-                        class="mt-3 text-sm font-medium text-amber-700"
+                        class="mt-3 text-sm font-medium text-brand-700"
                         @click="toggle(index)"
                     >
                         {{ expanded[index] ? 'Sembunyikan detail' : 'Isi tindakan & foto' }}
@@ -711,17 +1006,16 @@ const errorList = computed(() => Object.values(form.errors));
         >
             <div class="mx-auto flex w-full max-w-3xl gap-3 px-4 py-3">
                 <button
-                    v-if="step > 1"
                     type="button"
-                    class="h-12 flex-1 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700"
-                    @click="previousStep"
+                    class="h-12 flex-1 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 active:bg-gray-100"
+                    @click="goBack"
                 >
                     Kembali
                 </button>
                 <button
                     v-if="step < 3"
                     type="button"
-                    class="h-12 flex-1 rounded-xl bg-amber-500 text-sm font-semibold text-white disabled:opacity-60"
+                    class="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white disabled:opacity-60"
                     :disabled="loadingSetup"
                     @click="nextStep"
                 >
@@ -730,7 +1024,7 @@ const errorList = computed(() => Object.values(form.errors));
                 <button
                     v-else
                     type="button"
-                    class="h-12 flex-1 rounded-xl bg-amber-500 text-sm font-semibold text-white disabled:opacity-60"
+                    class="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white disabled:opacity-60"
                     :disabled="form.processing"
                     @click="submit"
                 >

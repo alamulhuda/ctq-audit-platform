@@ -2,7 +2,7 @@
 defineProps({
     markClass: {
         type: String,
-        default: 'bg-amber-500',
+        default: 'bg-brand-600',
     },
 });
 </script>
