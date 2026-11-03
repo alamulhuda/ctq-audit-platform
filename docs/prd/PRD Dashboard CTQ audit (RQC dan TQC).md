@@ -4,7 +4,7 @@ Draf v0.1, 30 Oktober 2026. Status: draf awal. Aturan bisnis rinci akan dilengka
 
 ## 1. Ringkasan
 
-Dashboard CTQ audit untuk lini produksi sepatu yang menggabungkan dua jenis pengecekan: RQC (pengecekan proses oleh roving) dan TQC (pengecekan produk keluar oleh QC). Sistem dibangun ulang dari Looker Studio dengan Laravel, Filament, Vue, dan Inertia. Filament dipakai untuk admin dan input RQC, sedangkan Vue dipakai untuk tampilan dashboard.
+Dashboard CTQ audit untuk lini produksi sepatu yang menggabungkan dua jenis pengecekan: RQC (pengecekan proses oleh roving) dan TQC (pengecekan produk keluar oleh QC). Sistem dibangun ulang dari Looker Studio dengan Laravel, Filament, Vue, dan Inertia. Filament dipakai untuk admin (setup dan input RQC atas nama roving), sedangkan Vue dipakai untuk dashboard auditor dan form input RQC roving di HP.
 
 ## 2. Latar belakang dan masalah
 
@@ -18,7 +18,7 @@ Dashboard CTQ audit untuk lini produksi sepatu yang menggabungkan dua jenis peng
 
 Tujuan:
 
-1. Input RQC langsung di Filament, tanpa AppSheet, Google Sheet, dan Apps Script.
+1. Input RQC roving lewat Vue (mobile-first) dan admin lewat Filament, tanpa AppSheet, Google Sheet, dan Apps Script.
 2. Setup CTQ (model, area, proses, defect) di Filament. Form input dan dashboard dibangun dari setup ini, sehingga model baru tidak butuh dashboard baru.
 3. Satu dashboard untuk semua model, dengan filter fleksibel dan filter silang.
 4. Pass rate dan defect rate yang dihitung dengan benar dan bisa dijelaskan.
@@ -73,9 +73,10 @@ Setup dan master (Filament):
 - FR-05 Urutan proses dan defect diatur dengan drag and drop.
 - FR-06 Perubahan setup tercatat di log aktivitas.
 
-Input RQC (Filament):
+Input RQC (Vue `/rqc` untuk roving, Filament untuk admin):
 
-- FR-07 Header sesi: roving (pengguna yang login), tanggal, pagi atau sore, cell, PO (model, art, dan qty order terisi dari PO), dan area. Satu pengecekan untuk satu area (asumsi).
+- FR-06a Roving memilih model lebih dulu. Hanya model dengan setup CTQ aktif yang tampil. Area yang ditawarkan diambil dari setup model itu.
+- FR-07 Header sesi: roving (pengguna yang login; admin memilih roving), tanggal, pagi atau sore, cell, PO (model, art, dan qty order terisi dari PO), dan area. Satu pengecekan untuk satu area (asumsi).
 - FR-08 Bagian per proses dibangun dari setup model dan area: tipe CTQ, qty check, jumlah per defect, foto defect, action plan, foto action plan, durasi stop line, root cause, dan corrective.
 - FR-09 Hitungan otomatis: qty defect, defect rate per proses, dan total defect rate per area.
 - FR-10 Validasi (usulan): jumlah defect tidak melebihi qty check, dan sesi yang sama (roving, tanggal, pagi atau sore, cell, area) tidak bisa diinput dua kali.
@@ -119,7 +120,7 @@ Dashboard (Vue dan Inertia):
 
 ## 9. Arsitektur dan model data
 
-Alur: roving mengisi form Filament dan data masuk ke database. File .xls dari ERP diunggah lewat Filament. Dashboard membaca hasil agregasi dari database lewat controller Inertia dan menampilkannya dengan Vue.
+Alur: roving memilih model lalu mengisi wizard di `/rqc` (admin dapat mengisi lewat Filament atas nama roving) dan data masuk ke database. File .xls dari ERP diunggah lewat Filament. Dashboard membaca hasil agregasi dari database lewat controller Inertia dan menampilkannya dengan Vue.
 
 Teknologi: Laravel, Filament, Inertia.js, Vue.js, ECharts (vue-echarts), MySQL atau PostgreSQL, dan Docker.
 
@@ -141,7 +142,7 @@ Catatan desain: data PO disimpan sekali di purchase\_orders. Agregasi harian mem
 
 ## 11. Metrik keberhasilan (usulan)
 
-- Seluruh input RQC lewat Filament dan tidak ada langkah manual di Google Sheet.
+- Seluruh input RQC lewat aplikasi (Vue untuk roving, Filament untuk admin) dan tidak ada langkah manual di Google Sheet.
 - Admin dapat menyetup model baru tanpa developer dan tanpa membuat dashboard baru.
 - Angka dashboard sesuai dengan Looker untuk sampel tanggal dan cell, dengan selisih (rata-rata persentase lawan berbobot) yang bisa dijelaskan.
 - Unggah ulang TQC tidak menggandakan data, dan hari tanpa defect tetap terhitung dengan penyebut 960.
@@ -157,8 +158,8 @@ Catatan desain: data PO disimpan sekali di purchase\_orders. Agregasi harian mem
 
 ## 13. Risiko
 
-- Offline dan sinyal: Filament tidak berjalan offline, sedangkan AppSheet bisa. Bila sinyal di lantai produksi tidak stabil, input dapat gagal.
-- Adopsi roving: perubahan dari AppSheet ke Filament perlu pelatihan dan uji coba.
+- Offline dan sinyal: aplikasi belum berjalan offline (PWA baru direncanakan). Bila sinyal di lantai produksi tidak stabil, input dapat gagal; draft lokal belum tersedia.
+- Adopsi roving: perubahan dari AppSheet ke form Vue perlu pelatihan dan uji coba di HP.
 - Selisih angka dengan Looker karena rumus berbeda.
 - Format PO berbeda antar sumber (nol di depan), sehingga perlu penyeragaman.
 - TQC hanya mencatat baris saat ada defect, sehingga penyebut harus disediakan lewat tabel hari produksi.

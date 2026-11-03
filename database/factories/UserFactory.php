@@ -44,10 +44,10 @@ class UserFactory extends Factory
         ]);
     }
 
-    public function pembaca(): static
+    public function auditor(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => UserRole::Pembaca,
+            'role' => UserRole::Auditor,
         ]);
     }
 

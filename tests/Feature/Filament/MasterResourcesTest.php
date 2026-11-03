@@ -58,19 +58,19 @@ class MasterResourcesTest extends TestCase
     /**
      * @dataProvider resourceSlugs
      */
-    public function test_pembaca_can_view_but_can_not_create(string $slug): void
+    public function test_auditor_can_not_open_master_resources(string $slug): void
     {
-        $pembaca = User::factory()->pembaca()->create();
+        $auditor = User::factory()->auditor()->create();
 
-        $this->actingAs($pembaca)->get("/admin/{$slug}")->assertOk();
-        $this->actingAs($pembaca)->get("/admin/{$slug}/create")->assertForbidden();
+        $this->actingAs($auditor)->get("/admin/{$slug}")->assertForbidden();
+        $this->actingAs($auditor)->get("/admin/{$slug}/create")->assertForbidden();
     }
 
-    public function test_pembaca_can_not_open_settings(): void
+    public function test_auditor_can_not_open_settings(): void
     {
-        $pembaca = User::factory()->pembaca()->create();
+        $auditor = User::factory()->auditor()->create();
 
-        $this->actingAs($pembaca)->get('/admin/settings')->assertForbidden();
+        $this->actingAs($auditor)->get('/admin/settings')->assertForbidden();
     }
 
     public function test_admin_can_open_settings(): void

@@ -55,25 +55,16 @@ class RqcInspectionResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        if (! $user) {
+        if (! $user || ! $user->isAdmin()) {
             return $query->whereRaw('1 = 0');
         }
 
-        if ($user->isAdmin()) {
-            return $query;
-        }
-
-        if ($user->isRoving()) {
-            return $query->forUser($user);
-        }
-
-        return $query->whereRaw('1 = 0');
+        return $query;
     }
 
     public static function canViewAny(): bool
     {
-        return (bool) auth()->user()?->isAdmin()
-            || (bool) auth()->user()?->isRoving();
+        return (bool) auth()->user()?->isAdmin();
     }
 
     public static function canCreate(): bool
@@ -83,14 +74,7 @@ class RqcInspectionResource extends Resource
 
     public static function canView(EloquentModel $record): bool
     {
-        $user = auth()->user();
-
-        if (! $user || ! $record instanceof RqcInspection) {
-            return false;
-        }
-
-        return $user->isAdmin()
-            || ($user->isRoving() && (int) $record->user_id === (int) $user->getKey());
+        return (bool) auth()->user()?->isAdmin();
     }
 
     public static function canEdit(EloquentModel $record): bool

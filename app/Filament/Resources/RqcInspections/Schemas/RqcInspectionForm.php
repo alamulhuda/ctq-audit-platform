@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\RqcInspections\Schemas;
 
+use App\Enums\UserRole;
 use App\Models\CtqType;
 use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
+use App\Models\User;
 use App\Support\RqcSetup;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -33,9 +35,18 @@ class RqcInspectionForm
                     ->columns(2)
                     ->columnSpanFull()
                     ->components([
-                        Placeholder::make('roving')
+                        Select::make('user_id')
                             ->label('Roving')
-                            ->content(fn (): string => auth()->user()?->name ?? '-'),
+                            ->options(fn (): array => User::query()
+                                ->where('role', UserRole::Roving)
+                                ->where('is_active', true)
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->helperText('Sesi dicatat atas nama roving ini, bukan atas nama Anda.'),
                         DatePicker::make('inspected_date')
                             ->label('Tanggal')
                             ->default(today())

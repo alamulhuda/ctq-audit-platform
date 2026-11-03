@@ -16,6 +16,7 @@ class RqcInspection extends Model
 
     protected $fillable = [
         'user_id',
+        'created_by',
         'inspected_date',
         'checking_time',
         'cell_id',
@@ -46,6 +47,15 @@ class RqcInspection extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Admin yang menginput sesi ini atas nama roving. Bisa null untuk data
+     * lama atau sesi yang diinput roving sendiri.
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function cell(): BelongsTo

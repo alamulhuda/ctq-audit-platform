@@ -7,12 +7,13 @@ Referensi proyek. Dokumen di folder ini adalah acuan; kode mengikuti dokumen ini
 - [PRD](<prd/PRD Dashboard CTQ audit (RQC dan TQC).md>) — kebutuhan produk, aturan hitung, menu, rilis.
 - [Skema database](<database/Skema database CTQ audit.html>) — 16 tabel + view gabungan. Buka di browser.
 - [Keputusan awal](decisions/0001-keputusan-awal.md) — keputusan yang sudah dikunci sebelum implementasi.
+- [Input RQC Vue + role auditor](decisions/0002-vue-input-rqc-dan-role-auditor.md) — mengubah 0001.
 
 ## Stack
 
 - Laravel 12, PHP 8.3
-- Filament 4 (admin, input RQC, impor TQC)
-- Inertia 2 + Vue 3 (dashboard)
+- Filament 4 (admin, input RQC atas nama roving, impor TQC)
+- Inertia 2 + Vue 3 (dashboard auditor + input RQC roving di `/rqc`)
 - MySQL
 - ECharts (dashboard), PhpSpreadsheet (impor), spatie/laravel-activitylog
 

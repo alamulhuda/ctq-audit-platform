@@ -76,6 +76,12 @@ class AuthenticationTest extends TestCase
         $this->assertTrue($user->canAccessPanel(Filament::getPanel('admin')));
     }
 
+    public function test_roving_and_auditor_can_not_access_filament_panel(): void
+    {
+        $this->assertFalse(User::factory()->create()->canAccessPanel(Filament::getPanel('admin')));
+        $this->assertFalse(User::factory()->auditor()->create()->canAccessPanel(Filament::getPanel('admin')));
+    }
+
     public function test_inactive_user_can_not_access_filament_panel(): void
     {
         $user = User::factory()->inactive()->admin()->create();
@@ -83,11 +89,18 @@ class AuthenticationTest extends TestCase
         $this->assertFalse($user->canAccessPanel(Filament::getPanel('admin')));
     }
 
-    public function test_only_admin_and_pembaca_can_access_dashboard(): void
+    public function test_only_admin_and_auditor_can_access_dashboard(): void
     {
         $this->assertTrue(User::factory()->admin()->create()->canAccessDashboard());
-        $this->assertTrue(User::factory()->pembaca()->create()->canAccessDashboard());
+        $this->assertTrue(User::factory()->auditor()->create()->canAccessDashboard());
         $this->assertFalse(User::factory()->create()->canAccessDashboard());
+    }
+
+    public function test_inactive_admin_is_forbidden_instead_of_redirect_loop(): void
+    {
+        $user = User::factory()->inactive()->admin()->create();
+
+        $this->actingAs($user)->get('/dashboard')->assertForbidden();
     }
 
     public function test_roving_user_is_redirected_away_from_the_dashboard(): void
@@ -96,7 +109,7 @@ class AuthenticationTest extends TestCase
 
         $this->actingAs($user)
             ->get('/dashboard')
-            ->assertRedirect(route('filament.admin.resources.rqc-inspections.create'));
+            ->assertRedirect(route('rqc.index'));
     }
 
     public function test_logged_in_user_opening_login_is_redirected_by_role(): void
@@ -105,18 +118,18 @@ class AuthenticationTest extends TestCase
 
         $this->actingAs($roving)
             ->get('/login')
-            ->assertRedirect(route('filament.admin.resources.rqc-inspections.create'));
+            ->assertRedirect(route('rqc.index'));
 
-        $pembaca = User::factory()->pembaca()->create();
+        $auditor = User::factory()->auditor()->create();
 
-        $this->actingAs($pembaca)
+        $this->actingAs($auditor)
             ->get('/login')
             ->assertRedirect(route('dashboard', absolute: false));
     }
 
-    public function test_pembaca_can_open_the_dashboard(): void
+    public function test_auditor_can_open_the_dashboard(): void
     {
-        $user = User::factory()->pembaca()->create();
+        $user = User::factory()->auditor()->create();
 
         $this->actingAs($user)->get('/dashboard')->assertOk();
     }

@@ -25,9 +25,9 @@ class HomeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Dashboard'));
     }
 
-    public function test_pembaca_sees_the_dashboard(): void
+    public function test_auditor_sees_the_dashboard(): void
     {
-        $user = User::factory()->pembaca()->create();
+        $user = User::factory()->auditor()->create();
 
         $this->actingAs($user)
             ->get('/')
@@ -40,7 +40,7 @@ class HomeTest extends TestCase
 
         $this->actingAs($user)
             ->get('/')
-            ->assertRedirect(route('filament.admin.resources.rqc-inspections.create'));
+            ->assertRedirect(route('rqc.index'));
     }
 
     public function test_shared_auth_user_only_exposes_needed_fields(): void

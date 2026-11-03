@@ -24,5 +24,29 @@ class UserSeeder extends Seeder
                 'email_verified_at' => now(),
             ],
         );
+
+        User::updateOrCreate(
+            ['nik' => '264169'],
+            [
+                'name' => 'Roving Contoh',
+                'email' => 'roving@user.com',
+                'password' => 'roving1234',
+                'role' => UserRole::Roving,
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ],
+        );
+
+        User::updateOrCreate(
+            ['nik' => '264170'],
+            [
+                'name' => 'Auditor Contoh',
+                'email' => 'auditor@user.com',
+                'password' => 'auditor1234',
+                'role' => UserRole::Auditor,
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ],
+        );
     }
 }

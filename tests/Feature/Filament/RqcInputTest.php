@@ -57,9 +57,7 @@ class RqcInputTest extends TestCase
 
     public function test_form_builds_process_rows_from_setup_when_po_and_area_are_selected(): void
     {
-        $roving = User::factory()->create();
-
-        $this->actingAs($roving);
+        $this->actingAs(User::factory()->admin()->create());
 
         Livewire::test(CreateRqcInspection::class)
             ->set('data.model_id', $this->purchaseOrder->model_id)
@@ -78,7 +76,7 @@ class RqcInputTest extends TestCase
 
     public function test_purchase_order_is_disabled_until_a_model_is_selected(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         Livewire::test(CreateRqcInspection::class)
             ->assertFormFieldDisabled('purchase_order_id')
@@ -92,7 +90,7 @@ class RqcInputTest extends TestCase
             ->whereKeyNot($this->purchaseOrder->id)
             ->firstOrFail();
 
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         $component = Livewire::test(CreateRqcInspection::class)
             ->set('data.model_id', $this->purchaseOrder->model_id);
@@ -116,7 +114,7 @@ class RqcInputTest extends TestCase
             ->whereKeyNot($this->purchaseOrder->model_id)
             ->value('id');
 
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->admin()->create());
 
         Livewire::test(CreateRqcInspection::class)
             ->set('data.model_id', $this->purchaseOrder->model_id)
@@ -142,20 +140,22 @@ class RqcInputTest extends TestCase
         app(RqcInspectionService::class)->create($payload, $roving);
     }
 
-    public function test_roving_can_submit_an_rqc_session(): void
+    public function test_admin_can_submit_an_rqc_session_on_behalf_of_a_roving(): void
     {
         $roving = User::factory()->create();
+        $admin = User::factory()->admin()->create();
 
-        $this->actingAs($roving);
+        $this->actingAs($admin);
 
         Livewire::test(CreateRqcInspection::class)
-            ->fillForm($this->payload())
+            ->fillForm($this->payload(['user_id' => $roving->id]))
             ->call('create')
             ->assertHasNoFormErrors();
 
         $inspection = RqcInspection::query()->with('items.defects')->firstOrFail();
 
         $this->assertSame($roving->id, $inspection->user_id);
+        $this->assertSame($admin->id, $inspection->created_by);
         $this->assertSame($this->purchaseOrder->model_id, $inspection->model_id);
         $this->assertSame($this->area->id, $inspection->area_id);
         $this->assertSame($this->cell->id, $inspection->cell_id);
@@ -226,7 +226,7 @@ class RqcInputTest extends TestCase
         $service->create($this->payload(), $roving);
     }
 
-    public function test_roving_only_sees_their_own_input_history(): void
+    public function test_admin_sees_every_rqc_session(): void
     {
         $roving = User::factory()->create();
         $otherRoving = User::factory()->create();
@@ -235,22 +235,17 @@ class RqcInputTest extends TestCase
         $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
         $other = app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
 
-        $this->actingAs($roving);
-        Livewire::test(ListRqcInspections::class)
-            ->assertCanSeeTableRecords([$own])
-            ->assertCanNotSeeTableRecords([$other]);
-
         $this->actingAs($admin);
         Livewire::test(ListRqcInspections::class)
             ->assertCanSeeTableRecords([$own, $other]);
     }
 
-    public function test_pembaca_can_not_open_rqc_input(): void
+    public function test_auditor_can_not_open_rqc_input(): void
     {
-        $pembaca = User::factory()->pembaca()->create();
+        $auditor = User::factory()->auditor()->create();
 
-        $this->actingAs($pembaca)->get('/admin/rqc-inspections')->assertForbidden();
-        $this->actingAs($pembaca)->get('/admin/rqc-inspections/create')->assertForbidden();
+        $this->actingAs($auditor)->get('/admin/rqc-inspections')->assertForbidden();
+        $this->actingAs($auditor)->get('/admin/rqc-inspections/create')->assertForbidden();
     }
 
     public function test_admin_can_open_rqc_pages(): void
@@ -264,16 +259,48 @@ class RqcInputTest extends TestCase
         $this->actingAs($admin)->get("/admin/rqc-inspections/{$inspection->id}")->assertOk();
     }
 
-    public function test_roving_can_only_open_their_own_detail_page(): void
+    public function test_roving_can_not_open_the_panel_at_all(): void
+    {
+        $roving = User::factory()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        $this->actingAs($roving)->get('/admin/rqc-inspections')->assertForbidden();
+        $this->actingAs($roving)->get("/admin/rqc-inspections/{$inspection->id}")->assertForbidden();
+    }
+
+    public function test_admin_must_pick_the_roving_being_inspected(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->expectException(ValidationException::class);
+
+        app(RqcInspectionService::class)->create($this->payload(), $admin);
+    }
+
+    public function test_admin_can_not_pick_a_non_roving_user(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $otherAdmin = User::factory()->admin()->create();
+
+        $this->expectException(ValidationException::class);
+
+        app(RqcInspectionService::class)->create(
+            $this->payload(['user_id' => $otherAdmin->id]),
+            $admin,
+        );
+    }
+
+    public function test_roving_can_not_submit_on_behalf_of_someone_else(): void
     {
         $roving = User::factory()->create();
         $otherRoving = User::factory()->create();
 
-        $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
-        $other = app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
+        $this->expectException(ValidationException::class);
 
-        $this->actingAs($roving)->get("/admin/rqc-inspections/{$own->id}")->assertOk();
-        $this->actingAs($roving)->get("/admin/rqc-inspections/{$other->id}")->assertNotFound();
+        app(RqcInspectionService::class)->create(
+            $this->payload(['user_id' => $otherRoving->id]),
+            $roving,
+        );
     }
 
     /**

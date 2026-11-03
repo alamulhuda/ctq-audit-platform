@@ -40,6 +40,7 @@ class RqcInspectionsTable
                 TextColumn::make('purchaseOrder.po_number')
                     ->label('PO')
                     ->searchable()
+                    ->sortable()
                     ->toggleable(),
                 TextColumn::make('total_defect')
                     ->label('Total defect')

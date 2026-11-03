@@ -39,7 +39,7 @@ a{color:inherit;text-decoration:underline dotted}
 const R={user:'users',model:'models',area:'areas',cell:'cells',ctq_type:'ctq_types',model_process:'model_processes',process_defect:'process_defects',purchase_order:'purchase_orders',rqc_inspection:'rqc_inspections',rqc_item:'rqc_items',tqc_import:'tqc_imports',tqc_inspection:'tqc_inspections'};
 const G=[
 ['Master dan setup','dikelola di Filament',[
-['users',[['id','bigint','PK'],['nik','string','UK'],['name','string'],['email','string','','untuk login'],['password','string'],['role','string','','roving, admin, atau pembaca'],['is_active','bool']]],
+['users',[['id','bigint','PK'],['nik','string','UK'],['name','string'],['email','string','','untuk login'],['password','string'],['role','string','','roving, admin, atau auditor'],['is_active','bool']]],
 ['models',[['id','bigint','PK'],['name','string','UK']]],
 ['areas',[['id','bigint','PK'],['name','string','UK']]],
 ['cells',[['id','bigint','PK'],['name','string','','unik bersama factory'],['factory','string','','boleh kosong']]],
@@ -49,8 +49,8 @@ const G=[
 ['process_defects',[['id','bigint','PK'],['model_process_id','bigint','FK'],['name','string','','unik bersama proses'],['sort_order','int'],['is_active','bool','','nonaktifkan, jangan hapus']]],
 ['settings',[['key','string','PK'],['value','json','','batas defect, rentang bawaan, bobot master, definisi minggu']]]
 ]],
-['RQC','input roving lewat Filament',[
-['rqc_inspections',[['id','bigint','PK'],['user_id','bigint','FK','roving'],['inspected_date','date'],['checking_time','string','','MORNING atau AFTERNOON'],['cell_id','bigint','FK'],['model_id','bigint','FK'],['purchase_order_id','bigint','FK'],['area_id','bigint','FK','satu pengecekan satu area'],['note','text','','opsional']]],
+['RQC','input roving lewat Vue, admin lewat Filament',[
+['rqc_inspections',[['id','bigint','PK'],['user_id','bigint','FK','roving yang diinspeksi'],['created_by','bigint','FK, null','admin yang menginput'],['inspected_date','date'],['checking_time','string','','MORNING atau AFTERNOON'],['cell_id','bigint','FK'],['model_id','bigint','FK'],['purchase_order_id','bigint','FK'],['area_id','bigint','FK','satu pengecekan satu area'],['note','text','','opsional']]],
 ['rqc_items',[['id','bigint','PK'],['rqc_inspection_id','bigint','FK','unik bersama model_process_id'],['model_process_id','bigint','FK'],['ctq_type_id','bigint','FK','salinan dari setup'],['qty_check','int'],['qty_defect','int','','dihitung otomatis'],['photo','string'],['action_plan','text'],['photo_action_plan','string'],['stop_line_duration','string'],['root_cause','text'],['corrective','text']]],
 ['rqc_item_defects',[['id','bigint','PK'],['rqc_item_id','bigint','FK'],['process_defect_id','bigint','FK'],['qty','int']]]
 ]],

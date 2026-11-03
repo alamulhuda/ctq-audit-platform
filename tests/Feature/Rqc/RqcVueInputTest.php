@@ -1,0 +1,251 @@
+<?php
+
+namespace Tests\Feature\Rqc;
+
+use App\Models\Area;
+use App\Models\Cell;
+use App\Models\Model as ProductionModel;
+use App\Models\ModelProcess;
+use App\Models\ProcessDefect;
+use App\Models\PurchaseOrder;
+use App\Models\RqcInspection;
+use App\Models\User;
+use App\Services\RqcInspectionService;
+use Database\Seeders\MasterSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class RqcVueInputTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected PurchaseOrder $purchaseOrder;
+
+    protected Area $area;
+
+    protected Cell $cell;
+
+    protected ModelProcess $process;
+
+    protected ProcessDefect $lineUp;
+
+    protected ProcessDefect $heelHeight;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(MasterSeeder::class);
+
+        $this->purchaseOrder = PurchaseOrder::query()->where('po_number', '902069753')->firstOrFail();
+        $this->area = Area::query()->where('name', 'Assembly')->firstOrFail();
+        $this->cell = Cell::query()->where('name', 'F1-1')->firstOrFail();
+        $this->process = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', $this->area->id)
+            ->where('name', 'Back height/ Quarter')
+            ->firstOrFail();
+
+        $this->lineUp = $this->process->defects()->where('name', 'LINE UP')->firstOrFail();
+        $this->heelHeight = $this->process->defects()->where('name', 'HEEL HEIGHT')->firstOrFail();
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $this->get('/rqc')->assertRedirect(route('login'));
+    }
+
+    public function test_model_picker_only_lists_models_with_active_setup(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/rqc')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Index')
+                ->has('models', 1)
+                ->where('models.0.name', 'GALAXY 8 M')
+            );
+    }
+
+    public function test_model_without_setup_returns_not_found(): void
+    {
+        $duramo = ProductionModel::query()->where('name', 'DURAMO SL2 M')->firstOrFail();
+
+        $this->actingAs(User::factory()->create())
+            ->get("/rqc/input/{$duramo->id}")
+            ->assertNotFound();
+    }
+
+    public function test_input_page_only_offers_areas_that_have_setup(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get("/rqc/input/{$this->purchaseOrder->model_id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Input')
+                ->where('model.name', 'GALAXY 8 M')
+                ->has('areas', 2)
+                ->has('cells', 4)
+                ->has('purchaseOrders', 1)
+                ->where('sampleSize', 20)
+            );
+    }
+
+    public function test_setup_endpoint_returns_processes_and_defects(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'processes')
+            ->assertJsonPath('processes.0.id', $this->process->id)
+            ->assertJsonCount(2, 'processes.0.defects');
+    }
+
+    public function test_session_check_detects_an_existing_session(): void
+    {
+        $roving = User::factory()->create();
+
+        $this->actingAs($roving)
+            ->getJson('/rqc/input/cek-sesi?'.http_build_query([
+                'inspected_date' => '2026-11-02',
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'area_id' => $this->area->id,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('exists', false);
+
+        $this->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload())->assertRedirect(route('rqc.history'));
+
+        $this->actingAs($roving)
+            ->getJson('/rqc/input/cek-sesi?'.http_build_query([
+                'inspected_date' => '2026-11-02',
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'area_id' => $this->area->id,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('exists', true);
+    }
+
+    public function test_roving_can_submit_a_session_from_the_vue_page(): void
+    {
+        $roving = User::factory()->create();
+
+        $this->actingAs($roving)
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload())
+            ->assertRedirect(route('rqc.history'))
+            ->assertSessionHas('success');
+
+        $inspection = RqcInspection::query()->with('items.defects')->firstOrFail();
+
+        $this->assertSame($roving->id, $inspection->user_id);
+        $this->assertSame($roving->id, $inspection->created_by);
+        $this->assertSame($this->purchaseOrder->model_id, $inspection->model_id);
+        $this->assertSame($this->area->id, $inspection->area_id);
+        $this->assertSame(5, $inspection->total_defect);
+
+        $item = $inspection->items->firstOrFail();
+        $this->assertSame($this->process->id, $item->model_process_id);
+        $this->assertSame(20, $item->qty_check);
+    }
+
+    public function test_double_submit_is_rejected(): void
+    {
+        $roving = User::factory()->create();
+
+        $this->actingAs($roving)->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload());
+
+        $this->actingAs($roving)
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload())
+            ->assertSessionHasErrors('inspected_date');
+
+        $this->assertSame(1, RqcInspection::query()->count());
+    }
+
+    public function test_defect_can_not_exceed_qty_check(): void
+    {
+        $payload = $this->payload();
+        $payload['items'][0]['defects'][0]['qty'] = 30;
+
+        $this->actingAs(User::factory()->create())
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(0, RqcInspection::query()->count());
+    }
+
+    public function test_purchase_order_must_belong_to_the_model_in_the_url(): void
+    {
+        $duramoPo = PurchaseOrder::query()->where('po_number', 'MTF-0046039874')->firstOrFail();
+
+        $payload = $this->payload();
+        $payload['purchase_order_id'] = $duramoPo->id;
+
+        $this->actingAs(User::factory()->create())
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertSessionHasErrors('purchase_order_id');
+    }
+
+    public function test_history_only_shows_own_sessions(): void
+    {
+        $roving = User::factory()->create();
+        $otherRoving = User::factory()->create();
+
+        $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
+        app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
+
+        $this->actingAs($roving)
+            ->get('/rqc/riwayat')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/History')
+                ->has('sessions.data', 1)
+                ->where('sessions.data.0.id', $own->id)
+            );
+    }
+
+    public function test_admin_is_redirected_to_the_dashboard(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/rqc')
+            ->assertRedirect(route('dashboard'));
+    }
+
+    public function test_auditor_is_redirected_to_the_dashboard(): void
+    {
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/rqc')
+            ->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    protected function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'inspected_date' => '2026-11-02',
+            'checking_time' => RqcInspection::MORNING,
+            'cell_id' => $this->cell->id,
+            'area_id' => $this->area->id,
+            'purchase_order_id' => $this->purchaseOrder->id,
+            'note' => 'Catatan sesi',
+            'items' => [
+                [
+                    'model_process_id' => $this->process->id,
+                    'defects' => [
+                        ['process_defect_id' => $this->lineUp->id, 'qty' => 3],
+                        ['process_defect_id' => $this->heelHeight->id, 'qty' => 2],
+                    ],
+                    'action_plan' => 'Ganti komponen',
+                    'stop_line_duration' => '10 menit',
+                    'root_cause' => 'Mesin tidak stabil',
+                    'corrective' => 'Kalibrasi ulang',
+                ],
+            ],
+        ], $overrides);
+    }
+}

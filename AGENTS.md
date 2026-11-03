@@ -7,8 +7,9 @@ Panduan untuk AI coding agent di repo ini. Baca ini dulu sebelum mengubah kode.
 Dashboard **CTQ Audit** (RQC + TQC) untuk lini produksi sepatu. Menggantikan Looker Studio + AppSheet.
 Satu aplikasi Laravel (monorepo):
 
-- **Filament** `/admin` — admin, setup CTQ, input RQC, impor TQC.
+- **Filament** `/admin` — admin: setup CTQ, input RQC atas nama roving, impor TQC.
 - **Inertia + Vue** `/` — dashboard auditor (RQC, TQC, gabungan).
+- **Inertia + Vue** `/rqc` — input RQC + riwayat untuk roving (mobile-first).
 
 Dokumen acuan ada di `docs/`:
 
@@ -56,14 +57,22 @@ php artisan make:filament-user
 
 - Login satu field: **NIK atau email** (Filament dan Vue `/login`).
 - `users.nik` unik, `email` tetap ada, ada `is_active`.
-- Role: `roving`, `admin`, `pembaca`.
-- `pembaca` = read-only (tanpa create/edit/delete).
-- Akses Filament: semua role (menu mengikuti role).
-- Akses dashboard Vue: `admin` + `pembaca`.
+- Role: `roving`, `admin`, `auditor`.
+- `roving` = hanya `/rqc` (pilih model, input, riwayat sendiri). Tanpa dashboard.
+- `auditor` = hanya dashboard Vue (read-only, tanpa create/edit/delete).
+- `admin` = semuanya: panel Filament, dashboard Vue, input RQC atas nama roving.
+- Akses panel Filament: **hanya `admin`**. Roving dan auditor ditolak di `/admin/login`.
+- Akses dashboard Vue: `admin` + `auditor`.
 
 ## Aturan domain (jangan diubah tanpa keputusan baru)
 
 - RQC: input roving, sampel **20 per sesi**, **40 per hari per area**.
+- Input RQC roving lewat Vue `/rqc` (`RqcInputController`), admin lewat Filament.
+- Kedua jalur wajib memakai `RqcInspectionService`; jangan duplikasi aturan di controller/form.
+- `rqc_inspections.user_id` = roving yang diinspeksi (termasuk saat admin input);
+  `created_by` = admin yang mengetik. Sesi unik per roving/tanggal/waktu/cell/area.
+- Model tanpa `model_processes` aktif tidak muncul di daftar roving; area di form
+  diambil dari setup model itu, bukan seluruh tabel `areas`.
 - RQC defect rate area = **total defect area / 20** per sesi.
 - TQC: penyebut **960 per cell per hari** (`tqc_daily_checks`), bukan dari kolom `qty_check` file.
 - Pass rate = `1 − defect / sampel`. Jangan rata-ratakan persentase harian.
@@ -96,6 +105,7 @@ php artisan make:filament-user
 ## Status
 
 - **F0 selesai**: MySQL `ctq_audit`, auth NIK/email (Filament + Breeze), role, middleware dashboard, dependency (ECharts, PhpSpreadsheet, ActivityLog) terpasang. Test memakai MySQL `ctq_audit_test`.
-- **F1 selesai**: 8 tabel master/setup (`models`, `areas`, `cells`, `ctq_types`, `purchase_orders`, `model_processes`, `process_defects`, `settings`), resource Filament, defect lewat relation manager, seeder contoh, activity log. `pembaca` read-only; `settings` admin-only.
-- **F2 selesai**: 3 tabel RQC (`rqc_inspections`, `rqc_items`, `rqc_item_defects`), form input Filament dari setup CTQ, snapshot tipe CTQ + qty check, qty defect otomatis, validasi qty <= qty check, sesi unik per roving/tanggal/waktu/cell/area, roving hanya melihat input sendiri, admin melihat semua.
+- **F1 selesai**: 8 tabel master/setup (`models`, `areas`, `cells`, `ctq_types`, `purchase_orders`, `model_processes`, `process_defects`, `settings`), resource Filament, defect lewat relation manager, seeder contoh, activity log. `auditor` read-only; `settings` admin-only.
+- **F2 selesai**: 3 tabel RQC (`rqc_inspections`, `rqc_items`, `rqc_item_defects`), form input Filament dari setup CTQ, snapshot tipe CTQ + qty check, qty defect otomatis, validasi qty <= qty check, sesi unik per roving/tanggal/waktu/cell/area, admin melihat semua.
+- **F2.5 selesai**: role `auditor` (rename `pembaca`), panel Filament admin-only, input RQC Vue mobile-first di `/rqc` (model picker → wizard 3 langkah → riwayat), admin input atas nama roving + `created_by`, cek sesi duplikat sebelum isi, foto defect dikompres di klien.
 - Berikutnya: **F3** dashboard RQC dari setup.

@@ -9,7 +9,7 @@ abstract class MasterResource extends Resource
 {
     /**
      * Only admin may create, edit, or delete master and setup records.
-     * Pembaca and roving are read-only.
+     * Auditor dan roving tidak punya akses panel.
      */
     public static function canCreate(): bool
     {

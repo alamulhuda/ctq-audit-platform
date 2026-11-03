@@ -57,7 +57,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active;
+        return $this->is_active && $this->role->canAccessPanel();
     }
 
     public function isAdmin(): bool
@@ -70,9 +70,9 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === UserRole::Roving;
     }
 
-    public function isPembaca(): bool
+    public function isAuditor(): bool
     {
-        return $this->role === UserRole::Pembaca;
+        return $this->role === UserRole::Auditor;
     }
 
     public function canAccessDashboard(): bool
@@ -87,12 +87,6 @@ class User extends Authenticatable implements FilamentUser
      */
     public function homeRouteName(): string
     {
-        if ($this->isRoving()) {
-            return 'filament.admin.resources.rqc-inspections.create';
-        }
-
-        return $this->canAccessDashboard()
-            ? 'dashboard'
-            : 'filament.admin.pages.dashboard';
+        return $this->role->homeRouteName();
     }
 }
