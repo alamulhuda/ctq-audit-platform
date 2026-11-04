@@ -5,7 +5,9 @@ namespace App\Filament\Resources\TqcDailyChecks;
 use App\Filament\Resources\TqcDailyChecks\Pages\CreateTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\Pages\EditTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
+use App\Filament\Resources\TqcDailyChecks\Pages\ViewTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\Schemas\TqcDailyCheckForm;
+use App\Filament\Resources\TqcDailyChecks\Schemas\TqcDailyCheckInfolist;
 use App\Filament\Resources\TqcDailyChecks\Tables\TqcDailyChecksTable;
 use App\Models\TqcDailyCheck;
 use BackedEnum;
@@ -25,23 +27,28 @@ class TqcDailyCheckResource extends Resource
 {
     protected static ?string $model = TqcDailyCheck::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
+        protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Setup CTQ';
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $navigationLabel = 'Kalender Produksi TQC';
+        protected static ?string $navigationLabel = 'TQC Production Calendar';
 
-    protected static ?string $modelLabel = 'Kalender Produksi TQC';
+        protected static ?string $modelLabel = 'TQC Production Calendar';
 
-    protected static ?string $pluralModelLabel = 'Kalender Produksi TQC';
+        protected static ?string $pluralModelLabel = 'TQC Production Calendar';
 
     protected static ?string $recordTitleAttribute = 'id';
 
     public static function form(Schema $schema): Schema
     {
         return TqcDailyCheckForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return TqcDailyCheckInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table
@@ -84,6 +91,7 @@ class TqcDailyCheckResource extends Resource
         return [
             'index' => ListTqcDailyChecks::route('/'),
             'create' => CreateTqcDailyCheck::route('/create'),
+            'view' => ViewTqcDailyCheck::route('/{record}'),
             'edit' => EditTqcDailyCheck::route('/{record}/edit'),
         ];
     }

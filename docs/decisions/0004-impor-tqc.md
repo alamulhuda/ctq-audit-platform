@@ -30,6 +30,7 @@ Status: dipakai F4; poin terbuka menunggu contoh file ERP
 | Pratinjau | Tidak menulis apa pun, termasuk master baru |
 | Data TQC | Hanya-baca di Filament; koreksi lewat unggah ulang |
 | Cakupan | Widget per cell menampilkan hari kerja yang belum tercatat pada bulan berjalan |
+| Detail baris kalender | Halaman view dengan ringkasan penyebut + tab hanya-baca Pemeriksaan TQC dan Defect TQC; relasi memakai tanggal + cell + model (tanpa foreign key) |
 | File tersimpan | `storage/app/private/tqc-imports`, dihapus setelah impor berhasil |
 
 ## Alasan

@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\TqcDailyChecks\Tables;
 
+use App\Filament\Resources\TqcDailyChecks\TqcDailyCheckResource;
 use App\Models\TqcDailyCheck;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -16,9 +18,10 @@ class TqcDailyChecksTable
     {
         return $table
             ->defaultSort('check_date', 'desc')
+            ->recordUrl(fn (TqcDailyCheck $record): string => TqcDailyCheckResource::getUrl('view', ['record' => $record]))
             ->columns([
                 TextColumn::make('check_date')
-                    ->label('Tanggal')
+                    ->label('Date')
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('cell.name')
@@ -30,19 +33,19 @@ class TqcDailyChecksTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('target_per_hour')
-                    ->label('Target/jam')
+                    ->label('Target/Hour')
                     ->alignCenter()
                     ->toggleable(),
                 TextColumn::make('hours')
-                    ->label('Jam')
+                    ->label('Hours')
                     ->alignCenter()
                     ->toggleable(),
                 TextColumn::make('qty_check')
-                    ->label('Qty check')
+                    ->label('Check Qty')
                     ->alignCenter()
                     ->sortable(),
                 TextColumn::make('origin')
-                    ->label('Asal')
+                    ->label('Origin')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => TqcDailyCheck::originOptions()[$state] ?? $state)
                     ->color(fn (string $state): string => $state === TqcDailyCheck::ORIGIN_MANUAL ? 'warning' : 'gray'),
@@ -54,15 +57,16 @@ class TqcDailyChecksTable
                     ->searchable()
                     ->preload(),
                 SelectFilter::make('origin')
-                    ->label('Asal')
+                    ->label('Origin')
                     ->options(TqcDailyCheck::originOptions()),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                ViewAction::make()->icon('heroicon-o-eye'),
+                EditAction::make()->icon('heroicon-o-pencil'),
+                DeleteAction::make()->icon('heroicon-o-trash'),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->icon('heroicon-o-trash'),
             ]);
     }
 }

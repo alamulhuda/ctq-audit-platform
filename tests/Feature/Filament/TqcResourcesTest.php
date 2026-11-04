@@ -5,6 +5,9 @@ namespace Tests\Feature\Filament;
 use App\Filament\Pages\ImportTqc;
 use App\Filament\Resources\TqcDailyChecks\Pages\CreateTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
+use App\Filament\Resources\TqcDailyChecks\Pages\ViewTqcDailyCheck;
+use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcDefectsRelationManager;
+use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcInspectionsRelationManager;
 use App\Models\Cell;
 use App\Models\Model;
 use App\Models\TqcDailyCheck;
@@ -303,6 +306,63 @@ class TqcResourcesTest extends TestCase
         $this->assertSame(0, TqcDailyCheck::query()->where('model_id', $galaxy->id)->count());
     }
 
+    public function test_calendar_view_shows_related_tqc_data(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $check = $this->importedDay($admin);
+
+        $this->get('/admin/tqc-daily-checks/'.$check->id)
+            ->assertOk()
+            ->assertSee('Penyebut TQC')
+            ->assertSee('Data TQC terkait')
+            ->assertSee('960');
+
+        Livewire::test(TqcInspectionsRelationManager::class, [
+            'ownerRecord' => $check,
+            'pageClass' => ViewTqcDailyCheck::class,
+        ])
+            ->assertSuccessful()
+            ->assertSee('07:00:00')
+            ->assertSee('Assembly');
+
+        Livewire::test(TqcDefectsRelationManager::class, [
+            'ownerRecord' => $check,
+            'pageClass' => ViewTqcDailyCheck::class,
+        ])
+            ->assertSuccessful()
+            ->assertSee('LINE UP')
+            ->assertSee('HEEL HEIGHT');
+    }
+
+    public function test_calendar_view_only_shows_data_for_its_own_date(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $check = $this->importedDay($admin);
+
+        $otherDay = TqcDailyCheck::query()->create([
+            'check_date' => '2026-01-05',
+            'cell_id' => $check->cell_id,
+            'model_id' => $check->model_id,
+            'target_per_hour' => 120,
+            'hours' => 8,
+            'origin' => TqcDailyCheck::ORIGIN_MANUAL,
+        ]);
+
+        Livewire::test(TqcDefectsRelationManager::class, [
+            'ownerRecord' => $otherDay,
+            'pageClass' => ViewTqcDailyCheck::class,
+        ])->assertSuccessful()->assertDontSee('LINE UP');
+
+        Livewire::test(TqcInspectionsRelationManager::class, [
+            'ownerRecord' => $otherDay,
+            'pageClass' => ViewTqcDailyCheck::class,
+        ])->assertSuccessful()->assertDontSee('07:00:00');
+    }
+
     public function test_coverage_widget_lists_missing_dates(): void
     {
         $admin = User::factory()->admin()->create();
@@ -327,5 +387,19 @@ class TqcResourcesTest extends TestCase
             ->assertSee('06 Jan');
 
         $this->travelBack();
+    }
+
+    private function importedDay(User $admin): TqcDailyCheck
+    {
+        $path = tempnam(sys_get_temp_dir(), 'tqc').'.csv';
+        file_put_contents($path, implode("\r\n", [
+            self::HEADER,
+            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960',
+            '02 Januari 2026,09:00,15:00,F1-1,902069753,1,Assembly,APPEARANCE,HEEL HEIGHT,,,ID9474,,D002,1,960',
+        ])."\r\n");
+
+        app(TqcImportService::class)->import($path, 'view.csv', $admin);
+
+        return TqcDailyCheck::query()->sole();
     }
 }

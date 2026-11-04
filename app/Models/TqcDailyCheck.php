@@ -4,8 +4,11 @@ namespace App\Models;
 
 use App\Models\Concerns\LogsMasterActivity;
 use App\Models\Model as ProductionModel;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * Penyebut TQC: satu baris per cell per hari per model.
@@ -66,5 +69,54 @@ class TqcDailyCheck extends Model
     public function model(): BelongsTo
     {
         return $this->belongsTo(ProductionModel::class);
+    }
+
+    /**
+     * Pemeriksaan TQC pada tanggal + cell + model baris kalender ini.
+     *
+     * Relasi memakai nilai baris (bukan foreign key) karena TQC dihubungkan
+     * lewat tanggal + cell + model, bukan id.
+     */
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(TqcInspection::class, 'cell_id', 'cell_id')
+            ->where('inspected_date', $this->checkDateString())
+            ->when(
+                $this->model_id !== null,
+                fn (Builder $query) => $query->whereHas(
+                    'purchaseOrder',
+                    fn (Builder $order) => $order->where('model_id', $this->model_id),
+                ),
+            );
+    }
+
+    /**
+     * Defect TQC pada tanggal + cell + model baris kalender ini.
+     */
+    public function defects(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            TqcDefect::class,
+            TqcInspection::class,
+            'cell_id',
+            'tqc_inspection_id',
+            'cell_id',
+            'id',
+        )
+            ->where('tqc_inspections.inspected_date', $this->checkDateString())
+            ->when(
+                $this->model_id !== null,
+                fn (Builder $query) => $query->whereHas(
+                    'inspection.purchaseOrder',
+                    fn (Builder $order) => $order->where('model_id', $this->model_id),
+                ),
+            );
+    }
+
+    private function checkDateString(): string
+    {
+        $date = $this->check_date;
+
+        return $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : (string) $date;
     }
 }
