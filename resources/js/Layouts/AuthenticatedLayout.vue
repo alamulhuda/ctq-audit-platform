@@ -35,7 +35,13 @@ const showingNavigationDropdown = ref(false);
                                     :href="route('dashboard')"
                                     :active="route().current('dashboard')"
                                 >
-                                    Dashboard
+                                    Ringkasan
+                                </NavLink>
+                                <NavLink
+                                    :href="route('dashboard.rqc')"
+                                    :active="route().current('dashboard.rqc')"
+                                >
+                                    RQC
                                 </NavLink>
                                 <NavLink
                                     v-if="$page.props.auth.user.is_admin"
@@ -150,7 +156,13 @@ const showingNavigationDropdown = ref(false);
                             :href="route('dashboard')"
                             :active="route().current('dashboard')"
                         >
-                            Dashboard
+                            Ringkasan
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            :href="route('dashboard.rqc')"
+                            :active="route().current('dashboard.rqc')"
+                        >
+                            RQC
                         </ResponsiveNavLink>
                         <ResponsiveNavLink
                             v-if="$page.props.auth.user.is_admin"

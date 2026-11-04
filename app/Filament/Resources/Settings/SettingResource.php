@@ -23,13 +23,13 @@ class SettingResource extends MasterResource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Pengaturan';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
-    protected static ?string $navigationLabel = 'Pengaturan Dashboard';
+    protected static ?string $navigationLabel = 'Parameter Sistem';
 
-    protected static ?string $modelLabel = 'Pengaturan';
+    protected static ?string $modelLabel = 'Parameter';
 
-    protected static ?string $pluralModelLabel = 'Pengaturan';
+    protected static ?string $pluralModelLabel = 'Parameter Sistem';
 
     protected static ?string $recordTitleAttribute = 'key';
 

@@ -66,6 +66,7 @@ php artisan make:filament-user
 
 ## Aturan domain (jangan diubah tanpa keputusan baru)
 
+- Setup dashboard (tampilan) terpisah dari setup input RQC: parameter tampilan di `dashboard_settings`, parameter domain di `settings`.
 - RQC: input roving, sampel **20 per sesi**, **40 per hari per area**.
 - Input RQC roving lewat Vue `/rqc` (`RqcInputController`), admin lewat Filament.
 - Kedua jalur wajib memakai `RqcInspectionService`; jangan duplikasi aturan di controller/form.
@@ -108,4 +109,5 @@ php artisan make:filament-user
 - **F1 selesai**: 8 tabel master/setup (`models`, `areas`, `cells`, `ctq_types`, `purchase_orders`, `model_processes`, `process_defects`, `settings`), resource Filament, defect lewat relation manager, seeder contoh, activity log. `auditor` read-only; `settings` admin-only.
 - **F2 selesai**: 3 tabel RQC (`rqc_inspections`, `rqc_items`, `rqc_item_defects`), form input Filament dari setup CTQ, snapshot tipe CTQ + qty check, qty defect otomatis, validasi qty <= qty check, sesi unik per roving/tanggal/waktu/cell/area, admin melihat semua.
 - **F2.5 selesai**: role `auditor` (rename `pembaca`), panel Filament admin-only, input RQC Vue mobile-first di `/rqc` (model picker → wizard 3 langkah → riwayat), admin input atas nama roving + `created_by`, cek sesi duplikat sebelum isi, foto defect dikompres di klien.
-- Berikutnya: **F3** dashboard RQC dari setup.
+- **F3 selesai**: dashboard RQC di `/dashboard` (ringkasan) dan `/dashboard/rqc` (panel area/proses, top defect, temuan). Filter bersama (tanggal, periode otomatis/harian/mingguan/bulanan, model, cell, area, PO) tersimpan di URL, sampel = sesi × 20, defect dijumlahkan dulu, minggu Senin–Jumat, ambang harian 20% / mingguan 5%, klik chart = filter area / fokus proses-defect. Setup dashboard dipisah dari setup input RQC: tabel `dashboard_settings` (satu baris global) + halaman admin `/admin/dashboard-settings` untuk rentang/periode bawaan, ambang, hari kerja, batas top defect/temuan, serta tampil/sembunyi dan urutan widget per halaman. `settings` kini hanya parameter domain. Sisi TQC dan pass rate master masih placeholder.
+- Berikutnya: **F4** impor TQC + hari produksi (960 per cell per hari).

@@ -1,30 +1,17 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RqcInputController;
 use App\Http\Middleware\EnsureDashboardAccess;
 use App\Http\Middleware\EnsureRoving;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function (Request $request) {
-    $user = $request->user();
-
-    if (! $user) {
-        return redirect()->route('login');
-    }
-
-    if (! $user->canAccessDashboard()) {
-        return redirect()->route($user->homeRouteName());
-    }
-
-    return Inertia::render('Dashboard');
-})->name('home');
-
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified', EnsureDashboardAccess::class])->name('dashboard');
+Route::middleware(['auth', EnsureDashboardAccess::class])->group(function () {
+    Route::get('/', [DashboardController::class, 'index'])->name('home');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/rqc', [DashboardController::class, 'rqc'])->name('dashboard.rqc');
+});
 
 Route::middleware(['auth', EnsureRoving::class])
     ->prefix('rqc')

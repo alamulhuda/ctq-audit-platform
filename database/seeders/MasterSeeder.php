@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\CtqType;
+use App\Models\DashboardSetting;
 use App\Models\Model;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
@@ -104,19 +105,20 @@ class MasterSeeder extends Seeder
         );
 
         $settings = [
-            'daily_defect_threshold' => 20,
-            'weekly_defect_threshold' => 5,
             'master_weight_rqc' => 50,
             'master_weight_tqc' => 50,
             'rqc_sample_size' => 20,
             'tqc_target_per_hour' => 120,
             'tqc_hours' => 8,
-            'week_days' => [1, 2, 3, 4, 5],
-            'dashboard_default_range_days' => 30,
         ];
 
         foreach ($settings as $key => $value) {
             Setting::query()->updateOrCreate(['key' => $key], ['value' => $value]);
         }
+
+        DashboardSetting::query()->updateOrCreate(
+            ['id' => 1],
+            DashboardSetting::defaults(),
+        );
     }
 }

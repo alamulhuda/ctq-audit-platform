@@ -47,7 +47,8 @@ const G=[
 ['purchase_orders',[['id','bigint','PK'],['po_number','string','UK','tanpa nol di depan'],['pwi_no','string','','asumsi satu per PO'],['model_id','bigint','FK'],['article','string'],['qty_order','int'],['destination','string','','dari TQC, boleh kosong']]],
 ['model_processes',[['id','bigint','PK'],['model_id','bigint','FK'],['area_id','bigint','FK'],['name','string','','unik bersama model dan area'],['ctq_type_id','bigint','FK'],['qty_check_default','int','','bawaan 20'],['sort_order','int'],['is_active','bool','','nonaktifkan, jangan hapus']]],
 ['process_defects',[['id','bigint','PK'],['model_process_id','bigint','FK'],['name','string','','unik bersama proses'],['sort_order','int'],['is_active','bool','','nonaktifkan, jangan hapus']]],
-['settings',[['key','string','PK'],['value','json','','batas defect, rentang bawaan, bobot master, definisi minggu']]]
+['settings',[['key','string','PK'],['value','json','','parameter domain: bobot master, sampel RQC, jam TQC']]],
+['dashboard_settings',[['id','bigint','PK','satu baris global'],['default_range_days','int','','bawaan 30'],['default_period','string','','auto, daily, weekly, monthly'],['daily_defect_threshold','decimal','','bawaan 20%'],['weekly_defect_threshold','decimal','','bawaan 5%'],['week_days','json','','hari kerja mode mingguan'],['top_defect_limit','int','','bawaan 10'],['findings_limit','int','','bawaan 20'],['summary_widgets','json','','urutan widget ringkasan'],['rqc_widgets','json','','urutan widget RQC']]]
 ]],
 ['RQC','input roving lewat Vue, admin lewat Filament',[
 ['rqc_inspections',[['id','bigint','PK'],['user_id','bigint','FK','roving yang diinspeksi'],['created_by','bigint','FK, null','admin yang menginput'],['inspected_date','date'],['checking_time','string','','MORNING atau AFTERNOON'],['cell_id','bigint','FK'],['model_id','bigint','FK'],['purchase_order_id','bigint','FK'],['area_id','bigint','FK','satu pengecekan satu area'],['note','text','','opsional']]],
