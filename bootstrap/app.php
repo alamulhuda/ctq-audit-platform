@@ -18,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Di belakang tunnel/proxy (cloudflared, load balancer), skema HTTPS asli
+        // datang lewat header X-Forwarded-Proto. Tanpa ini URL aset & redirect
+        // akan memakai http:// sehingga diblokir browser sebagai mixed content.
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
+
         // User yang sudah login lalu membuka /login diarahkan sesuai role-nya.
         $middleware->redirectUsersTo(function (): string {
             $user = auth()->user();

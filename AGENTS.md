@@ -34,6 +34,7 @@ Jangan ubah keputusan di `docs/decisions/` tanpa persetujuan user.
 
 ```bash
 composer dev          # serve + queue + pail + vite
+composer tunnel       # demo via cloudflared (build aset + tunnel, Ctrl+C untuk berhenti)
 npm run dev           # vite saja
 php artisan serve     # server saja
 php artisan test      # test suite
