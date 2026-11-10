@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Filament\Resources\ModelProcesses\Pages\EditModelProcess;
+use App\Filament\Resources\ModelProcesses\RelationManagers\DefectsRelationManager;
 use App\Filament\Resources\Models\Pages\ListModels;
 use App\Models\Area;
 use App\Models\Cell;
@@ -40,7 +42,6 @@ class MasterResourcesTest extends TestCase
             'ctq types' => ['ctq-types'],
             'purchase orders' => ['purchase-orders'],
             'model processes' => ['model-processes'],
-            'process defects' => ['process-defects'],
         ];
     }
 
@@ -101,6 +102,26 @@ class MasterResourcesTest extends TestCase
             ->get("/admin/model-processes/{$process->id}/edit")
             ->assertOk()
             ->assertSee('Defect');
+    }
+
+    public function test_process_defect_name_is_unique_per_process(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $process = ModelProcess::query()->firstOrFail();
+        $defect = $process->defects()->firstOrFail();
+
+        $this->actingAs($admin);
+
+        Livewire::test(DefectsRelationManager::class, [
+            'ownerRecord' => $process,
+            'pageClass' => EditModelProcess::class,
+        ])
+            ->callTableAction('create', data: [
+                'name' => $defect->name,
+                'sort_order' => 9,
+                'is_active' => true,
+            ])
+            ->assertHasTableActionErrors(['name']);
     }
 
     public function test_cell_name_is_unique_per_factory(): void
