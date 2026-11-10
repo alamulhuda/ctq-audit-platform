@@ -16,9 +16,7 @@
                 Impor sekarang
             </x-filament::button>
 
-            <span class="text-xs text-gray-500 dark:text-gray-400">
-                Pratinjau tidak menyimpan apa pun. Impor bersifat idempoten: kunci tanggal, jam, cell, PO, dan seq.
-            </span>
+           
         </div>
     </form>
 

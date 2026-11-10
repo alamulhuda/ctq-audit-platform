@@ -12,10 +12,10 @@ class TqcImportInfolist
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->columns(2)
+            ->columns(4)
             ->components([
                 Section::make('Ringkasan unggahan')
-                    ->columns(3)
+                    ->columns(4)
                     ->columnSpanFull()
                     ->components([
                         TextEntry::make('file_name')->label('File'),
@@ -30,6 +30,7 @@ class TqcImportInfolist
                         TextEntry::make('rows_failed')->label('Baris gagal'),
                         TextEntry::make('defect_qty')->label('Qty defect'),
                     ]),
+
                 Section::make('Baris gagal')
                     ->columnSpanFull()
                     ->components([
@@ -43,5 +44,6 @@ class TqcImportInfolist
                             ->placeholder('Tidak ada baris gagal.'),
                     ]),
             ]);
+            
     }
 }

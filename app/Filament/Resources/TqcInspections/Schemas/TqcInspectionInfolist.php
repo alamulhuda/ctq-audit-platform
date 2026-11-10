@@ -13,23 +13,20 @@ class TqcInspectionInfolist
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->columns(4)
+            ->columns(5)
             ->components([
-
                 Section::make('Pemeriksaan')
                     ->icon('heroicon-o-clipboard-document-check')
-                    ->extraAttributes([
-                        'class' => '[&_h2]:text-2xl [&_p]:text-base' 
-                    ])
-                    ->icon('heroicon-o-clipboard-document-check')
-                    ->description('Informasi pemeriksaan')
                     ->iconColor('primary')
-                    ->columns(4)
-                    ->columnSpanFull()
+                    ->description('Informasi pemeriksaan')
+                    ->columns(3)
+                    ->columnSpan(3)
                     ->components([
                         TextEntry::make('inspected_date')
                             ->label('Tanggal')
-                            ->formatStateUsing(fn($state): string => $state?->format('d M Y') ?? '-'),
+                            ->formatStateUsing(fn ($state): string => $state?->format('d M Y') ?? '-'),
+                        TextEntry::make('cell.name')
+                            ->label('Cell'),
                         TextEntry::make('time_start')
                             ->icon('heroicon-o-clock')
                             ->iconColor('primary')
@@ -39,8 +36,6 @@ class TqcInspectionInfolist
                             ->iconColor('primary')
                             ->label('Jam akhir')
                             ->placeholder('-'),
-                        TextEntry::make('cell.name')
-                            ->label('Cell'),
                         TextEntry::make('purchaseOrder.po_number')
                             ->label('PO'),
                         TextEntry::make('purchaseOrder.model.name')
@@ -55,17 +50,29 @@ class TqcInspectionInfolist
                         TextEntry::make('category')
                             ->label('Kategori')
                             ->placeholder('-'),
-                        TextEntry::make('defects_count')
-                            ->label('Baris defect')
-                            ->state(fn(TqcInspection $record): int => $record->defects()->count()),
-                        TextEntry::make('defects_qty')
-                            ->label('Total qty defect')
-                            ->state(fn(TqcInspection $record): int => (int) $record->defects()->sum('qty')),
-                        TextEntry::make('import.file_name')->label('File impor'),
                     ]),
+
+                    Section::make('Ringkasan')
+                        ->icon('heroicon-o-chart-bar')
+                        ->iconColor('warning')
+                        ->description('Ringkasan defect dan sumber data')
+                        ->columns(1)
+                        ->columnSpan(2)
+                        ->components([
+                            TextEntry::make('defects_count')
+                                ->label('Baris defect')
+                                ->state(fn (TqcInspection $record): int => $record->defects()->count()),
+                            TextEntry::make('defects_qty')
+                                ->label('Total qty defect')
+                                ->badge()
+                                ->color('danger')
+                                ->state(fn (TqcInspection $record): int => (int) $record->defects()->sum('qty')),
+                            TextEntry::make('import.file_name')
+                                ->label('File impor'),
+                        ]),
                 Section::make('Defect')
                     ->icon('heroicon-o-exclamation-triangle')
-                    ->description('Informasi defect')
+                    ->description('Informasi defect yang ditemukan pada pemeriksaan')
                     ->iconColor('danger')
                     ->columnSpanFull()
                     ->components([

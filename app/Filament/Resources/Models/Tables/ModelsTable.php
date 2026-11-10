@@ -13,6 +13,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\IconSize;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +29,7 @@ class ModelsTable
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama model')
+                    ->icon('heroicon-o-cube')
                     ->searchable()
                     ->sortable(),
                 IconColumn::make('is_active')
@@ -36,9 +38,14 @@ class ModelsTable
                     ->alignCenter(),
                 TextColumn::make('purchase_orders_count')
                     ->label('PO')
+                    ->badge('primary')
+                    ->icon('heroicon-o-document-text')
                     ->counts('purchaseOrders')
                     ->alignCenter(),
                 TextColumn::make('processes_count')
+                    ->label('Proses')
+                    ->badge('warning')
+                    ->icon('heroicon-o-cog')
                     ->label('Jumlah proses')
                     ->counts('processes')
                     ->alignCenter(),
