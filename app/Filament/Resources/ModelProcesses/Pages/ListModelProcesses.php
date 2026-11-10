@@ -13,7 +13,10 @@ class ListModelProcesses extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()
+            ->label('Create Model Process')
+            ->url($this->getResource()::getUrl('create'))
+            ->icon('heroicon-o-plus'),
         ];
     }
 }
