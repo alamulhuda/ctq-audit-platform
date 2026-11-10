@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ModelProcesses\RelationManagers;
 
+use App\Support\MasterDeletion;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -76,7 +77,9 @@ class DefectsRelationManager extends RelationManager
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->disabled(fn (Model $record): bool => ! MasterDeletion::allowed($record))
+                    ->tooltip(fn (Model $record): ?string => MasterDeletion::reason($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -97,7 +100,7 @@ class DefectsRelationManager extends RelationManager
 
     protected function canDelete(Model $record): bool
     {
-        return (bool) auth()->user()?->isAdmin();
+        return (bool) auth()->user()?->isAdmin() && MasterDeletion::allowed($record);
     }
 
     protected function canDeleteAny(): bool

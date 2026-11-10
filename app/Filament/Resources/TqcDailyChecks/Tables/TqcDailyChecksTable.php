@@ -21,7 +21,7 @@ class TqcDailyChecksTable
             ->recordUrl(fn (TqcDailyCheck $record): string => TqcDailyCheckResource::getUrl('view', ['record' => $record]))
             ->columns([
                 TextColumn::make('check_date')
-                    ->label('Date')
+                    ->label('Tanggal')
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('cell.name')
@@ -33,19 +33,19 @@ class TqcDailyChecksTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('target_per_hour')
-                    ->label('Target/Hour')
+                    ->label('Target/jam')
                     ->alignCenter()
                     ->toggleable(),
                 TextColumn::make('hours')
-                    ->label('Hours')
+                    ->label('Jam kerja')
                     ->alignCenter()
                     ->toggleable(),
                 TextColumn::make('qty_check')
-                    ->label('Check Qty')
+                    ->label('Qty check')
                     ->alignCenter()
                     ->sortable(),
                 TextColumn::make('origin')
-                    ->label('Origin')
+                    ->label('Asal')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => TqcDailyCheck::originOptions()[$state] ?? $state)
                     ->color(fn (string $state): string => $state === TqcDailyCheck::ORIGIN_MANUAL ? 'warning' : 'gray'),
@@ -56,8 +56,13 @@ class TqcDailyChecksTable
                     ->relationship('cell', 'name')
                     ->searchable()
                     ->preload(),
+                SelectFilter::make('model_id')
+                    ->label('Model')
+                    ->relationship('model', 'name')
+                    ->searchable()
+                    ->preload(),
                 SelectFilter::make('origin')
-                    ->label('Origin')
+                    ->label('Asal')
                     ->options(TqcDailyCheck::originOptions()),
             ])
             ->recordActions([

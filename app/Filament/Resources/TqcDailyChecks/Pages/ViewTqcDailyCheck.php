@@ -12,7 +12,7 @@ class ViewTqcDailyCheck extends ViewRecord
 {
     protected static string $resource = TqcDailyCheckResource::class;
 
-    protected static ?string $title = 'TQC Production Calendar Details';
+    protected static ?string $title = 'Detail Kalender Produksi TQC';
 
     /**
      * @return array<int, class-string>

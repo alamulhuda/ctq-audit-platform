@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Support\MasterDeletion;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,7 +24,15 @@ abstract class MasterResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return static::isAdmin();
+        return static::isAdmin() && MasterDeletion::allowed($record);
+    }
+
+    /**
+     * Alasan tombol hapus dinonaktifkan. Null berarti aman dihapus.
+     */
+    public static function deleteBlockReason(Model $record): ?string
+    {
+        return MasterDeletion::reason($record);
     }
 
     public static function canDeleteAny(): bool

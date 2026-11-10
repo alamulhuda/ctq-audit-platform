@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\Areas\Tables;
 
+use App\Support\MasterDeletion;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class AreasTable
 {
@@ -15,6 +17,9 @@ class AreasTable
     {
         return $table
             ->defaultSort('name')
+            ->checkIfRecordIsSelectableUsing(
+                fn (Model $record): bool => MasterDeletion::allowed($record),
+            )
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama area')
@@ -32,7 +37,9 @@ class AreasTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->disabled(fn (Model $record): bool => ! MasterDeletion::allowed($record))
+                    ->tooltip(fn (Model $record): ?string => MasterDeletion::reason($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

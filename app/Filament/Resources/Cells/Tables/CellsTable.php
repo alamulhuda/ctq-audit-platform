@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Cells\Tables;
 
 use App\Models\Cell;
+use App\Support\MasterDeletion;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -10,6 +11,7 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class CellsTable
 {
@@ -17,6 +19,9 @@ class CellsTable
     {
         return $table
             ->defaultSort('name')
+            ->checkIfRecordIsSelectableUsing(
+                fn (Model $record): bool => MasterDeletion::allowed($record),
+            )
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama cell')
@@ -43,7 +48,9 @@ class CellsTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->disabled(fn (Model $record): bool => ! MasterDeletion::allowed($record))
+                    ->tooltip(fn (Model $record): ?string => MasterDeletion::reason($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PurchaseOrders\Tables;
 
+use App\Support\MasterDeletion;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -9,6 +10,7 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class PurchaseOrdersTable
 {
@@ -16,6 +18,9 @@ class PurchaseOrdersTable
     {
         return $table
             ->defaultSort('po_number')
+            ->checkIfRecordIsSelectableUsing(
+                fn (Model $record): bool => MasterDeletion::allowed($record),
+            )
             ->columns([
                 TextColumn::make('po_number')
                     ->label('Nomor PO')
@@ -56,7 +61,9 @@ class PurchaseOrdersTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->disabled(fn (Model $record): bool => ! MasterDeletion::allowed($record))
+                    ->tooltip(fn (Model $record): ?string => MasterDeletion::reason($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

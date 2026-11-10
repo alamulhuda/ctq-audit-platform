@@ -6,6 +6,7 @@ use App\Filament\Resources\MasterResource;
 use App\Filament\Resources\Models\Pages\CreateModel;
 use App\Filament\Resources\Models\Pages\EditModel;
 use App\Filament\Resources\Models\Pages\ListModels;
+use App\Filament\Resources\Models\RelationManagers\ProcessesRelationManager;
 use App\Filament\Resources\Models\Schemas\ModelForm;
 use App\Filament\Resources\Models\Tables\ModelsTable;
 use App\Models\Model;
@@ -40,6 +41,13 @@ class ModelResource extends MasterResource
     public static function table(Table $table): Table
     {
         return ModelsTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            ProcessesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

@@ -27,17 +27,17 @@ class TqcDailyCheckResource extends Resource
 {
     protected static ?string $model = TqcDailyCheck::class;
 
-        protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Setup CTQ';
 
     protected static ?int $navigationSort = 2;
 
-        protected static ?string $navigationLabel = 'TQC Production Calendar';
+    protected static ?string $navigationLabel = 'Kalender Produksi TQC';
 
-        protected static ?string $modelLabel = 'TQC Production Calendar';
+    protected static ?string $modelLabel = 'Hari produksi TQC';
 
-        protected static ?string $pluralModelLabel = 'TQC Production Calendar';
+    protected static ?string $pluralModelLabel = 'Kalender Produksi TQC';
 
     protected static ?string $recordTitleAttribute = 'id';
 

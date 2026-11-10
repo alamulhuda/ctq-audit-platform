@@ -2,10 +2,18 @@
 
 namespace App\Filament\Resources\Models\Tables;
 
+use App\Models\Model;
+use App\Services\ModelSetupService;
+use App\Support\MasterDeletion;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
@@ -46,10 +54,49 @@ class ModelsTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                Action::make('duplicateSetup')
+                    ->label('Duplikat setup')
+                    ->icon(Heroicon::OutlinedDocumentDuplicate)
+                    ->modalHeading(fn (Model $record): string => 'Duplikat setup '.$record->name)
+                    ->modalDescription('Proses dan defect disalin ke model tujuan. Proses dengan area + nama yang sama dilewati; setup model tujuan tidak dihapus.')
+                    ->modalSubmitActionLabel('Salin setup')
+                    ->form([
+                        Select::make('target_model_id')
+                            ->label('Model tujuan')
+                            ->options(fn (Model $record): array => Model::query()
+                                ->whereKeyNot($record->getKey())
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->required(),
+                    ])
+                    ->action(function (Model $record, array $data): void {
+                        $target = Model::query()->findOrFail($data['target_model_id']);
+                        $result = app(ModelSetupService::class)->duplicate($record, $target);
+
+                        Notification::make()
+                            ->title('Setup disalin ke '.$target->name)
+                            ->body($result['processes_created'].' proses dan '.$result['defects_created'].' defect ditambahkan. '.$result['processes_skipped'].' proses dan '.$result['defects_skipped'].' defect dilewati.')
+                            ->success()
+                            ->send();
+                    }),
+                DeleteAction::make()
+                    ->disabled(fn (Model $record): bool => ! MasterDeletion::allowed($record))
+                    ->tooltip(fn (Model $record): ?string => MasterDeletion::reason($record)),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('activate')
+                        ->label('Aktifkan')
+                        ->icon(Heroicon::OutlinedCheckCircle)
+                        ->action(fn ($records) => $records->each->update(['is_active' => true]))
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('deactivate')
+                        ->label('Nonaktifkan')
+                        ->icon(Heroicon::OutlinedXCircle)
+                        ->action(fn ($records) => $records->each->update(['is_active' => false]))
+                        ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make(),
                 ]),
             ]);

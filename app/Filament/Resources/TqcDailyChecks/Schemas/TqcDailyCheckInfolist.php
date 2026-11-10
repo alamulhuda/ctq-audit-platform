@@ -14,43 +14,43 @@ class TqcDailyCheckInfolist
         return $schema
             ->columns(3)
             ->components([
-                Section::make('TQC Denominator')
+                Section::make('Penyebut TQC')
                     ->columns(3)
                     ->columnSpanFull()
                     ->components([
                         TextEntry::make('check_date')
-                            ->label('Date')
+                            ->label('Tanggal')
                             ->formatStateUsing(fn ($state): string => $state?->format('d M Y') ?? '-'),
                         TextEntry::make('cell.name')->label('Cell'),
                         TextEntry::make('model.name')->label('Model'),
-                        TextEntry::make('target_per_hour')->label('Target per Hour'),
-                        TextEntry::make('hours')->label('Working Hours'),
-                        TextEntry::make('qty_check')->label('Check Quantity'),
+                        TextEntry::make('target_per_hour')->label('Target per jam'),
+                        TextEntry::make('hours')->label('Jam kerja'),
+                        TextEntry::make('qty_check')->label('Qty check'),
                         TextEntry::make('origin')
-                            ->label('Origin')
+                            ->label('Asal')
                             ->badge()
                             ->formatStateUsing(fn (string $state): string => TqcDailyCheck::originOptions()[$state] ?? $state)
                             ->color(fn (string $state): string => $state === TqcDailyCheck::ORIGIN_MANUAL ? 'warning' : 'gray'),
                         TextEntry::make('updated_at')
-                            ->label('Updated At')
+                            ->label('Diperbarui')
                             ->dateTime('d M Y H:i'),
                     ]),
-                Section::make('Related TQC Data')
-                    ->description('Inspections and defects for the above date, cell, and model.')
+                Section::make('Data TQC terkait')
+                    ->description('Pemeriksaan dan defect untuk tanggal, cell, dan model di atas.')
                     ->columns(4)
                     ->columnSpanFull()
                     ->components([
                         TextEntry::make('inspections_count')
-                            ->label('Inspections')
+                            ->label('Pemeriksaan')
                             ->state(fn (TqcDailyCheck $record): int => $record->inspections()->count()),
                         TextEntry::make('defects_count')
-                            ->label('Defect Rows')
+                            ->label('Baris defect')
                             ->state(fn (TqcDailyCheck $record): int => $record->defects()->count()),
                         TextEntry::make('defect_qty')
-                            ->label('Defect Quantity')
+                            ->label('Qty defect')
                             ->state(fn (TqcDailyCheck $record): int => (int) $record->defects()->sum('qty')),
                         TextEntry::make('defect_rate')
-                            ->label('Defect Rate')
+                            ->label('Defect rate')
                             ->state(function (TqcDailyCheck $record): string {
                                 if ((int) $record->qty_check <= 0) {
                                     return '-';
