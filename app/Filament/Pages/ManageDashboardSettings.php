@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\DashboardSetting;
 use App\Support\DashboardFilters;
 use App\Support\DashboardWidgets;
+use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -49,19 +50,44 @@ class ManageDashboardSettings extends Page
 
     public function mount(): void
     {
-        $settings = DashboardSetting::current();
+        $this->form->fill($this->formState(DashboardSetting::current()));
+    }
 
-        $this->form->fill([
-            'default_range_days' => $settings->default_range_days,
-            'default_period' => $settings->default_period,
-            'daily_defect_threshold' => $settings->daily_defect_threshold,
-            'weekly_defect_threshold' => $settings->weekly_defect_threshold,
-            'week_days' => $settings->week_days ?? [1, 2, 3, 4, 5],
-            'top_defect_limit' => $settings->top_defect_limit,
-            'findings_limit' => $settings->findings_limit,
-            'summary_widgets' => $this->widgetRows($settings->summary_widgets, 'summary'),
-            'rqc_widgets' => $this->widgetRows($settings->rqc_widgets, 'rqc'),
-        ]);
+    public function getSubheading(): string
+    {
+        return 'Atur tampilan dashboard auditor. Perubahan di sini tidak mengubah setup input RQC.';
+    }
+
+    /**
+     * @return array<int, Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('openDashboard')
+                ->label('Buka dashboard')
+                ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                ->color('gray')
+                ->url('/')
+                ->openUrlInNewTab(),
+            Action::make('resetDefaults')
+                ->label('Kembalikan bawaan')
+                ->icon(Heroicon::OutlinedArrowPath)
+                ->color('gray')
+                ->requiresConfirmation()
+                ->modalHeading('Kembalikan pengaturan ke bawaan?')
+                ->modalDescription('Nilai di formulir akan diganti dengan bawaan, termasuk urutan dan visibilitas widget. Klik Simpan pengaturan untuk menerapkan.')
+                ->modalSubmitActionLabel('Muat bawaan')
+                ->action(function (): void {
+                    $this->form->fill($this->formState(new DashboardSetting(DashboardSetting::defaults())));
+
+                    Notification::make()
+                        ->title('Nilai bawaan dimuat')
+                        ->body('Periksa kembali lalu simpan untuk menerapkan.')
+                        ->info()
+                        ->send();
+                }),
+        ];
     }
 
     public function form(Schema $schema): Schema
@@ -70,6 +96,7 @@ class ManageDashboardSettings extends Page
             ->statePath('data')
             ->components([
                 Section::make('Rentang dan periode')
+                    ->icon(Heroicon::OutlinedCalendarDays)
                     ->description('Nilai awal saat dashboard dibuka tanpa filter di URL.')
                     ->schema([
                         TextInput::make('default_range_days')
@@ -82,11 +109,13 @@ class ManageDashboardSettings extends Page
                         Select::make('default_period')
                             ->label('Tampilan bawaan')
                             ->options(DashboardFilters::PERIODS)
+                            ->helperText('Otomatis memilih harian, mingguan, atau bulanan sesuai panjang rentang.')
                             ->required(),
                     ])
                     ->columns(2),
                 Section::make('Ambang defect')
-                    ->description('Garis batas pada grafik dan warna peringatan.')
+                    ->icon(Heroicon::OutlinedExclamationTriangle)
+                    ->description('Garis batas pada grafik dan warna peringatan. Nilai dalam persen.')
                     ->schema([
                         TextInput::make('daily_defect_threshold')
                             ->label('Ambang harian (%)')
@@ -121,6 +150,8 @@ class ManageDashboardSettings extends Page
                     ])
                     ->columns(2),
                 Section::make('Daftar dan temuan')
+                    ->icon(Heroicon::OutlinedListBullet)
+                    ->description('Banyak baris yang ditampilkan pada top defect dan temuan terbaru.')
                     ->schema([
                         TextInput::make('top_defect_limit')
                             ->label('Jumlah top defect')
@@ -137,7 +168,9 @@ class ManageDashboardSettings extends Page
                     ])
                     ->columns(2),
                 Section::make('Widget Ringkasan')
+                    ->icon(Heroicon::OutlinedSquares2x2)
                     ->description('Seret untuk mengubah urutan, matikan untuk menyembunyikan.')
+                    ->collapsible()
                     ->schema([
                         Repeater::make('summary_widgets')
                             ->label('')
@@ -157,7 +190,9 @@ class ManageDashboardSettings extends Page
                             ->itemLabel(fn (array $state): ?string => DashboardWidgets::summary()[$state['key'] ?? ''] ?? null),
                     ]),
                 Section::make('Widget RQC')
+                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
                     ->description('Urutan dan visibilitas panel di halaman /dashboard/rqc.')
+                    ->collapsible()
                     ->schema([
                         Repeater::make('rqc_widgets')
                             ->label('')
@@ -199,6 +234,24 @@ class ManageDashboardSettings extends Page
             ->title('Pengaturan dashboard disimpan')
             ->success()
             ->send();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formState(DashboardSetting $settings): array
+    {
+        return [
+            'default_range_days' => $settings->default_range_days ?? 30,
+            'default_period' => $settings->default_period ?? 'auto',
+            'daily_defect_threshold' => $settings->daily_defect_threshold ?? 20,
+            'weekly_defect_threshold' => $settings->weekly_defect_threshold ?? 5,
+            'week_days' => $settings->week_days ?? [1, 2, 3, 4, 5],
+            'top_defect_limit' => $settings->top_defect_limit ?? 10,
+            'findings_limit' => $settings->findings_limit ?? 20,
+            'summary_widgets' => $this->widgetRows($settings->summary_widgets, 'summary'),
+            'rqc_widgets' => $this->widgetRows($settings->rqc_widgets, 'rqc'),
+        ];
     }
 
     /**

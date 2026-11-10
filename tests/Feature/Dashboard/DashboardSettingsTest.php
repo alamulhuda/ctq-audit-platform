@@ -142,6 +142,43 @@ class DashboardSettingsTest extends TestCase
         $this->assertSame(['findings', 'summary_stats'], $settings->rqc_widgets);
     }
 
+    public function test_reset_defaults_action_fills_the_form_with_defaults(): void
+    {
+        $this->seed(MasterSeeder::class);
+
+        DashboardSetting::query()->firstOrFail()->update([
+            'default_range_days' => 7,
+            'default_period' => 'weekly',
+            'daily_defect_threshold' => 35,
+            'weekly_defect_threshold' => 3,
+            'week_days' => [1, 2, 3, 4, 5, 6],
+            'top_defect_limit' => 1,
+            'findings_limit' => 1,
+            'summary_widgets' => ['stats'],
+            'rqc_widgets' => ['findings'],
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create());
+
+        Livewire::test(ManageDashboardSettings::class)
+            ->mountAction('resetDefaults')
+            ->callMountedAction()
+            ->assertHasNoActionErrors()
+            ->call('save');
+
+        $settings = DashboardSetting::query()->firstOrFail();
+
+        $this->assertSame(30, $settings->default_range_days);
+        $this->assertSame('auto', $settings->default_period);
+        $this->assertSame(20.0, $settings->daily_defect_threshold);
+        $this->assertSame(5.0, $settings->weekly_defect_threshold);
+        $this->assertSame([1, 2, 3, 4, 5], $settings->week_days);
+        $this->assertSame(10, $settings->top_defect_limit);
+        $this->assertSame(20, $settings->findings_limit);
+        $this->assertSame(DashboardSetting::defaults()['summary_widgets'], $settings->summary_widgets);
+        $this->assertSame(DashboardSetting::defaults()['rqc_widgets'], $settings->rqc_widgets);
+    }
+
     /**
      * @param  array<string, int>  $defects
      */

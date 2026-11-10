@@ -79,6 +79,7 @@ class MasterResourcesTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get('/admin/settings')->assertOk();
+        $this->actingAs($admin)->get('/admin/settings/rqc_sample_size/edit')->assertOk();
     }
 
     public function test_model_table_shows_number_of_processes(): void
