@@ -28,6 +28,7 @@ class RqcInputController extends Controller
     public function index(Request $request): Response
     {
         $models = ProductionModel::query()
+            ->where('is_active', true)
             ->whereHas('processes', fn ($query) => $query->active())
             ->withCount([
                 'purchaseOrders',
@@ -58,6 +59,8 @@ class RqcInputController extends Controller
      */
     public function create(Request $request, ProductionModel $model): Response
     {
+        abort_if(! $model->is_active, 404, 'Model ini sudah dinonaktifkan.');
+
         $processes = ModelProcess::query()
             ->active()
             ->where('model_id', $model->id)
@@ -119,6 +122,8 @@ class RqcInputController extends Controller
      */
     public function setup(Request $request, ProductionModel $model): JsonResponse
     {
+        abort_if(! $model->is_active, 404, 'Model ini sudah dinonaktifkan.');
+
         $areaId = (int) $request->integer('area_id');
 
         $processes = ModelProcess::query()
@@ -173,6 +178,8 @@ class RqcInputController extends Controller
 
     public function store(StoreRqcInspectionRequest $request, ProductionModel $model): RedirectResponse
     {
+        abort_if(! $model->is_active, 404, 'Model ini sudah dinonaktifkan.');
+
         $data = $request->validated();
         $data['model_id'] = $model->id;
         $data['items'] = $this->storePhotos($data['items']);

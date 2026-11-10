@@ -6,7 +6,9 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 class ModelsTable
@@ -20,6 +22,10 @@ class ModelsTable
                     ->label('Nama model')
                     ->searchable()
                     ->sortable(),
+                IconColumn::make('is_active')
+                    ->label('Aktif')
+                    ->boolean()
+                    ->alignCenter(),
                 TextColumn::make('purchase_orders_count')
                     ->label('PO')
                     ->counts('purchaseOrders')
@@ -33,6 +39,10 @@ class ModelsTable
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                TernaryFilter::make('is_active')
+                    ->label('Status aktif'),
             ])
             ->recordActions([
                 EditAction::make(),

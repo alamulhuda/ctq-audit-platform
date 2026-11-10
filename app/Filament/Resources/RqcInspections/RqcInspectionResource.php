@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\RqcInspections;
 
 use App\Filament\Resources\RqcInspections\Pages\CreateRqcInspection;
+use App\Filament\Resources\RqcInspections\Pages\EditRqcInspection;
 use App\Filament\Resources\RqcInspections\Pages\ListRqcInspections;
 use App\Filament\Resources\RqcInspections\Pages\ViewRqcInspection;
 use App\Filament\Resources\RqcInspections\Schemas\RqcInspectionForm;
@@ -79,7 +80,7 @@ class RqcInspectionResource extends Resource
 
     public static function canEdit(EloquentModel $record): bool
     {
-        return false;
+        return (bool) auth()->user()?->isAdmin();
     }
 
     public static function canDelete(EloquentModel $record): bool
@@ -98,6 +99,7 @@ class RqcInspectionResource extends Resource
             'index' => ListRqcInspections::route('/'),
             'create' => CreateRqcInspection::route('/create'),
             'view' => ViewRqcInspection::route('/{record}'),
+            'edit' => EditRqcInspection::route('/{record}/edit'),
         ];
     }
 }

@@ -77,6 +77,37 @@ class RqcVueInputTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_model_picker_hides_inactive_models(): void
+    {
+        $this->purchaseOrder->model->update(['is_active' => false]);
+
+        $this->actingAs(User::factory()->create())
+            ->get('/rqc')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Index')
+                ->has('models', 0)
+            );
+    }
+
+    public function test_inactive_model_can_not_be_opened_or_used(): void
+    {
+        $this->purchaseOrder->model->update(['is_active' => false]);
+        $roving = User::factory()->create();
+
+        $this->actingAs($roving)
+            ->get("/rqc/input/{$this->purchaseOrder->model_id}")
+            ->assertNotFound();
+
+        $this->actingAs($roving)
+            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
+            ->assertNotFound();
+
+        $this->actingAs($roving)
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload())
+            ->assertNotFound();
+    }
+
     public function test_input_page_only_offers_areas_that_have_setup(): void
     {
         $this->actingAs(User::factory()->create())

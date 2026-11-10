@@ -3,7 +3,9 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\RqcInspections\Pages\CreateRqcInspection;
+use App\Filament\Resources\RqcInspections\Pages\EditRqcInspection;
 use App\Filament\Resources\RqcInspections\Pages\ListRqcInspections;
+use App\Filament\Resources\RqcInspections\RqcInspectionResource;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\CtqType;
@@ -257,6 +259,268 @@ class RqcInputTest extends TestCase
         $this->actingAs($admin)->get('/admin/rqc-inspections')->assertOk();
         $this->actingAs($admin)->get('/admin/rqc-inspections/create')->assertOk();
         $this->actingAs($admin)->get("/admin/rqc-inspections/{$inspection->id}")->assertOk();
+        $this->actingAs($admin)->get("/admin/rqc-inspections/{$inspection->id}/edit")->assertOk();
+    }
+
+    public function test_rqc_can_not_be_created_for_an_inactive_model(): void
+    {
+        $this->purchaseOrder->model->update(['is_active' => false]);
+
+        $this->expectException(ValidationException::class);
+
+        app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+    }
+
+    public function test_inactive_models_are_not_offered_in_the_admin_form(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->purchaseOrder->model->update(['is_active' => false]);
+
+        $field = Livewire::test(CreateRqcInspection::class)
+            ->instance()
+            ->getSchema('form')
+            ->getFlatFields()['model_id'];
+
+        $this->assertArrayNotHasKey($this->purchaseOrder->model_id, $field->getOptions());
+    }
+
+    public function test_inactive_model_tab_is_hidden_but_sessions_stay_visible(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+
+        $this->purchaseOrder->model->update(['is_active' => false]);
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(ListRqcInspections::class);
+
+        $this->assertArrayNotHasKey('model_'.$this->purchaseOrder->model_id, $component->instance()->getTabs());
+
+        $component->assertCanSeeTableRecords([$inspection]);
+    }
+
+    public function test_session_of_an_inactive_model_can_still_be_corrected(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+
+        $this->purchaseOrder->model->update(['is_active' => false]);
+
+        $this->actingAs($admin)
+            ->get("/admin/rqc-inspections/{$inspection->id}/edit")
+            ->assertOk();
+
+        $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()]);
+        $state = $component->get('data');
+        $itemKey = array_key_first($state['items']);
+
+        $component
+            ->set("data.items.{$itemKey}.root_cause", 'Diperbaiki setelah model nonaktif')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(
+            'Diperbaiki setelah model nonaktif',
+            $inspection->fresh()->items()->firstOrFail()->root_cause,
+        );
+    }
+
+    public function test_correction_opens_the_edit_page_instead_of_a_modal(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListRqcInspections::class)
+            ->assertTableActionHasUrl(
+                'edit',
+                RqcInspectionResource::getUrl('edit', ['record' => $inspection]),
+                $inspection,
+            );
+    }
+
+    public function test_admin_correction_updates_quantities_without_changing_the_snapshot(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $roving = User::factory()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+        $snapshotTypeId = $inspection->items()->firstOrFail()->ctq_type_id;
+
+        $newType = CtqType::query()->where('name', 'FUNCTION')->firstOrFail();
+        $this->process->update(['ctq_type_id' => $newType->id, 'qty_check_default' => 30]);
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()])
+            ->assertFormFieldDisabled('model_id')
+            ->assertFormFieldDisabled('area_id');
+
+        $state = $component->get('data');
+        $itemKey = array_key_first($state['items']);
+        $defectKey = array_key_first($state['items'][$itemKey]['defects']);
+        $defectId = $state['items'][$itemKey]['defects'][$defectKey]['process_defect_id'];
+
+        $component
+            ->set("data.items.{$itemKey}.defects.{$defectKey}.qty", 9)
+            ->set("data.items.{$itemKey}.root_cause", 'Bearing aus')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $item = $inspection->fresh()->items()->firstOrFail();
+        $defect = $item->defects()->where('process_defect_id', $defectId)->firstOrFail();
+
+        $this->assertSame(9, $defect->qty);
+        $this->assertSame(11, $item->qty_defect);
+        $this->assertSame('Bearing aus', $item->root_cause);
+        $this->assertSame($snapshotTypeId, $item->ctq_type_id);
+        $this->assertSame(20, $item->qty_check);
+    }
+
+    public function test_correction_rejects_a_duplicate_session(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $roving = User::factory()->create();
+        $service = app(RqcInspectionService::class);
+        $service->create($this->payload(), $roving);
+        $afternoon = $service->create($this->payload(['checking_time' => RqcInspection::AFTERNOON]), $roving);
+
+        $this->expectException(ValidationException::class);
+
+        $service->update($afternoon, $this->payload(), $admin);
+    }
+
+    public function test_correction_rejects_changing_the_model(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+        $otherModelId = ProductionModel::query()
+            ->whereKeyNot($this->purchaseOrder->model_id)
+            ->value('id');
+
+        $this->expectException(ValidationException::class);
+
+        app(RqcInspectionService::class)->update(
+            $inspection,
+            $this->payload(['model_id' => $otherModelId]),
+            $admin,
+        );
+    }
+
+    public function test_only_admin_can_correct_a_session(): void
+    {
+        $roving = User::factory()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        $this->expectException(ValidationException::class);
+
+        app(RqcInspectionService::class)->update($inspection, $this->payload(), $roving);
+    }
+
+    public function test_roving_filter_narrows_the_table(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $roving = User::factory()->create();
+        $otherRoving = User::factory()->create();
+
+        $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
+        $other = app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListRqcInspections::class)
+            ->filterTable('user_id', $roving->id)
+            ->assertCanSeeTableRecords([$own])
+            ->assertCanNotSeeTableRecords([$other]);
+    }
+
+    public function test_model_tabs_split_sessions_by_model(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $roving = User::factory()->create();
+
+        $galaxyInspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+        [$duramoPayload, $duramoModelId] = $this->duramoPayload();
+        $duramoInspection = app(RqcInspectionService::class)->create($duramoPayload, $roving);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListRqcInspections::class)
+            ->assertCanSeeTableRecords([$galaxyInspection, $duramoInspection])
+            ->set('activeTab', 'model_'.$this->purchaseOrder->model_id)
+            ->assertCanSeeTableRecords([$galaxyInspection])
+            ->assertCanNotSeeTableRecords([$duramoInspection])
+            ->set('activeTab', 'model_'.$duramoModelId)
+            ->assertCanSeeTableRecords([$duramoInspection])
+            ->assertCanNotSeeTableRecords([$galaxyInspection]);
+    }
+
+    public function test_export_action_downloads_the_filtered_sessions_as_csv(): void
+    {
+        $admin = User::factory()->admin()->create();
+        app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(ListRqcInspections::class)
+            ->callAction('exportCsv')
+            ->assertFileDownloaded();
+
+        $csv = base64_decode(data_get($component->effects, 'download.content'));
+
+        $this->assertStringContainsString('Tanggal', $csv);
+        $this->assertStringContainsString('902069753', $csv);
+        $this->assertStringContainsString('LINE UP', $csv);
+        $this->assertStringContainsString('Back height/ Quarter', $csv);
+    }
+
+    /**
+     * Setup minimal untuk model kedua supaya tab per model bisa diuji.
+     *
+     * @return array{0: array<string, mixed>, 1: int}
+     */
+    protected function duramoPayload(): array
+    {
+        $purchaseOrder = PurchaseOrder::query()->where('po_number', 'MTF-0046039874')->firstOrFail();
+
+        $process = ModelProcess::query()->create([
+            'model_id' => $purchaseOrder->model_id,
+            'area_id' => $this->area->id,
+            'name' => 'Cutting',
+            'ctq_type_id' => $this->process->ctq_type_id,
+            'qty_check_default' => 20,
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $defect = ProcessDefect::query()->create([
+            'model_process_id' => $process->id,
+            'name' => 'Garis miring',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        return [[
+            'inspected_date' => '2026-11-03',
+            'checking_time' => RqcInspection::MORNING,
+            'cell_id' => $this->cell->id,
+            'model_id' => $purchaseOrder->model_id,
+            'purchase_order_id' => $purchaseOrder->id,
+            'area_id' => $this->area->id,
+            'note' => null,
+            'items' => [
+                [
+                    'model_process_id' => $process->id,
+                    'ctq_type_id' => $process->ctq_type_id,
+                    'qty_check' => $process->qty_check_default,
+                    'defects' => [
+                        ['process_defect_id' => $defect->id, 'qty' => 1],
+                    ],
+                ],
+            ],
+        ], $purchaseOrder->model_id];
     }
 
     public function test_roving_can_not_open_the_panel_at_all(): void

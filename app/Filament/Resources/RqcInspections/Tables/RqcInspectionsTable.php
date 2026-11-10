@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\RqcInspections\Tables;
 
+use App\Enums\UserRole;
+use App\Filament\Resources\RqcInspections\RqcInspectionResource;
 use App\Models\RqcInspection;
+use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
@@ -95,9 +98,21 @@ class RqcInspectionsTable
                     ->relationship('area', 'name')
                     ->searchable()
                     ->preload(),
+                SelectFilter::make('user_id')
+                    ->label('Roving')
+                    ->relationship(
+                        'user',
+                        'name',
+                        fn (Builder $query): Builder => $query->where('role', UserRole::Roving),
+                    )
+                    ->searchable()
+                    ->preload(),
             ])
             ->recordActions([
                 ViewAction::make(),
+                EditAction::make()
+                    ->label('Koreksi')
+                    ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('edit', ['record' => $record])),
             ]);
     }
 }

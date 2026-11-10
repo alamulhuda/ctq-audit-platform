@@ -37,9 +37,16 @@ class RqcInspectionForm
                     ->components([
                         Select::make('user_id')
                             ->label('Roving')
-                            ->options(fn (): array => User::query()
-                                ->where('role', UserRole::Roving)
-                                ->where('is_active', true)
+                            ->options(fn (?RqcInspection $record): array => User::query()
+                                ->where(function ($query) use ($record): void {
+                                    $query->where(function ($query): void {
+                                        $query->where('role', UserRole::Roving)->where('is_active', true);
+                                    });
+
+                                    if ($record?->user_id) {
+                                        $query->orWhere('id', $record->user_id);
+                                    }
+                                })
                                 ->orderBy('name')
                                 ->pluck('name', 'id')
                                 ->all())
@@ -63,7 +70,14 @@ class RqcInspectionForm
                             ->required(),
                         Select::make('model_id')
                             ->label('Model')
-                            ->options(fn (): array => ProductionModel::query()
+                            ->options(fn (?RqcInspection $record): array => ProductionModel::query()
+                                ->where(function ($query) use ($record): void {
+                                    $query->where('is_active', true);
+
+                                    if ($record?->model_id) {
+                                        $query->orWhere('id', $record->model_id);
+                                    }
+                                })
                                 ->orderBy('name')
                                 ->pluck('name', 'id')
                                 ->all())
@@ -71,6 +85,9 @@ class RqcInspectionForm
                             ->preload()
                             ->required()
                             ->live()
+                            ->disabledOn('edit')
+                            ->dehydrated()
+                            ->helperText('Model dan area dikunci saat koreksi karena menentukan snapshot proses.')
                             ->afterStateUpdated(function (Set $set): void {
                                 $set('purchase_order_id', null);
                                 $set('items', []);
@@ -98,7 +115,11 @@ class RqcInspectionForm
                                     ? trim("{$purchaseOrder->po_number} — {$purchaseOrder->article}")
                                     : null;
                             })
-                            ->afterStateUpdated(function (Get $get, Set $set): void {
+                            ->afterStateUpdated(function (Get $get, Set $set, ?RqcInspection $record): void {
+                                if ($record !== null) {
+                                    return;
+                                }
+
                                 $set('items', RqcSetup::formItems(
                                     $get('model_id') ? (int) $get('model_id') : null,
                                     $get('area_id') ? (int) $get('area_id') : null,
@@ -121,10 +142,14 @@ class RqcInspectionForm
                             ->preload()
                             ->required()
                             ->live()
-                            ->afterStateUpdated(fn (Get $get, Set $set) => $set('items', RqcSetup::formItems(
-                                $get('model_id') ? (int) $get('model_id') : null,
-                                $get('area_id') ? (int) $get('area_id') : null,
-                            ))),
+                            ->disabledOn('edit')
+                            ->dehydrated()
+                            ->afterStateUpdated(fn (Get $get, Set $set, ?RqcInspection $record) => $record === null
+                                ? $set('items', RqcSetup::formItems(
+                                    $get('model_id') ? (int) $get('model_id') : null,
+                                    $get('area_id') ? (int) $get('area_id') : null,
+                                ))
+                                : null),
                         Textarea::make('note')
                             ->label('Catatan')
                             ->rows(2)

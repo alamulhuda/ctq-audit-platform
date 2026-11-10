@@ -34,12 +34,50 @@ class RqcInspectionService
     }
 
     /**
-     * Siapa roving yang diinspeksi. Roving selalu atas namanya sendiri;
-     * admin wajib memilih roving yang diwakili.
+     * Koreksi sesi oleh admin. Model dan area dikunci karena keduanya
+     * menentukan snapshot setup yang sudah tersimpan; koreksi hanya boleh
+     * mengubah header sesi, qty defect, dan catatan/tindakan.
      *
      * @param  array<string, mixed>  $data
      */
-    protected function resolveInspector(array $data, User $actor): User
+    public function update(RqcInspection $inspection, array $data, User $actor): RqcInspection
+    {
+        if (! $actor->isAdmin()) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Hanya admin yang boleh mengoreksi sesi RQC.',
+            ]);
+        }
+
+        $inspector = $this->resolveInspector($data, $actor, $inspection);
+
+        try {
+            return DB::transaction(function () use ($inspection, $data, $actor, $inspector): RqcInspection {
+                $this->updateHeader($inspection, $data, $inspector);
+                $this->updateItems($inspection, $data);
+
+                activity('rqc')
+                    ->performedOn($inspection)
+                    ->causedBy($actor)
+                    ->withProperties(['changes' => $inspection->getChanges()])
+                    ->log('Koreksi RQC');
+
+                return $inspection->load('items.defects');
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, cell, dan area yang sama.",
+            ]);
+        }
+    }
+
+    /**
+     * Siapa roving yang diinspeksi. Roving selalu atas namanya sendiri;
+     * admin wajib memilih roving yang diwakili. Saat koreksi, roving lama
+     * tetap boleh dipakai walau sudah nonaktif karena sesinya sudah tercatat.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function resolveInspector(array $data, User $actor, ?RqcInspection $current = null): User
     {
         $requestedId = $data['user_id'] ?? null;
 
@@ -61,13 +99,136 @@ class RqcInspectionService
 
         $inspector = User::query()->find($requestedId);
 
-        if (! $inspector || ! $inspector->isRoving() || ! $inspector->is_active) {
+        if (! $inspector || ! $inspector->isRoving() || (! $inspector->is_active && $inspector->getKey() !== $current?->user_id)) {
             throw ValidationException::withMessages([
                 'user_id' => 'Roving tidak ditemukan atau tidak aktif.',
             ]);
         }
 
         return $inspector;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function updateHeader(RqcInspection $inspection, array $data, User $inspector): void
+    {
+        $purchaseOrder = PurchaseOrder::query()->find($data['purchase_order_id'] ?? null);
+
+        if (! $purchaseOrder) {
+            throw ValidationException::withMessages([
+                'purchase_order_id' => 'PO tidak ditemukan.',
+            ]);
+        }
+
+        if ((int) ($data['model_id'] ?? 0) !== (int) $inspection->model_id) {
+            throw ValidationException::withMessages([
+                'model_id' => 'Model tidak bisa diubah saat koreksi karena menentukan snapshot proses.',
+            ]);
+        }
+
+        if ((int) ($data['area_id'] ?? 0) !== (int) $inspection->area_id) {
+            throw ValidationException::withMessages([
+                'area_id' => 'Area tidak bisa diubah saat koreksi karena menentukan snapshot proses.',
+            ]);
+        }
+
+        if ((int) $purchaseOrder->model_id !== (int) $inspection->model_id) {
+            throw ValidationException::withMessages([
+                'purchase_order_id' => 'PO tidak sesuai dengan model sesi ini.',
+            ]);
+        }
+
+        $checkingTime = (string) ($data['checking_time'] ?? '');
+
+        if (! array_key_exists($checkingTime, RqcInspection::checkingTimeOptions())) {
+            throw ValidationException::withMessages([
+                'checking_time' => 'Waktu pengecekan harus pagi atau sore.',
+            ]);
+        }
+
+        $inspectedDate = CarbonImmutable::parse($data['inspected_date'] ?? 'today')->toDateString();
+
+        $duplicate = RqcInspection::query()
+            ->whereKeyNot($inspection->getKey())
+            ->where('user_id', $inspector->getKey())
+            ->whereDate('inspected_date', $inspectedDate)
+            ->where('checking_time', $checkingTime)
+            ->where('cell_id', $data['cell_id'] ?? null)
+            ->where('area_id', $inspection->area_id)
+            ->exists();
+
+        if ($duplicate) {
+            throw ValidationException::withMessages([
+                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, cell, dan area yang sama.",
+            ]);
+        }
+
+        $inspection->fill([
+            'user_id' => $inspector->getKey(),
+            'inspected_date' => $inspectedDate,
+            'checking_time' => $checkingTime,
+            'cell_id' => $data['cell_id'] ?? null,
+            'purchase_order_id' => $purchaseOrder->getKey(),
+            'note' => $data['note'] ?? null,
+        ])->save();
+    }
+
+    /**
+     * Perbarui qty dan catatan pada item yang sudah tersimpan. Snapshot
+     * `ctq_type_id`/`qty_check` dan daftar defect tidak diubah.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function updateItems(RqcInspection $inspection, array $data): void
+    {
+        $submittedItems = $this->submittedItems($data['items'] ?? []);
+
+        foreach ($inspection->items()->with(['defects.processDefect', 'process'])->get() as $item) {
+            $submittedItem = $submittedItems->get((int) $item->model_process_id);
+
+            if ($submittedItem === null) {
+                continue;
+            }
+
+            $submittedDefects = $this->submittedDefects($submittedItem['defects'] ?? []);
+            $qtyTotal = 0;
+            $quantities = [];
+
+            foreach ($item->defects as $defect) {
+                $qty = (int) ($submittedDefects->get((int) $defect->process_defect_id)['qty'] ?? 0);
+
+                if ($qty < 0) {
+                    throw ValidationException::withMessages([
+                        'items' => "Qty defect {$defect->processDefect?->name} tidak boleh negatif.",
+                    ]);
+                }
+
+                $qtyTotal += $qty;
+                $quantities[$defect->getKey()] = $qty;
+            }
+
+            if ($qtyTotal > (int) $item->qty_check) {
+                throw ValidationException::withMessages([
+                    'items' => "Jumlah defect proses {$item->process?->name} ({$qtyTotal}) melebihi qty check ({$item->qty_check}).",
+                ]);
+            }
+
+            $item->update([
+                'photo' => $this->stringOrNull($submittedItem['photo'] ?? null),
+                'action_plan' => $this->stringOrNull($submittedItem['action_plan'] ?? null),
+                'photo_action_plan' => $this->stringOrNull($submittedItem['photo_action_plan'] ?? null),
+                'stop_line_duration' => $this->stringOrNull($submittedItem['stop_line_duration'] ?? null),
+                'root_cause' => $this->stringOrNull($submittedItem['root_cause'] ?? null),
+                'corrective' => $this->stringOrNull($submittedItem['corrective'] ?? null),
+            ]);
+
+            foreach ($item->defects as $defect) {
+                $defect->update(['qty' => $quantities[$defect->getKey()]]);
+            }
+
+            $item->recalculateQtyDefect();
+        }
     }
 
     /**
@@ -88,6 +249,12 @@ class RqcInspectionService
         if (filled($selectedModelId) && (int) $selectedModelId !== (int) $purchaseOrder->model_id) {
             throw ValidationException::withMessages([
                 'purchase_order_id' => 'PO tidak sesuai dengan model yang dipilih.',
+            ]);
+        }
+
+        if (! $purchaseOrder->model?->is_active) {
+            throw ValidationException::withMessages([
+                'model_id' => 'Model ini sudah dinonaktifkan.',
             ]);
         }
 
