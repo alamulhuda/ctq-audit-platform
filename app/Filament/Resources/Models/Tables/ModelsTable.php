@@ -13,7 +13,9 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\IconSize;
+use Filament\Support\Enums\TextSize;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -29,6 +31,8 @@ class ModelsTable
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama model')
+                    ->size(TextSize::Medium)
+                    ->weight(FontWeight::Bold)
                     ->icon('heroicon-o-cube')
                     ->searchable()
                     ->sortable(),

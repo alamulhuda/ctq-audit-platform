@@ -13,11 +13,11 @@ class ModelForm
         return $schema
             ->components([
                 TextInput::make('name')
-                    ->label('Nama model')
+                    ->label('Nama Model')
+                    ->placeholder('Nama Model')
                     ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true)
-                    ->helperText('Setelah disimpan, atur proses dan defect di tab Proses pada halaman edit model.'),
+                    ->unique(ignoreRecord: true),
                 Toggle::make('is_active')
                     ->label('Aktif')
                     ->helperText('Model nonaktif tetap menyimpan riwayat, tapi hilang dari pilihan model roving, form input, dan tab riwayat RQC.')
