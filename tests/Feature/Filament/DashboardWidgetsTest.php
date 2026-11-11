@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Filament\Widgets\AccessOverview;
+use App\Filament\Widgets\RecentActivity;
 use App\Filament\Widgets\RecentTqcImports;
 use App\Filament\Widgets\RqcDefectTrendChart;
 use App\Filament\Widgets\TodayCellStatus;
 use App\Filament\Widgets\TodayOverview;
 use App\Filament\Widgets\TqcDefectTrendChart;
+use App\Filament\Widgets\UsersOverview;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\Model;
@@ -19,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class DashboardWidgetsTest extends TestCase
@@ -45,6 +49,74 @@ class DashboardWidgetsTest extends TestCase
         Livewire::test(TqcDefectTrendChart::class)->assertSee('Tren defect rate TQC');
         Livewire::test(TodayCellStatus::class)->assertSee('Status input RQC hari ini');
         Livewire::test(RecentTqcImports::class)->assertSee('Riwayat unggah TQC');
+        Livewire::test(AccessOverview::class)->assertSee('Akses & pengguna');
+        Livewire::test(UsersOverview::class)->assertSee('Pengguna');
+        Livewire::test(RecentActivity::class)->assertSee('Aktivitas terakhir');
+    }
+
+    public function test_access_overview_counts_users_by_role(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->count(2)->create();
+        User::factory()->inactive()->create();
+        User::factory()->auditor()->create();
+
+        $this->actingAs($admin);
+
+        Livewire::test(AccessOverview::class)
+            ->assertSee('Akses & pengguna')
+            ->assertSee('1 dari 5 akun nonaktif')
+            ->assertSee('Roving aktif')
+            ->assertSee('Admin aktif')
+            ->assertSee('Auditor aktif');
+    }
+
+    public function test_users_overview_lists_users_with_role_and_status(): void
+    {
+        $admin = User::factory()->admin()->create(['name' => 'Admin Satu']);
+        User::factory()->create(['name' => 'Roving Satu']);
+        User::factory()->inactive()->create(['name' => 'Roving Nonaktif']);
+
+        $this->actingAs($admin);
+
+        Livewire::test(UsersOverview::class)
+            ->assertOk()
+            ->assertSee('2 / 3 aktif')
+            ->assertSee('Admin Satu')
+            ->assertSee('Roving Satu')
+            ->assertSee('Roving Nonaktif')
+            ->assertSee('Admin')
+            ->assertSee('Roving');
+    }
+
+    public function test_recent_activity_shows_master_changes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $model = Model::query()->firstOrFail();
+
+        Activity::query()->create([
+            'log_name' => 'default',
+            'description' => 'updated',
+            'event' => 'updated',
+            'subject_type' => Model::class,
+            'subject_id' => $model->getKey(),
+            'causer_type' => User::class,
+            'causer_id' => $admin->getKey(),
+            'properties' => [
+                'attributes' => ['name' => 'NAMA BARU'],
+                'old' => ['name' => $model->name],
+            ],
+        ]);
+
+        Livewire::test(RecentActivity::class)
+            ->assertOk()
+            ->assertSee('hari ini')
+            ->assertSee('Diubah')
+            ->assertSee($admin->name)
+            ->assertSee('Model · '.$model->name)
+            ->assertSee('name');
     }
 
     public function test_admin_dashboard_shows_greeter_widget(): void
