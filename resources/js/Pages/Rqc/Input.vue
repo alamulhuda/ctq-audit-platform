@@ -791,8 +791,14 @@ const errorList = computed(() => Object.values(form.errors));
                 >
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-base font-semibold text-gray-900">
-                                {{ process.name }}
+                            <p class="flex items-center gap-2 text-base font-semibold text-gray-900">
+                                <span>{{ process.name }}</span>
+                                <span
+                                    v-if="process.is_usp"
+                                    class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
+                                >
+                                    USP
+                                </span>
                             </p>
                             <p class="mt-0.5 text-xs text-gray-500">
                                 {{ process.ctq_type }} · qty check {{ process.qty_check }}

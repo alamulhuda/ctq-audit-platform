@@ -42,6 +42,10 @@ class ModelProcessesTable
                 TextColumn::make('qty_check_default')
                     ->label('Qty check')
                     ->alignCenter(),
+                IconColumn::make('is_usp')
+                    ->label('USP')
+                    ->boolean()
+                    ->alignCenter(),
                 TextColumn::make('sort_order')
                     ->label('Urutan')
                     ->alignCenter()
@@ -68,6 +72,8 @@ class ModelProcessesTable
                     ->preload(),
                 TernaryFilter::make('is_active')
                     ->label('Status aktif'),
+                TernaryFilter::make('is_usp')
+                    ->label('USP'),
             ])
             ->recordActions([
                 EditAction::make(),

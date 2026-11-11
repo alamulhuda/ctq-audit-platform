@@ -9,5 +9,5 @@ class CreateTqcDailyCheck extends CreateRecord
 {
     protected static string $resource = TqcDailyCheckResource::class;
 
-    protected static ?string $title = 'Tambah hari produksi TQC';
+    protected static ?string $title = 'Add Daily Check';
 }

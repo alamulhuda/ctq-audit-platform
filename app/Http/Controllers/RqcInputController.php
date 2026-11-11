@@ -139,6 +139,7 @@ class RqcInputController extends Controller
                 'name' => $process->name,
                 'ctq_type' => $process->ctqType?->name,
                 'qty_check' => (int) $process->qty_check_default,
+                'is_usp' => (bool) $process->is_usp,
                 'defects' => $process->defects->map(fn ($defect): array => [
                     'id' => $defect->id,
                     'name' => $defect->name,

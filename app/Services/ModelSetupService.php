@@ -42,6 +42,7 @@ class ModelSetupService
                     [
                         'ctq_type_id' => $process->ctq_type_id,
                         'qty_check_default' => $process->qty_check_default,
+                        'is_usp' => $process->is_usp,
                         'sort_order' => $process->sort_order,
                         'is_active' => $process->is_active,
                     ],

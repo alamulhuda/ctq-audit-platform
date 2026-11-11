@@ -39,9 +39,13 @@ class ListTqcDailyChecks extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah satu hari'),
+            CreateAction::make()
+            ->icon(Heroicon::OutlinedPlus)
+            ->color('primary')
+            ->label('Tambah satu hari'),
             Action::make('addPeriod')
                 ->label('Tambah periode')
+                ->color('warning')
                 ->icon(Heroicon::OutlinedCalendarDays)
                 ->modalDescription('Isi periode dan hari kerja: daftar tanggal muncul otomatis. Hapus baris hari jeda dan sesuaikan jamnya sebelum disimpan.')
                 ->modalWidth('3xl')

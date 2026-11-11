@@ -67,7 +67,7 @@ Auditor:
 Setup dan master (Filament):
 
 - FR-01 Master: model, area, cell, tipe CTQ, PO (nomor PO, PWI no, model, art, qty order, destination), serta pengguna dan peran.
-- FR-02 Setup CTQ per model: area, lalu proses (tipe CTQ, qty check bawaan 20, urutan, aktif), lalu daftar defect per proses (urutan, aktif).
+- FR-02 Setup CTQ per model: area, lalu proses (tipe CTQ, qty check bawaan 20, tanda USP bila proses itu unique selling point, urutan, aktif), lalu daftar defect per proses (urutan, aktif).
 - FR-03 Proses dan defect dinonaktifkan, bukan dihapus. Nama proses unik per model dan area.
 - FR-04 Tombol salin setup dari model lain.
 - FR-05 Urutan proses dan defect diatur dengan drag and drop.

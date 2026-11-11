@@ -19,6 +19,7 @@ class ModelProcess extends EloquentModel
         'ctq_type_id',
         'name',
         'qty_check_default',
+        'is_usp',
         'sort_order',
         'is_active',
     ];
@@ -27,6 +28,7 @@ class ModelProcess extends EloquentModel
     {
         return [
             'qty_check_default' => 'integer',
+            'is_usp' => 'boolean',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];

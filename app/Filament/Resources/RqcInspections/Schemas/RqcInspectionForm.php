@@ -165,9 +165,11 @@ class RqcInspectionForm
                             ->deletable(false)
                             ->reorderable(false)
                             ->collapsible()
-                            ->itemLabel(fn (Get $get): string => ModelProcess::query()
-                                ->find($get('model_process_id'))
-                                ?->name ?? 'Proses')
+                            ->itemLabel(function (Get $get): string {
+                                $process = ModelProcess::query()->find($get('model_process_id'));
+
+                                return ($process?->name ?? 'Proses').($process?->is_usp ? ' · USP' : '');
+                            })
                             ->schema([
                                 Hidden::make('model_process_id'),
                                 Hidden::make('ctq_type_id'),
@@ -185,6 +187,11 @@ class RqcInspectionForm
                                 Placeholder::make('qty_check_display')
                                     ->label('Qty check')
                                     ->content(fn (Get $get): string => (string) $get('qty_check')),
+                                Placeholder::make('is_usp_display')
+                                    ->label('USP')
+                                    ->content(fn (Get $get): string => ModelProcess::query()
+                                        ->find($get('model_process_id'))
+                                        ?->is_usp ? 'Ya' : 'Tidak'),
                                 Placeholder::make('qty_defect_display')
                                     ->label('Qty defect')
                                     ->content(fn (Get $get): string => (string) collect($get('defects') ?? [])

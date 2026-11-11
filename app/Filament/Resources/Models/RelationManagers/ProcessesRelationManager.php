@@ -79,6 +79,10 @@ class ProcessesRelationManager extends RelationManager
                     ->minValue(0)
                     ->default(0)
                     ->required(),
+                Toggle::make('is_usp')
+                    ->label('USP')
+                    ->helperText('Aktifkan bila proses ini unique selling point')
+                    ->default(false),
                 Toggle::make('is_active')
                     ->label('Aktif')
                     ->default(true)
@@ -108,6 +112,10 @@ class ProcessesRelationManager extends RelationManager
                 TextColumn::make('qty_check_default')
                     ->label('Qty check')
                     ->alignCenter(),
+                IconColumn::make('is_usp')
+                    ->label('USP')
+                    ->boolean()
+                    ->alignCenter(),
                 TextColumn::make('sort_order')
                     ->label('Urutan')
                     ->alignCenter()
@@ -129,6 +137,8 @@ class ProcessesRelationManager extends RelationManager
                     ->preload(),
                 TernaryFilter::make('is_active')
                     ->label('Status aktif'),
+                TernaryFilter::make('is_usp')
+                    ->label('USP'),
             ])
             ->headerActions([
                 CreateAction::make()->label('Tambah proses'),

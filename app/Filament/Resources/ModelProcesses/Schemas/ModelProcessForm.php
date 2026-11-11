@@ -58,6 +58,10 @@ class ModelProcessForm
                     ->minValue(0)
                     ->default(0)
                     ->required(),
+                Toggle::make('is_usp')
+                    ->label('USP')
+                    ->helperText('Aktifkan bila proses ini unique selling point')
+                    ->default(false),
                 Toggle::make('is_active')
                     ->label('Aktif')
                     ->default(true)

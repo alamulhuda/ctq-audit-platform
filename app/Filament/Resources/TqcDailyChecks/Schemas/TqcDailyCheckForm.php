@@ -19,6 +19,7 @@ class TqcDailyCheckForm
             ->components([
                 Section::make('Hari produksi')
                     ->description('Satu baris per tanggal, cell, dan model. Catat hanya tanggal yang benar-benar berproduksi; hari jeda tidak boleh diisi. Penyebut = target per jam × jam kerja.')
+                    ->columnSpanFull()
                     ->columns(2)
                     ->components([
                         DatePicker::make('check_date')

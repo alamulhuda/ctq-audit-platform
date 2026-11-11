@@ -130,7 +130,18 @@ class RqcVueInputTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'processes')
             ->assertJsonPath('processes.0.id', $this->process->id)
+            ->assertJsonPath('processes.0.is_usp', false)
             ->assertJsonCount(2, 'processes.0.defects');
+    }
+
+    public function test_setup_endpoint_flags_usp_process(): void
+    {
+        $this->process->update(['is_usp' => true]);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
+            ->assertOk()
+            ->assertJsonPath('processes.0.is_usp', true);
     }
 
     public function test_session_check_detects_an_existing_session(): void

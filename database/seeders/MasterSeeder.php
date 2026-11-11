@@ -67,6 +67,7 @@ class MasterSeeder extends Seeder
             [
                 'ctq_type_id' => $types['APPEARANCE']->id,
                 'qty_check_default' => 20,
+                'is_usp' => true,
                 'sort_order' => 2,
                 'is_active' => true,
             ],

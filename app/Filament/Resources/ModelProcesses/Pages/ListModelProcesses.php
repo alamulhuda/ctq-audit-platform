@@ -14,9 +14,9 @@ class ListModelProcesses extends ListRecords
     {
         return [
             CreateAction::make()
-            ->label('Create Model Process')
-            ->url($this->getResource()::getUrl('create'))
-            ->icon('heroicon-o-plus'),
+                ->label('Create Model Process')
+                ->url($this->getResource()::getUrl('create'))
+                ->icon('heroicon-o-plus'),
         ];
     }
 }
