@@ -28,8 +28,11 @@ class ListRqcInspections extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Input sesi baru'),
+                ->icon(Heroicon::OutlinedPlus)
+                ->color('primary')
+                ->label('Tambah Input RQC'),
             Action::make('exportCsv')
+                ->color('warning')
                 ->label('Ekspor CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->visible(fn (): bool => (bool) auth()->user()?->isAdmin())
@@ -45,7 +48,7 @@ class ListRqcInspections extends ListRecords
     public function getTabs(): array
     {
         $tabs = [
-            'all' => Tab::make('Semua model'),
+            'all' => Tab::make('Semua Model'),
         ];
 
         $models = ProductionModel::query()

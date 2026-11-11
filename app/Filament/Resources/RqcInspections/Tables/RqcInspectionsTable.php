@@ -5,6 +5,8 @@ namespace App\Filament\Resources\RqcInspections\Tables;
 use App\Enums\UserRole;
 use App\Filament\Resources\RqcInspections\RqcInspectionResource;
 use App\Models\RqcInspection;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -34,6 +36,8 @@ class RqcInspectionsTable
                     ->sortable(),
                 TextColumn::make('model.name')
                     ->label('Model')
+                    ->limit(30) 
+                    ->tooltip(fn (RqcInspection $record): string => $record->model?->name ?? '')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('area.name')
@@ -109,10 +113,33 @@ class RqcInspectionsTable
                     ->preload(),
             ])
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make()
-                    ->label('Koreksi')
-                    ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('edit', ['record' => $record])),
+
+                ActionGroup::make([
+                    ViewAction::make()
+                        ->label('Lihat')
+                        ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('view', ['record' => $record])),
+                    EditAction::make()
+                        ->label('Koreksi')
+                        ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('edit', ['record' => $record])),
+                    DeleteAction::make()
+                        ->label('Hapus')
+                        ->requiresConfirmation()
+                        ->modalHeading('Hapus input RQC')
+                        ->modalSubheading('Apakah Anda yakin ingin menghapus input RQC ini? Tindakan ini tidak dapat dibatalkan.')
+                        ->color('danger')
+                        ->visible(fn (): bool => (bool) auth()->user()?->isAdmin()),
+                ]),
+                // ViewAction::make(),
+                // DeleteAction::make()
+                //     ->label('Hapus')
+                //     ->requiresConfirmation()
+                //     ->modalHeading('Hapus input RQC')
+                //     ->modalSubheading('Apakah Anda yakin ingin menghapus input RQC ini? Tindakan ini tidak dapat dibatalkan.')
+                //     ->color('danger')
+                //     ->visible(fn (): bool => (bool) auth()->user()?->isAdmin()),
+                // EditAction::make()
+                //     ->label('Koreksi')
+                //     ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('edit', ['record' => $record])),
             ]);
     }
 }
