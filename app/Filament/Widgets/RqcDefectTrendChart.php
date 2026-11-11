@@ -78,20 +78,23 @@ class RqcDefectTrendChart extends ChartWidget
     }
 
     /**
-     * @return array<string, mixed>
+     * Opsi dikirim sebagai RawJs utuh karena callback tick tidak bisa
+     * diserialisasi sebagai nilai array biasa (RawJs bersarang jadi "{}").
      */
-    protected function getOptions(): array
+    protected function getOptions(): RawJs
     {
-        return [
-            'maintainAspectRatio' => false,
-            'scales' => [
-                'y' => [
-                    'beginAtZero' => true,
-                    'ticks' => [
-                        'callback' => RawJs::make('function (value) { return value + "%"; }'),
-                    ],
-                ],
-            ],
-        ];
+        return RawJs::make(<<<'JS'
+            {
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: (value) => value + '%',
+                        },
+                    },
+                },
+            }
+            JS);
     }
 }
