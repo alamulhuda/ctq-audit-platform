@@ -27,8 +27,11 @@ class RqcInputController extends Controller
      */
     public function index(Request $request): Response
     {
+        $user = $request->user();
+
         $models = ProductionModel::query()
             ->where('is_active', true)
+            ->whereHas('rovers', fn ($query) => $query->whereKey($user->getKey()))
             ->whereHas('processes', fn ($query) => $query->active())
             ->withCount([
                 'purchaseOrders',
@@ -44,12 +47,13 @@ class RqcInputController extends Controller
             ]);
 
         $todayCount = RqcInspection::query()
-            ->forUser($request->user())
+            ->forUser($user)
             ->whereDate('inspected_date', today())
             ->count();
 
         return Inertia::render('Rqc/Index', [
             'models' => $models,
+            'hasAssignments' => $user->models()->exists(),
             'todayCount' => $todayCount,
         ]);
     }
@@ -60,6 +64,7 @@ class RqcInputController extends Controller
     public function create(Request $request, ProductionModel $model): Response
     {
         abort_if(! $model->is_active, 404, 'Model ini sudah dinonaktifkan.');
+        $this->ensureModelIsAssigned($request, $model);
 
         $processes = ModelProcess::query()
             ->active()
@@ -123,6 +128,7 @@ class RqcInputController extends Controller
     public function setup(Request $request, ProductionModel $model): JsonResponse
     {
         abort_if(! $model->is_active, 404, 'Model ini sudah dinonaktifkan.');
+        $this->ensureModelIsAssigned($request, $model);
 
         $areaId = (int) $request->integer('area_id');
 
@@ -180,6 +186,7 @@ class RqcInputController extends Controller
     public function store(StoreRqcInspectionRequest $request, ProductionModel $model): RedirectResponse
     {
         abort_if(! $model->is_active, 404, 'Model ini sudah dinonaktifkan.');
+        $this->ensureModelIsAssigned($request, $model);
 
         $data = $request->validated();
         $data['model_id'] = $model->id;
@@ -228,6 +235,18 @@ class RqcInputController extends Controller
         return Inertia::render('Rqc/History', [
             'sessions' => $sessions,
         ]);
+    }
+
+    /**
+     * Roving hanya boleh membuka model yang ditugaskan admin.
+     */
+    protected function ensureModelIsAssigned(Request $request, ProductionModel $model): void
+    {
+        abort_unless(
+            $request->user()->hasModel($model->getKey()),
+            403,
+            'Model ini bukan bagian tugas Anda.',
+        );
     }
 
     /**

@@ -134,7 +134,7 @@ class RqcInputTest extends TestCase
             ->whereKeyNot($this->purchaseOrder->model_id)
             ->value('id');
 
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $payload = $this->payload(['model_id' => $otherModelId]);
 
         $this->expectException(ValidationException::class);
@@ -144,7 +144,7 @@ class RqcInputTest extends TestCase
 
     public function test_admin_can_submit_an_rqc_session_on_behalf_of_a_roving(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin);
@@ -178,7 +178,7 @@ class RqcInputTest extends TestCase
 
     public function test_rqc_item_stores_a_snapshot_of_ctq_type_and_qty_check(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
         $item = $inspection->items()->firstOrFail();
         $originalTypeId = $item->ctq_type_id;
@@ -194,7 +194,7 @@ class RqcInputTest extends TestCase
 
     public function test_qty_defect_recalculates_when_a_defect_is_changed_or_deleted(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
         $item = $inspection->items()->firstOrFail();
         $lineUp = $item->defects()->where('process_defect_id', $this->lineUp->id)->firstOrFail();
@@ -208,7 +208,7 @@ class RqcInputTest extends TestCase
 
     public function test_defect_total_can_not_exceed_qty_check(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $payload = $this->payload();
         $payload['items'][0]['defects'][0]['qty'] = 21;
 
@@ -219,7 +219,7 @@ class RqcInputTest extends TestCase
 
     public function test_same_session_can_not_be_submitted_twice(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $service = app(RqcInspectionService::class);
         $service->create($this->payload(), $roving);
 
@@ -230,8 +230,8 @@ class RqcInputTest extends TestCase
 
     public function test_admin_sees_every_rqc_session(): void
     {
-        $roving = User::factory()->create();
-        $otherRoving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
+        $otherRoving = User::factory()->assignedToAllModels()->create();
         $admin = User::factory()->admin()->create();
 
         $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
@@ -253,7 +253,7 @@ class RqcInputTest extends TestCase
     public function test_admin_can_open_rqc_pages(): void
     {
         $admin = User::factory()->admin()->create();
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
 
         $this->actingAs($admin)->get('/admin/rqc-inspections')->assertOk();
@@ -268,7 +268,7 @@ class RqcInputTest extends TestCase
 
         $this->expectException(ValidationException::class);
 
-        app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+        app(RqcInspectionService::class)->create($this->payload(), User::factory()->assignedToAllModels()->create());
     }
 
     public function test_inactive_models_are_not_offered_in_the_admin_form(): void
@@ -288,7 +288,7 @@ class RqcInputTest extends TestCase
     public function test_inactive_model_tab_is_hidden_but_sessions_stay_visible(): void
     {
         $admin = User::factory()->admin()->create();
-        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->assignedToAllModels()->create());
 
         $this->purchaseOrder->model->update(['is_active' => false]);
 
@@ -304,7 +304,7 @@ class RqcInputTest extends TestCase
     public function test_session_of_an_inactive_model_can_still_be_corrected(): void
     {
         $admin = User::factory()->admin()->create();
-        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->assignedToAllModels()->create());
 
         $this->purchaseOrder->model->update(['is_active' => false]);
 
@@ -330,7 +330,7 @@ class RqcInputTest extends TestCase
     public function test_correction_opens_the_edit_page_instead_of_a_modal(): void
     {
         $admin = User::factory()->admin()->create();
-        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->assignedToAllModels()->create());
 
         $this->actingAs($admin);
 
@@ -345,7 +345,7 @@ class RqcInputTest extends TestCase
     public function test_admin_correction_updates_quantities_without_changing_the_snapshot(): void
     {
         $admin = User::factory()->admin()->create();
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
         $snapshotTypeId = $inspection->items()->firstOrFail()->ctq_type_id;
 
@@ -382,7 +382,7 @@ class RqcInputTest extends TestCase
     public function test_correction_rejects_a_duplicate_session(): void
     {
         $admin = User::factory()->admin()->create();
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $service = app(RqcInspectionService::class);
         $service->create($this->payload(), $roving);
         $afternoon = $service->create($this->payload(['checking_time' => RqcInspection::AFTERNOON]), $roving);
@@ -395,7 +395,7 @@ class RqcInputTest extends TestCase
     public function test_correction_rejects_changing_the_model(): void
     {
         $admin = User::factory()->admin()->create();
-        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), User::factory()->assignedToAllModels()->create());
         $otherModelId = ProductionModel::query()
             ->whereKeyNot($this->purchaseOrder->model_id)
             ->value('id');
@@ -411,7 +411,7 @@ class RqcInputTest extends TestCase
 
     public function test_only_admin_can_correct_a_session(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
 
         $this->expectException(ValidationException::class);
@@ -422,8 +422,8 @@ class RqcInputTest extends TestCase
     public function test_roving_filter_narrows_the_table(): void
     {
         $admin = User::factory()->admin()->create();
-        $roving = User::factory()->create();
-        $otherRoving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
+        $otherRoving = User::factory()->assignedToAllModels()->create();
 
         $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
         $other = app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
@@ -439,7 +439,7 @@ class RqcInputTest extends TestCase
     public function test_model_tabs_split_sessions_by_model(): void
     {
         $admin = User::factory()->admin()->create();
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
 
         $galaxyInspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
         [$duramoPayload, $duramoModelId] = $this->duramoPayload();
@@ -460,7 +460,7 @@ class RqcInputTest extends TestCase
     public function test_export_action_downloads_the_filtered_sessions_as_csv(): void
     {
         $admin = User::factory()->admin()->create();
-        app(RqcInspectionService::class)->create($this->payload(), User::factory()->create());
+        app(RqcInspectionService::class)->create($this->payload(), User::factory()->assignedToAllModels()->create());
 
         $this->actingAs($admin);
 
@@ -525,7 +525,7 @@ class RqcInputTest extends TestCase
 
     public function test_roving_can_not_open_the_panel_at_all(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
 
         $this->actingAs($roving)->get('/admin/rqc-inspections')->assertForbidden();
@@ -556,8 +556,8 @@ class RqcInputTest extends TestCase
 
     public function test_roving_can_not_submit_on_behalf_of_someone_else(): void
     {
-        $roving = User::factory()->create();
-        $otherRoving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
+        $otherRoving = User::factory()->assignedToAllModels()->create();
 
         $this->expectException(ValidationException::class);
 

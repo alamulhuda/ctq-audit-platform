@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\UserRole;
+use App\Models\Model as ProductionModel;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -25,7 +26,7 @@ class UserSeeder extends Seeder
             ],
         );
 
-        User::updateOrCreate(
+        $roving = User::updateOrCreate(
             ['nik' => '264169'],
             [
                 'name' => 'Roving Contoh',
@@ -35,6 +36,14 @@ class UserSeeder extends Seeder
                 'is_active' => true,
                 'email_verified_at' => now(),
             ],
+        );
+
+        $roving->models()->syncWithoutDetaching(
+            ProductionModel::query()
+                ->where('is_active', true)
+                ->whereHas('processes', fn ($query) => $query->active())
+                ->pluck('id')
+                ->all(),
         );
 
         User::updateOrCreate(

@@ -258,6 +258,12 @@ class RqcInspectionService
             ]);
         }
 
+        if (! $inspector->hasModel((int) $purchaseOrder->model_id)) {
+            throw ValidationException::withMessages([
+                'model_id' => 'Model ini belum ditugaskan ke roving tersebut.',
+            ]);
+        }
+
         $areaId = (int) ($data['area_id'] ?? 0);
 
         if (! Area::query()->whereKey($areaId)->exists()) {

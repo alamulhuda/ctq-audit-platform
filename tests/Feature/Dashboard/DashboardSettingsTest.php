@@ -56,11 +56,11 @@ class DashboardSettingsTest extends TestCase
             'rqc_widgets' => ['findings', 'summary_stats'],
         ]);
 
-        $this->createSession('2026-11-09', User::factory()->create(), [
+        $this->createSession('2026-11-09', User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 3,
             'HEEL HEIGHT' => 2,
         ]);
-        $this->createSession('2026-11-10', User::factory()->create(), [
+        $this->createSession('2026-11-10', User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 4,
         ]);
 

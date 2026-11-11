@@ -46,5 +46,5 @@ Mengubah: `0001-keputusan-awal.md`
 - `homeRouteName()`: roving → `rqc.index`, auditor dan admin → `dashboard`.
   Panel Filament dibuka lewat menu Admin, bukan tujuan setelah login.
 - Tabel `users.role` diubah lewat migration, bukan edit migration lama.
-- Belum ada pemetaan user ↔ cell/area, jadi dropdown roving berisi semua roving
-  aktif dan admin yang memilih.
+- Pemetaan user ↔ model diatur di `0006`; pemetaan user ↔ cell/area belum ada,
+  jadi dropdown roving berisi semua roving aktif dan admin yang memilih.

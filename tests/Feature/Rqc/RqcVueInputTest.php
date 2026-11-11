@@ -58,7 +58,7 @@ class RqcVueInputTest extends TestCase
 
     public function test_model_picker_only_lists_models_with_active_setup(): void
     {
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->get('/rqc')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -72,7 +72,7 @@ class RqcVueInputTest extends TestCase
     {
         $duramo = ProductionModel::query()->where('name', 'DURAMO SL2 M')->firstOrFail();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->get("/rqc/input/{$duramo->id}")
             ->assertNotFound();
     }
@@ -81,7 +81,7 @@ class RqcVueInputTest extends TestCase
     {
         $this->purchaseOrder->model->update(['is_active' => false]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->get('/rqc')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -93,7 +93,7 @@ class RqcVueInputTest extends TestCase
     public function test_inactive_model_can_not_be_opened_or_used(): void
     {
         $this->purchaseOrder->model->update(['is_active' => false]);
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
 
         $this->actingAs($roving)
             ->get("/rqc/input/{$this->purchaseOrder->model_id}")
@@ -110,7 +110,7 @@ class RqcVueInputTest extends TestCase
 
     public function test_input_page_only_offers_areas_that_have_setup(): void
     {
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->get("/rqc/input/{$this->purchaseOrder->model_id}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -125,7 +125,7 @@ class RqcVueInputTest extends TestCase
 
     public function test_setup_endpoint_returns_processes_and_defects(): void
     {
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
             ->assertOk()
             ->assertJsonCount(1, 'processes')
@@ -138,7 +138,7 @@ class RqcVueInputTest extends TestCase
     {
         $this->process->update(['is_usp' => true]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
             ->assertOk()
             ->assertJsonPath('processes.0.is_usp', true);
@@ -146,7 +146,7 @@ class RqcVueInputTest extends TestCase
 
     public function test_session_check_detects_an_existing_session(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
 
         $this->actingAs($roving)
             ->getJson('/rqc/input/cek-sesi?'.http_build_query([
@@ -173,7 +173,7 @@ class RqcVueInputTest extends TestCase
 
     public function test_roving_can_submit_a_session_from_the_vue_page(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
 
         $this->actingAs($roving)
             ->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload())
@@ -195,7 +195,7 @@ class RqcVueInputTest extends TestCase
 
     public function test_double_submit_is_rejected(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
 
         $this->actingAs($roving)->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload());
 
@@ -211,7 +211,7 @@ class RqcVueInputTest extends TestCase
         $payload = $this->payload();
         $payload['items'][0]['defects'][0]['qty'] = 30;
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
             ->assertSessionHasErrors('items');
 
@@ -225,15 +225,15 @@ class RqcVueInputTest extends TestCase
         $payload = $this->payload();
         $payload['purchase_order_id'] = $duramoPo->id;
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
             ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
             ->assertSessionHasErrors('purchase_order_id');
     }
 
     public function test_history_only_shows_own_sessions(): void
     {
-        $roving = User::factory()->create();
-        $otherRoving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
+        $otherRoving = User::factory()->assignedToAllModels()->create();
 
         $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
         app(RqcInspectionService::class)->create($this->payload(), $otherRoving);

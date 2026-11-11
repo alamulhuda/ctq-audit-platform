@@ -15,6 +15,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class UsersTable
@@ -23,6 +24,7 @@ class UsersTable
     {
         return $table
             ->defaultSort('name')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('models'))
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama')
@@ -51,6 +53,13 @@ class UsersTable
                     ->label('Aktif')
                     ->boolean()
                     ->alignCenter(),
+                TextColumn::make('models.name')
+                    ->label('Model RQC')
+                    ->badge()
+                    ->limitList(2)
+                    ->expandableLimitedList()
+                    ->placeholder('—')
+                    ->toggleable(),
                 TextColumn::make('updated_at')
                     ->label('Diperbarui')
                     ->dateTime()
@@ -63,6 +72,11 @@ class UsersTable
                     ->options(collect(UserRole::cases())
                         ->mapWithKeys(fn (UserRole $role): array => [$role->value => $role->label()])
                         ->all()),
+                SelectFilter::make('models')
+                    ->label('Model RQC')
+                    ->relationship('models', 'name')
+                    ->multiple()
+                    ->preload(),
                 TernaryFilter::make('is_active')
                     ->label('Status aktif'),
             ])

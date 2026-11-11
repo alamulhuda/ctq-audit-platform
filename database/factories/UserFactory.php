@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\UserRole;
+use App\Models\Model as ProductionModel;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -56,6 +57,22 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'is_active' => false,
         ]);
+    }
+
+    /**
+     * Fixture roving yang sudah ditugaskan admin ke semua model aktif.
+     */
+    public function assignedToAllModels(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            if ($user->role !== UserRole::Roving) {
+                return;
+            }
+
+            $user->models()->syncWithoutDetaching(
+                ProductionModel::query()->where('is_active', true)->pluck('id')->all(),
+            );
+        });
     }
 
     /**

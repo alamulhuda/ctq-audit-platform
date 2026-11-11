@@ -53,6 +53,28 @@ class RqcInspectionForm
                             ->searchable()
                             ->preload()
                             ->required()
+                            ->live()
+                            ->afterStateUpdated(function (Set $set, Get $get, ?RqcInspection $record, ?int $state): void {
+                                if ($record !== null || blank($state)) {
+                                    return;
+                                }
+
+                                $modelId = $get('model_id');
+
+                                $stillAssigned = filled($modelId)
+                                    && ProductionModel::query()
+                                        ->whereKey($modelId)
+                                        ->whereHas('rovers', fn ($rovers) => $rovers->whereKey($state))
+                                        ->exists();
+
+                                if ($stillAssigned) {
+                                    return;
+                                }
+
+                                $set('model_id', null);
+                                $set('purchase_order_id', null);
+                                $set('items', []);
+                            })
                             ->helperText('Sesi dicatat atas nama roving ini, bukan atas nama Anda.'),
                         DatePicker::make('inspected_date')
                             ->label('Tanggal')
@@ -70,24 +92,39 @@ class RqcInspectionForm
                             ->required(),
                         Select::make('model_id')
                             ->label('Model')
-                            ->options(fn (?RqcInspection $record): array => ProductionModel::query()
-                                ->where(function ($query) use ($record): void {
-                                    $query->where('is_active', true);
+                            ->options(function (Get $get, ?RqcInspection $record): array {
+                                $rovingId = $get('user_id');
 
-                                    if ($record?->model_id) {
-                                        $query->orWhere('id', $record->model_id);
-                                    }
-                                })
-                                ->orderBy('name')
-                                ->pluck('name', 'id')
-                                ->all())
+                                if (blank($rovingId) && ! $record?->model_id) {
+                                    return [];
+                                }
+
+                                return ProductionModel::query()
+                                    ->where(function ($query) use ($rovingId, $record): void {
+                                        if (filled($rovingId)) {
+                                            $query->where(function ($query) use ($rovingId): void {
+                                                $query->where('is_active', true)
+                                                    ->whereHas('rovers', fn ($rovers) => $rovers->whereKey($rovingId));
+                                            });
+                                        }
+
+                                        if ($record?->model_id) {
+                                            $query->orWhere('id', $record->model_id);
+                                        }
+                                    })
+                                    ->orderBy('name')
+                                    ->pluck('name', 'id')
+                                    ->all();
+                            })
                             ->searchable()
                             ->preload()
                             ->required()
                             ->live()
                             ->disabledOn('edit')
                             ->dehydrated()
-                            ->helperText('Model dan area dikunci saat koreksi karena menentukan snapshot proses.')
+                            ->helperText(fn (Get $get): string => blank($get('user_id'))
+                                ? 'Pilih roving terlebih dahulu. Hanya model yang ditugaskan ke roving itu yang muncul.'
+                                : 'Hanya model yang ditugaskan ke roving ini. Model dan area dikunci saat koreksi.')
                             ->afterStateUpdated(function (Set $set): void {
                                 $set('purchase_order_id', null);
                                 $set('items', []);

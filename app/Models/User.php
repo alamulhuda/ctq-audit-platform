@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -73,6 +74,22 @@ class User extends Authenticatable implements FilamentUser
     public function isAuditor(): bool
     {
         return $this->role === UserRole::Auditor;
+    }
+
+    /**
+     * Model yang boleh diinput roving ini. Diatur admin di panel.
+     */
+    public function models(): BelongsToMany
+    {
+        return $this->belongsToMany(Model::class, 'model_user')->withTimestamps();
+    }
+
+    /**
+     * Roving tanpa penugasan tidak boleh input model apa pun.
+     */
+    public function hasModel(int $modelId): bool
+    {
+        return $this->models()->whereKey($modelId)->exists();
     }
 
     public function canAccessDashboard(): bool

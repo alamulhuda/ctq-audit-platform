@@ -6,6 +6,7 @@ import { computed } from 'vue';
 
 const props = defineProps({
     models: { type: Array, default: () => [] },
+    hasAssignments: { type: Boolean, default: true },
     todayCount: { type: Number, default: 0 },
 });
 
@@ -155,10 +156,18 @@ const todayLabel = computed(() =>
                         </svg>
                     </span>
                     <p class="mt-3 font-medium text-gray-800">
-                        Belum ada model dengan setup CTQ aktif.
+                        {{
+                            hasAssignments
+                                ? 'Belum ada model dengan setup CTQ aktif.'
+                                : 'Belum ada model yang ditugaskan untuk Anda.'
+                        }}
                     </p>
                     <p class="mt-1 text-sm text-gray-500">
-                        Hubungi admin untuk melengkapi setup model, area, dan defect.
+                        {{
+                            hasAssignments
+                                ? 'Hubungi admin untuk melengkapi setup model, area, dan defect.'
+                                : 'Hubungi admin agar model tugas Anda diatur.'
+                        }}
                     </p>
                 </div>
 

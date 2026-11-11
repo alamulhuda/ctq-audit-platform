@@ -29,6 +29,7 @@ final class MasterDeletion
             'PO' => ['purchase_orders', 'model_id'],
             'sesi RQC' => ['rqc_inspections', 'model_id'],
             'baris kalender TQC' => ['tqc_daily_checks', 'model_id'],
+            'penugasan roving' => ['model_user', 'model_id'],
         ],
         Area::class => [
             'proses model' => ['model_processes', 'area_id'],

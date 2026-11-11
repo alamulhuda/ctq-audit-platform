@@ -52,7 +52,7 @@ class DashboardRqcTest extends TestCase
 
     public function test_roving_is_redirected_to_the_rqc_input_page(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
 
         $this->actingAs($roving)
             ->get('/dashboard')
@@ -111,7 +111,7 @@ class DashboardRqcTest extends TestCase
 
     public function test_summary_uses_defect_sum_over_sample_sum(): void
     {
-        $roving = User::factory()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
 
         $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
             'LINE UP' => 3,
@@ -137,14 +137,14 @@ class DashboardRqcTest extends TestCase
 
     public function test_daily_percentages_are_not_averaged(): void
     {
-        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->create());
-        $this->createSession('2026-11-03', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create());
+        $this->createSession('2026-11-03', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 10,
         ]);
-        $this->createSession('2026-11-03', RqcInspection::AFTERNOON, User::factory()->create(), [
+        $this->createSession('2026-11-03', RqcInspection::AFTERNOON, User::factory()->assignedToAllModels()->create(), [
             'HEEL HEIGHT' => 10,
         ]);
-        $this->createSession('2026-11-03', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-03', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 10,
         ], Cell::query()->where('name', 'F1-2')->firstOrFail());
 
@@ -166,10 +166,10 @@ class DashboardRqcTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2026-11-09 10:00:00'));
 
-        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 2,
         ]);
-        $this->createSession('2026-11-07', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-07', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 5,
         ]);
 
@@ -190,8 +190,8 @@ class DashboardRqcTest extends TestCase
 
     public function test_monthly_mode_groups_by_month(): void
     {
-        $this->createSession('2026-10-05', RqcInspection::MORNING, User::factory()->create());
-        $this->createSession('2026-11-10', RqcInspection::MORNING, User::factory()->create());
+        $this->createSession('2026-10-05', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create());
+        $this->createSession('2026-11-10', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create());
 
         $this->actingAs(User::factory()->auditor()->create())
             ->get('/dashboard?date_from=2026-10-01&date_to=2026-11-30&period=monthly')
@@ -225,13 +225,13 @@ class DashboardRqcTest extends TestCase
     {
         $otherCell = Cell::query()->where('name', 'F1-2')->firstOrFail();
 
-        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 4,
         ]);
-        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 6,
         ], $otherCell);
-        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->create(), [], null, $this->stitching);
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [], null, $this->stitching);
 
         $query = http_build_query([
             'date_from' => '2026-11-02',
@@ -257,7 +257,7 @@ class DashboardRqcTest extends TestCase
 
     public function test_rqc_page_lists_processes_from_setup_including_zero_defects(): void
     {
-        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 3,
             'HEEL HEIGHT' => 2,
         ]);
@@ -292,7 +292,7 @@ class DashboardRqcTest extends TestCase
 
     public function test_defect_and_process_focus_narrow_top_defects_and_findings(): void
     {
-        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->create(), [
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 3,
             'HEEL HEIGHT' => 2,
         ]);
