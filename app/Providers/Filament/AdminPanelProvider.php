@@ -57,7 +57,7 @@ class AdminPanelProvider extends PanelProvider
                         now()->hour < 19 => 'Selamat sore,',
                         default => 'Selamat malam,',
                     })
-                    ->title(fn (): string => auth()->user()?->role?->label() ?? '')
+                    ->title('Aplikasi untuk memantau dan mengontrol data dashboard CTQ Audit RQC & TQC')
                     ->avatar(size: 'lg')
                     ->columnSpan('full'),
             ])

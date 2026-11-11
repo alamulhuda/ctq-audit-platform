@@ -57,7 +57,7 @@ class DashboardWidgetsTest extends TestCase
             ->assertOk()
             ->assertSee('Selamat pagi')
             ->assertSee($admin->name)
-            ->assertSee('Admin');
+            ->assertSee('Aplikasi untuk memantau dan mengontrol data dashboard CTQ Audit RQC & TQC');
     }
 
     public function test_cell_status_lists_every_cell_even_without_input(): void
