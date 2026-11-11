@@ -24,7 +24,7 @@ class TqcImportResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Data';
+    protected static string|\UnitEnum|null $navigationGroup = 'TQC';
 
     protected static ?int $navigationSort = 2;
 

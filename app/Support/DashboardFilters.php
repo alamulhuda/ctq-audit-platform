@@ -81,6 +81,50 @@ final class DashboardFilters
     }
 
     /**
+     * Salinan filter untuk rentang tanggal tertentu. Dipakai widget dashboard
+     * admin yang punya rentang sendiri, terpisah dari URL dashboard auditor.
+     */
+    public static function forDates(
+        CarbonImmutable $dateFrom,
+        CarbonImmutable $dateTo,
+        string $period = self::DAILY,
+        ?int $modelId = null,
+        ?int $cellId = null,
+        ?int $areaId = null,
+        ?int $purchaseOrderId = null,
+    ): self {
+        if ($dateFrom->greaterThan($dateTo)) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        if (! array_key_exists($period, self::PERIODS)) {
+            $period = self::AUTO;
+        }
+
+        return new self(
+            dateFrom: $dateFrom->startOfDay(),
+            dateTo: $dateTo->startOfDay(),
+            period: $period,
+            modelId: $modelId,
+            cellId: $cellId,
+            areaId: $areaId,
+            purchaseOrderId: $purchaseOrderId,
+        );
+    }
+
+    /**
+     * Label rentang untuk judul widget, mis. "01 Nov 2026 – 14 Nov 2026".
+     */
+    public function rangeLabel(): string
+    {
+        if ($this->dateFrom->isSameDay($this->dateTo)) {
+            return $this->dateFrom->format('d M Y');
+        }
+
+        return $this->dateFrom->format('d M Y').' – '.$this->dateTo->format('d M Y');
+    }
+
+    /**
      * Salinan filter dengan model terpilih. Dipakai halaman RQC agar panel
      * dan ringkasan memakai model yang sama tanpa mengubah URL.
      */
@@ -116,6 +160,24 @@ final class DashboardFilters
         }
 
         return self::MONTHLY;
+    }
+
+    /**
+     * Salinan filter dengan rentang tanggal lain, filter lain tetap.
+     */
+    public function withDates(CarbonImmutable $dateFrom, CarbonImmutable $dateTo): self
+    {
+        return new self(
+            dateFrom: $dateFrom,
+            dateTo: $dateTo,
+            period: $this->period,
+            modelId: $this->modelId,
+            cellId: $this->cellId,
+            purchaseOrderId: $this->purchaseOrderId,
+            areaId: $this->areaId,
+            processId: $this->processId,
+            defectId: $this->defectId,
+        );
     }
 
     public function days(): int

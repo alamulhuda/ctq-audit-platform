@@ -9,6 +9,7 @@ use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -52,6 +53,10 @@ final class MasterDeletion
         ],
         ProcessDefect::class => [
             'defect RQC' => ['rqc_item_defects', 'process_defect_id'],
+        ],
+        User::class => [
+            'sesi RQC' => ['rqc_inspections', 'user_id'],
+            'input RQC' => ['rqc_inspections', 'created_by'],
         ],
     ];
 

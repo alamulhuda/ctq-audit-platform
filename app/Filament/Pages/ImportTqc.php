@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Services\TqcImportService;
 use App\Support\Tqc\TqcParseException;
+use BackedEnum;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -24,7 +25,7 @@ class ImportTqc extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUpTray;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Data';
+    protected static string|\UnitEnum|null $navigationGroup = 'TQC';
 
     protected static ?int $navigationSort = 1;
 

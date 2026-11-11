@@ -24,11 +24,11 @@ class RqcInspectionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Input';
+    protected static string|\UnitEnum|null $navigationGroup = 'RQC';
 
     protected static ?int $navigationSort = 1;
 
-    protected static ?string $navigationLabel = 'Input RQC';
+    protected static ?string $navigationLabel = 'Input Data RQC';
 
     protected static ?string $modelLabel = 'Input RQC';
 
