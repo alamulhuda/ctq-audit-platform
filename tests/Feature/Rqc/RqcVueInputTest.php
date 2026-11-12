@@ -315,6 +315,131 @@ class RqcVueInputTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_roving_can_edit_own_session_and_add_a_defect_to_a_passing_process(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $payload = $this->payload([
+            'inspected_date' => '2026-11-02',
+            'items' => [
+                [
+                    'model_process_id' => $this->process->id,
+                    'defects' => [
+                        ['process_defect_id' => $this->lineUp->id, 'qty' => 0],
+                        ['process_defect_id' => $this->heelHeight->id, 'qty' => 0],
+                    ],
+                ],
+            ],
+        ]);
+
+        $inspection = app(RqcInspectionService::class)->create($payload, $roving);
+
+        $this->actingAs($roving)
+            ->get("/rqc/riwayat/{$inspection->id}/edit")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Edit')
+                ->where('session.id', $inspection->id)
+                ->where('session.sample_size', 20)
+                ->has('session.items')
+            );
+
+        $this->actingAs($roving)
+            ->put("/rqc/riwayat/{$inspection->id}", [
+                'inspected_date' => '2030-01-01',
+                'items' => [
+                    [
+                        'model_process_id' => $this->process->id,
+                        'defects' => [
+                            ['process_defect_id' => $this->lineUp->id, 'qty' => 3],
+                            ['process_defect_id' => $this->heelHeight->id, 'qty' => 2],
+                        ],
+                        'action_plan' => 'Koreksi catatan',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('rqc.history.show', $inspection));
+
+        $inspection->refresh();
+        $item = $inspection->items()->where('model_process_id', $this->process->id)->firstOrFail();
+
+        $this->assertSame('2026-11-02', $inspection->inspected_date->toDateString());
+        $this->assertSame(5, $item->qty_defect);
+        $this->assertSame(3, $item->defects()->where('process_defect_id', $this->lineUp->id)->value('qty'));
+        $this->assertSame(2, $item->defects()->where('process_defect_id', $this->heelHeight->id)->value('qty'));
+        $this->assertSame('Koreksi catatan', $item->action_plan);
+    }
+
+    public function test_roving_can_mark_a_defect_process_as_passing_again(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        $this->actingAs($roving)
+            ->put("/rqc/riwayat/{$inspection->id}", [
+                'items' => [
+                    [
+                        'model_process_id' => $this->process->id,
+                        'defects' => [
+                            ['process_defect_id' => $this->lineUp->id, 'qty' => 0],
+                            ['process_defect_id' => $this->heelHeight->id, 'qty' => 0],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('rqc.history.show', $inspection));
+
+        $item = $inspection->fresh()->items()->where('model_process_id', $this->process->id)->firstOrFail();
+
+        $this->assertSame(0, $item->qty_defect);
+        $this->assertSame(0, $item->defects()->count());
+    }
+
+    public function test_roving_cannot_edit_or_update_another_roving_session(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $otherRoving = User::factory()->assignedToAllModels()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
+
+        $this->actingAs($roving)
+            ->get("/rqc/riwayat/{$inspection->id}/edit")
+            ->assertForbidden();
+
+        $this->actingAs($roving)
+            ->put("/rqc/riwayat/{$inspection->id}", [
+                'items' => [
+                    [
+                        'model_process_id' => $this->process->id,
+                        'defects' => [
+                            ['process_defect_id' => $this->lineUp->id, 'qty' => 0],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_roving_cannot_exceed_qty_check_when_editing(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        $this->actingAs($roving)
+            ->put("/rqc/riwayat/{$inspection->id}", [
+                'items' => [
+                    [
+                        'model_process_id' => $this->process->id,
+                        'defects' => [
+                            ['process_defect_id' => $this->lineUp->id, 'qty' => 25],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(5, $inspection->fresh()->total_defect);
+    }
+
     public function test_admin_is_redirected_to_the_dashboard(): void
     {
         $this->actingAs(User::factory()->admin()->create())

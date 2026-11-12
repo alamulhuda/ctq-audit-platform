@@ -25,6 +25,14 @@ Route::middleware(['auth', EnsureRoving::class])
             ->whereNumber('inspection')
             ->name('history.show');
 
+        Route::get('/riwayat/{inspection}/edit', [RqcInputController::class, 'edit'])
+            ->whereNumber('inspection')
+            ->name('history.edit');
+
+        Route::put('/riwayat/{inspection}', [RqcInputController::class, 'update'])
+            ->whereNumber('inspection')
+            ->name('history.update');
+
         // Static sebelum dinamis. whereNumber('model') menjaga /input/cek-sesi
         // tidak tertangkap sebagai {model}.
         Route::get('/input/cek-sesi', [RqcInputController::class, 'checkSession'])->name('input.check-session');

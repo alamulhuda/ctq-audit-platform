@@ -3,18 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreRqcInspectionRequest;
+use App\Http\Requests\UpdateRovingRqcInspectionRequest;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
+use App\Models\RqcItem;
 use App\Models\Setting;
 use App\Services\RqcInspectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -278,7 +281,7 @@ class RqcInputController extends Controller
      */
     public function show(Request $request, RqcInspection $inspection): Response
     {
-        abort_unless($inspection->user_id === $request->user()->getKey(), 403);
+        $this->ensureOwnInspection($request, $inspection);
 
         $inspection->load([
             'model:id,name',
@@ -314,7 +317,8 @@ class RqcInputController extends Controller
                     'ctq_type' => $item->ctqType?->name,
                     'qty_check' => (int) $item->qty_check,
                     'qty_defect' => (int) $item->qty_defect,
-                    'photo' => $item->photo ? '/storage/'.ltrim($item->photo, '/') : null,
+                    'photo' => $this->photoUrl($item->photo),
+                    'photo_action_plan' => $this->photoUrl($item->photo_action_plan),
                     'action_plan' => $item->action_plan,
                     'stop_line_duration' => $item->stop_line_duration,
                     'root_cause' => $item->root_cause,
@@ -330,6 +334,155 @@ class RqcInputController extends Controller
                 ]),
             ],
         ]);
+    }
+
+    /**
+     * Form koreksi sesi milik roving. Header sesi dikunci, hanya item
+     * (defect, foto, tindakan) yang bisa diubah.
+     */
+    public function edit(Request $request, RqcInspection $inspection): Response
+    {
+        $this->ensureOwnInspection($request, $inspection);
+
+        $inspection->load([
+            'model:id,name',
+            'area:id,name',
+            'cell:id,name',
+            'purchaseOrder:id,po_number,article',
+            'items' => fn ($query) => $query
+                ->with([
+                    'process:id,name',
+                    'process.defects',
+                    'ctqType:id,name',
+                    'defects.processDefect:id,name',
+                ])
+                ->orderBy('id'),
+        ]);
+
+        return Inertia::render('Rqc/Edit', [
+            'session' => [
+                'id' => $inspection->id,
+                'inspected_date' => $inspection->inspected_date->toDateString(),
+                'checking_time' => $inspection->checking_time,
+                'model' => $inspection->model?->name,
+                'area' => $inspection->area?->name,
+                'cell' => $inspection->cell?->name,
+                'po_number' => $inspection->purchaseOrder?->po_number,
+                'article' => $inspection->purchaseOrder?->article,
+                'note' => $inspection->note,
+                'total_defect' => $inspection->total_defect,
+                'defect_rate' => $inspection->defect_rate,
+                'pass_rate' => $inspection->pass_rate,
+                'sample_size' => $inspection->sample_size,
+                'items' => $inspection->items->map(fn (RqcItem $item): array => [
+                    'id' => $item->id,
+                    'model_process_id' => $item->model_process_id,
+                    'process' => $item->process?->name,
+                    'ctq_type' => $item->ctqType?->name,
+                    'qty_check' => (int) $item->qty_check,
+                    'qty_defect' => (int) $item->qty_defect,
+                    'photo' => $this->photoUrl($item->photo),
+                    'photo_action_plan' => $this->photoUrl($item->photo_action_plan),
+                    'action_plan' => $item->action_plan,
+                    'stop_line_duration' => $item->stop_line_duration,
+                    'root_cause' => $item->root_cause,
+                    'corrective' => $item->corrective,
+                    'defects' => $this->defectOptions($item),
+                ]),
+            ],
+        ]);
+    }
+
+    public function update(
+        UpdateRovingRqcInspectionRequest $request,
+        RqcInspection $inspection,
+    ): RedirectResponse {
+        $this->ensureOwnInspection($request, $inspection);
+
+        $inspection->load('items');
+
+        $items = collect($request->validated('items'))
+            ->map(function (array $item) use ($inspection): array {
+                $current = $inspection->items->firstWhere(
+                    'model_process_id',
+                    (int) $item['model_process_id'],
+                );
+
+                if (! $current) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Proses tidak berasal dari sesi ini.',
+                    ]);
+                }
+
+                $item['photo'] = $this->storeOrKeepPhoto(
+                    $item['photo'] ?? null,
+                    $current->photo,
+                    'rqc/defect-photos',
+                );
+                $item['photo_action_plan'] = $this->storeOrKeepPhoto(
+                    $item['photo_action_plan'] ?? null,
+                    $current->photo_action_plan,
+                    'rqc/action-plan-photos',
+                );
+
+                return $item;
+            })
+            ->all();
+
+        $this->service->update($inspection, ['items' => $items], $request->user());
+
+        return redirect()
+            ->route('rqc.history.show', $inspection)
+            ->with('success', 'Perubahan sesi RQC tersimpan.');
+    }
+
+    /**
+     * Defect yang bisa dipilih saat koreksi: setup aktif proses tersebut
+     * ditambah defect yang sudah tercatat di sesi ini.
+     *
+     * @return array<int, array{process_defect_id: int, name: string|null, qty: int}>
+     */
+    protected function defectOptions(RqcItem $item): array
+    {
+        $existing = $item->defects->keyBy('process_defect_id');
+        $setup = $item->process?->defects ?? collect();
+
+        $options = $setup->map(fn ($defect): array => [
+            'process_defect_id' => (int) $defect->getKey(),
+            'name' => $defect->name,
+            'qty' => (int) ($existing->get($defect->getKey())?->qty ?? 0),
+        ]);
+
+        $extras = $item->defects
+            ->reject(fn ($defect): bool => $setup->contains('id', $defect->process_defect_id))
+            ->map(fn ($defect): array => [
+                'process_defect_id' => (int) $defect->process_defect_id,
+                'name' => $defect->processDefect?->name ?? 'Defect lama',
+                'qty' => (int) $defect->qty,
+            ]);
+
+        return $options->concat($extras)->values()->all();
+    }
+
+    protected function photoUrl(?string $path): ?string
+    {
+        return $path ? '/storage/'.ltrim($path, '/') : null;
+    }
+
+    protected function storeOrKeepPhoto(mixed $photo, ?string $current, string $directory): ?string
+    {
+        return $photo instanceof UploadedFile
+            ? $photo->store($directory, 'public')
+            : $current;
+    }
+
+    protected function ensureOwnInspection(Request $request, RqcInspection $inspection): void
+    {
+        abort_unless(
+            (int) $inspection->user_id === (int) $request->user()->getKey(),
+            403,
+            'Sesi ini bukan milik Anda.',
+        );
     }
 
     /**

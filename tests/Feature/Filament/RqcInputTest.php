@@ -409,14 +409,19 @@ class RqcInputTest extends TestCase
         );
     }
 
-    public function test_only_admin_can_correct_a_session(): void
+    public function test_roving_can_correct_own_session_but_not_another_roving_session(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
+        $otherRoving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        app(RqcInspectionService::class)->update($inspection, $this->payload(), $roving);
+
+        $this->assertSame(5, $inspection->fresh()->total_defect);
 
         $this->expectException(ValidationException::class);
 
-        app(RqcInspectionService::class)->update($inspection, $this->payload(), $roving);
+        app(RqcInspectionService::class)->update($inspection, $this->payload(), $otherRoving);
     }
 
     public function test_roving_filter_narrows_the_table(): void

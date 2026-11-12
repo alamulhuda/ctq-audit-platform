@@ -34,38 +34,46 @@ class RqcInspectionService
     }
 
     /**
-     * Koreksi sesi oleh admin. Model dan area dikunci karena keduanya
-     * menentukan snapshot setup yang sudah tersimpan; koreksi hanya boleh
-     * mengubah header sesi, qty defect, dan catatan/tindakan.
+     * Koreksi sesi RQC. Admin boleh mengubah header sesi (kecuali model dan
+     * area) beserta qty/catatan. Roving hanya boleh mengoreksi sesinya
+     * sendiri dan hanya pada bagian item (qty defect, foto, tindakan).
      *
      * @param  array<string, mixed>  $data
      */
     public function update(RqcInspection $inspection, array $data, User $actor): RqcInspection
     {
-        if (! $actor->isAdmin()) {
+        $isAdmin = $actor->isAdmin();
+        $isOwner = $actor->isRoving()
+            && (int) $inspection->user_id === (int) $actor->getKey();
+
+        if (! $isAdmin && ! $isOwner) {
             throw ValidationException::withMessages([
-                'user_id' => 'Hanya admin yang boleh mengoreksi sesi RQC.',
+                'user_id' => 'Hanya pemilik sesi atau admin yang boleh mengoreksi sesi RQC.',
             ]);
         }
 
-        $inspector = $this->resolveInspector($data, $actor, $inspection);
-
         try {
-            return DB::transaction(function () use ($inspection, $data, $actor, $inspector): RqcInspection {
-                $this->updateHeader($inspection, $data, $inspector);
+            return DB::transaction(function () use ($inspection, $data, $actor, $isAdmin): RqcInspection {
+                if ($isAdmin) {
+                    $inspector = $this->resolveInspector($data, $actor, $inspection);
+                    $this->updateHeader($inspection, $data, $inspector);
+                }
+
                 $this->updateItems($inspection, $data);
 
                 activity('rqc')
                     ->performedOn($inspection)
                     ->causedBy($actor)
                     ->withProperties(['changes' => $inspection->getChanges()])
-                    ->log('Koreksi RQC');
+                    ->log($isAdmin ? 'Koreksi RQC' : 'Koreksi RQC oleh roving');
 
                 return $inspection->load('items.defects');
             });
         } catch (UniqueConstraintViolationException) {
+            $name = $inspection->user?->name ?? 'roving';
+
             throw ValidationException::withMessages([
-                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, cell, dan area yang sama.",
+                'inspected_date' => "Sesi ini sudah diinput untuk {$name} pada tanggal, waktu, cell, dan area yang sama.",
             ]);
         }
     }
@@ -175,8 +183,10 @@ class RqcInspectionService
     }
 
     /**
-     * Perbarui qty dan catatan pada item yang sudah tersimpan. Snapshot
-     * `ctq_type_id`/`qty_check` dan daftar defect tidak diubah.
+     * Perbarui qty defect dan catatan pada item yang sudah tersimpan.
+     * Snapshot `ctq_type_id`/`qty_check` tidak diubah. Defect baru boleh
+     * ditambahkan selama masih berasal dari proses item tersebut, sehingga
+     * proses yang semula "lolos" bisa dikoreksi menjadi defect.
      *
      * @param  array<string, mixed>  $data
      */
@@ -184,7 +194,11 @@ class RqcInspectionService
     {
         $submittedItems = $this->submittedItems($data['items'] ?? []);
 
-        foreach ($inspection->items()->with(['defects.processDefect', 'process'])->get() as $item) {
+        $items = $inspection->items()
+            ->with(['defects.processDefect', 'process.defects'])
+            ->get();
+
+        foreach ($items as $item) {
             $submittedItem = $submittedItems->get((int) $item->model_process_id);
 
             if ($submittedItem === null) {
@@ -192,20 +206,32 @@ class RqcInspectionService
             }
 
             $submittedDefects = $this->submittedDefects($submittedItem['defects'] ?? []);
-            $qtyTotal = 0;
-            $quantities = [];
 
-            foreach ($item->defects as $defect) {
-                $qty = (int) ($submittedDefects->get((int) $defect->process_defect_id)['qty'] ?? 0);
+            $allowedDefectIds = collect()
+                ->merge($item->process?->defects->pluck('id') ?? [])
+                ->merge($item->defects->pluck('process_defect_id'))
+                ->map(fn (mixed $id): int => (int) $id)
+                ->unique()
+                ->values();
 
-                if ($qty < 0) {
+            foreach ($submittedDefects as $defectId => $submittedDefect) {
+                if (! $allowedDefectIds->contains((int) $defectId)) {
                     throw ValidationException::withMessages([
-                        'items' => "Qty defect {$defect->processDefect?->name} tidak boleh negatif.",
+                        'items' => "Defect bukan bagian dari proses {$item->process?->name}.",
                     ]);
                 }
 
-                $qtyTotal += $qty;
-                $quantities[$defect->getKey()] = $qty;
+                if ((int) ($submittedDefect['qty'] ?? 0) < 0) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Qty defect tidak boleh negatif.',
+                    ]);
+                }
+            }
+
+            $qtyTotal = 0;
+
+            foreach ($allowedDefectIds as $defectId) {
+                $qtyTotal += (int) ($submittedDefects->get($defectId)['qty'] ?? 0);
             }
 
             if ($qtyTotal > (int) $item->qty_check) {
@@ -215,16 +241,34 @@ class RqcInspectionService
             }
 
             $item->update([
-                'photo' => $this->stringOrNull($submittedItem['photo'] ?? null),
+                'photo' => $this->submittedPhoto($submittedItem, 'photo', $item->photo),
                 'action_plan' => $this->stringOrNull($submittedItem['action_plan'] ?? null),
-                'photo_action_plan' => $this->stringOrNull($submittedItem['photo_action_plan'] ?? null),
+                'photo_action_plan' => $this->submittedPhoto(
+                    $submittedItem,
+                    'photo_action_plan',
+                    $item->photo_action_plan,
+                ),
                 'stop_line_duration' => $this->stringOrNull($submittedItem['stop_line_duration'] ?? null),
                 'root_cause' => $this->stringOrNull($submittedItem['root_cause'] ?? null),
                 'corrective' => $this->stringOrNull($submittedItem['corrective'] ?? null),
             ]);
 
-            foreach ($item->defects as $defect) {
-                $defect->update(['qty' => $quantities[$defect->getKey()]]);
+            foreach ($allowedDefectIds as $defectId) {
+                $qty = (int) ($submittedDefects->get($defectId)['qty'] ?? 0);
+                $existing = $item->defects->first(
+                    fn ($defect): bool => (int) $defect->process_defect_id === $defectId,
+                );
+
+                if ($qty > 0) {
+                    $existing
+                        ? $existing->update(['qty' => $qty])
+                        : $item->defects()->create([
+                            'process_defect_id' => $defectId,
+                            'qty' => $qty,
+                        ]);
+                } elseif ($existing) {
+                    $existing->delete();
+                }
             }
 
             $item->recalculateQtyDefect();
@@ -398,5 +442,20 @@ class RqcInspectionService
     protected function stringOrNull(mixed $value): ?string
     {
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Foto yang tidak dikirim sama sekali dipertahankan; foto yang dikirim
+     * sebagai null berarti dihapus.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    protected function submittedPhoto(array $item, string $key, ?string $current): ?string
+    {
+        if (! array_key_exists($key, $item)) {
+            return $current;
+        }
+
+        return $this->stringOrNull($item[$key]);
     }
 }
