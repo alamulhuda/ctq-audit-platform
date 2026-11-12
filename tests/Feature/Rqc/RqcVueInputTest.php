@@ -65,6 +65,8 @@ class RqcVueInputTest extends TestCase
                 ->component('Rqc/Index')
                 ->has('models', 1)
                 ->where('models.0.name', 'GALAXY 8 M')
+                ->where('models.0.po_numbers', ['902069753'])
+                ->where('sampleSize', 20)
             );
     }
 
@@ -246,6 +248,71 @@ class RqcVueInputTest extends TestCase
                 ->has('sessions.data', 1)
                 ->where('sessions.data.0.id', $own->id)
             );
+    }
+
+    public function test_history_filters_sessions_by_period_and_date(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $today = app(RqcInspectionService::class)->create(
+            $this->payload(['inspected_date' => today()->toDateString()]),
+            $roving,
+        );
+        $old = app(RqcInspectionService::class)->create(
+            $this->payload(['inspected_date' => '2024-01-15']),
+            $roving,
+        );
+
+        $this->actingAs($roving)
+            ->get('/rqc/riwayat?period=today')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/History')
+                ->where('filters.period', 'today')
+                ->has('sessions.data', 1)
+                ->where('sessions.data.0.id', $today->id)
+            );
+
+        $this->actingAs($roving)
+            ->get('/rqc/riwayat?period=date&date=2024-01-15')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.period', 'date')
+                ->where('filters.date', '2024-01-15')
+                ->has('sessions.data', 1)
+                ->where('sessions.data.0.id', $old->id)
+            );
+
+        $this->actingAs($roving)
+            ->get('/rqc/riwayat')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.period', 'all')
+                ->has('sessions.data', 2)
+            );
+    }
+
+    public function test_roving_can_open_own_session_detail_only(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $otherRoving = User::factory()->assignedToAllModels()->create();
+
+        $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
+        $other = app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
+
+        $this->actingAs($roving)
+            ->get("/rqc/riwayat/{$own->id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Show')
+                ->where('session.id', $own->id)
+                ->has('session.items', 1)
+                ->where('session.items.0.qty_defect', 5)
+            );
+
+        $this->actingAs($roving)
+            ->get("/rqc/riwayat/{$other->id}")
+            ->assertForbidden();
     }
 
     public function test_admin_is_redirected_to_the_dashboard(): void

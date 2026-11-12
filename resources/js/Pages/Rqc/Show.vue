@@ -1,0 +1,215 @@
+<script setup>
+import RovingLayout from '@/Layouts/RovingLayout.vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+const props = defineProps({
+    session: { type: Object, required: true },
+});
+
+const detailRows = computed(() =>
+    [
+        { label: 'Proses', value: props.session.items.length },
+        { label: 'Defect', value: props.session.total_defect },
+        { label: 'Pass rate', value: formatPercent(props.session.pass_rate), highlight: true },
+    ],
+);
+
+function formatPercent(value) {
+    return `${(Number(value) * 100).toFixed(1)}%`;
+}
+</script>
+
+<template>
+    <Head :title="`Detail Sesi — ${session.model}`" />
+
+    <RovingLayout subtitle="Riwayat Audit">
+        <div class="space-y-4">
+            <section
+                class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
+            >
+                <div class="flex items-center gap-2">
+                    <Link
+                        :href="route('rqc.history')"
+                        class="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 active:bg-slate-200"
+                        aria-label="Kembali ke riwayat"
+                    >
+                        <svg
+                            class="h-5 w-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke-width="1.8"
+                            stroke="currentColor"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                d="M15.75 19.5L8.25 12l7.5-7.5"
+                            />
+                        </svg>
+                    </Link>
+                    <div class="min-w-0 flex-1">
+                        <p
+                            class="text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                        >
+                            Detail sesi
+                        </p>
+                        <h1 class="truncate text-lg font-bold text-slate-900">
+                            {{ session.model }}
+                        </h1>
+                    </div>
+                    <span
+                        class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
+                        :class="
+                            session.defect_rate > 0
+                                ? 'bg-red-50 text-red-600'
+                                : 'bg-emerald-50 text-emerald-700'
+                        "
+                    >
+                        {{ formatPercent(session.defect_rate) }}
+                    </span>
+                </div>
+
+                <p class="mt-3 text-sm font-medium text-slate-700">
+                    {{ session.inspected_date }}
+                    <span class="text-slate-300">·</span>
+                    {{ session.checking_time === 'MORNING' ? 'Pagi' : 'Sore' }}
+                    <span class="text-slate-300">·</span>
+                    {{ session.cell }}
+                    <span class="text-slate-300">·</span>
+                    {{ session.area }}
+                </p>
+                <p class="mt-1 text-sm text-slate-500">
+                    # PO {{ session.po_number }}
+                    <span v-if="session.article">· {{ session.article }}</span>
+                </p>
+
+                <dl class="mt-3 grid grid-cols-3 rounded-xl bg-slate-100/80 py-2.5 text-center">
+                    <div v-for="row in detailRows" :key="row.label">
+                        <dt class="text-xs font-medium text-slate-500">{{ row.label }}</dt>
+                        <dd
+                            class="text-base font-bold"
+                            :class="
+                                row.highlight
+                                    ? Number(session.pass_rate) >= 1
+                                        ? 'text-emerald-600'
+                                        : 'text-slate-900'
+                                    : row.label === 'Defect' && session.total_defect > 0
+                                      ? 'text-red-600'
+                                      : 'text-slate-900'
+                            "
+                        >
+                            {{ row.value }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <div
+                    v-if="session.note"
+                    class="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600"
+                >
+                    <span class="font-semibold text-slate-700">Catatan: </span>
+                    {{ session.note }}
+                </div>
+            </section>
+
+            <div>
+                <h2 class="mb-2 px-0.5 text-lg font-bold text-slate-900">
+                    Rincian proses
+                </h2>
+
+                <ul class="space-y-3">
+                    <li
+                        v-for="item in session.items"
+                        :key="item.id"
+                        class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-base font-bold text-slate-900">
+                                    {{ item.process }}
+                                </p>
+                                <p class="mt-0.5 text-xs text-slate-500">
+                                    {{ item.ctq_type ?? 'Tanpa tipe CTQ' }}
+                                    <span class="text-slate-300">·</span>
+                                    qty check {{ item.qty_check }}
+                                </p>
+                            </div>
+                            <span
+                                class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                :class="
+                                    item.qty_defect > 0
+                                        ? 'bg-red-50 text-red-600'
+                                        : 'bg-emerald-50 text-emerald-700'
+                                "
+                            >
+                                {{ item.qty_defect }} defect
+                            </span>
+                        </div>
+
+                        <div
+                            v-if="item.defects.length"
+                            class="mt-3 space-y-1.5 rounded-xl bg-slate-50 px-3 py-2.5"
+                        >
+                            <div
+                                v-for="defect in item.defects"
+                                :key="defect.id"
+                                class="flex items-center justify-between gap-3 text-sm"
+                            >
+                                <span class="min-w-0 truncate text-slate-600">
+                                    {{ defect.name }}
+                                </span>
+                                <span class="shrink-0 font-semibold text-slate-900">
+                                    {{ defect.qty }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <dl
+                            v-if="
+                                item.action_plan ||
+                                item.stop_line_duration ||
+                                item.root_cause ||
+                                item.corrective
+                            "
+                            class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-sm"
+                        >
+                            <div v-if="item.action_plan" class="col-span-2">
+                                <dt class="text-xs text-slate-500">Action plan</dt>
+                                <dd class="font-medium text-slate-800">{{ item.action_plan }}</dd>
+                            </div>
+                            <div v-if="item.stop_line_duration">
+                                <dt class="text-xs text-slate-500">Stop line</dt>
+                                <dd class="font-medium text-slate-800">
+                                    {{ item.stop_line_duration }}
+                                </dd>
+                            </div>
+                            <div v-if="item.root_cause">
+                                <dt class="text-xs text-slate-500">Root cause</dt>
+                                <dd class="font-medium text-slate-800">{{ item.root_cause }}</dd>
+                            </div>
+                            <div v-if="item.corrective" class="col-span-2">
+                                <dt class="text-xs text-slate-500">Corrective</dt>
+                                <dd class="font-medium text-slate-800">{{ item.corrective }}</dd>
+                            </div>
+                        </dl>
+
+                        <img
+                            v-if="item.photo"
+                            :src="item.photo"
+                            :alt="`Foto defect ${item.process}`"
+                            class="mt-3 max-h-64 w-full rounded-xl object-cover ring-1 ring-slate-200"
+                        />
+                    </li>
+                </ul>
+            </div>
+
+            <Link
+                :href="route('rqc.history')"
+                class="flex h-12 items-center justify-center rounded-xl bg-white text-sm font-semibold text-slate-700 ring-1 ring-slate-200 active:bg-slate-50"
+            >
+                Kembali ke riwayat
+            </Link>
+        </div>
+    </RovingLayout>
+</template>

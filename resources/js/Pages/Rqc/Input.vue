@@ -578,11 +578,13 @@ const errorList = computed(() => Object.values(form.errors));
 
     <RovingLayout>
         <div class="space-y-4 pb-28">
-            <div class="flex items-center justify-between gap-3">
-                <div class="flex min-w-0 items-center gap-2">
+            <section
+                class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
+            >
+                <div class="flex items-center gap-2">
                     <button
                         type="button"
-                        class="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-600 active:bg-gray-200"
+                        class="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 active:bg-slate-200"
                         aria-label="Kembali"
                         @click="goBack"
                     >
@@ -600,36 +602,70 @@ const errorList = computed(() => Object.values(form.errors));
                             />
                         </svg>
                     </button>
-                    <div class="min-w-0">
-                        <p class="text-xs text-gray-500">Input RQC</p>
-                        <h1 class="truncate text-lg font-semibold text-gray-900">
+                    <div class="min-w-0 flex-1">
+                        <p
+                            class="text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                        >
+                            Input RQC
+                        </p>
+                        <h1 class="truncate text-lg font-bold text-slate-900">
                             {{ model.name }}
                         </h1>
                     </div>
-                </div>
-            </div>
-
-            <ol class="flex items-center gap-2 text-xs font-medium text-gray-500">
-                <li
-                    v-for="(label, index) in ['Sesi', 'Proses', 'Review']"
-                    :key="label"
-                    class="flex flex-1 items-center gap-2"
-                >
                     <span
-                        class="flex h-6 w-6 items-center justify-center rounded-full text-xs"
-                        :class="
-                            step > index
-                                ? 'bg-brand-600 text-white'
-                                : 'bg-gray-200 text-gray-600'
-                        "
+                        class="shrink-0 rounded-full bg-[#e6eefb] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#1d4f8f]"
                     >
-                        {{ index + 1 }}
+                        Langkah {{ step }}/3
                     </span>
-                    <span :class="step === index + 1 ? 'text-gray-900' : ''">
-                        {{ label }}
-                    </span>
-                </li>
-            </ol>
+                </div>
+
+                <ol class="mt-4 flex items-center gap-1.5">
+                    <li
+                        v-for="(label, index) in ['Sesi', 'Proses', 'Review']"
+                        :key="label"
+                        class="flex flex-1 items-center gap-1.5"
+                    >
+                        <span
+                            class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+                            :class="
+                                step > index + 1
+                                    ? 'bg-emerald-500 text-white'
+                                    : step === index + 1
+                                      ? 'bg-[#16324f] text-white'
+                                      : 'bg-slate-200 text-slate-500'
+                            "
+                        >
+                            <svg
+                                v-if="step > index + 1"
+                                class="h-3 w-3"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="3"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M4.5 12.75l6 6 9-13.5"
+                                />
+                            </svg>
+                            <template v-else>{{ index + 1 }}</template>
+                        </span>
+                        <span
+                            class="truncate text-[11px] font-medium"
+                            :class="
+                                step === index + 1 ? 'text-slate-900' : 'text-slate-500'
+                            "
+                        >
+                            {{ label }}
+                        </span>
+                        <span
+                            v-if="index < 2"
+                            class="mx-0.5 h-px flex-1 bg-slate-200"
+                        />
+                    </li>
+                </ol>
+            </section>
 
             <p
                 v-if="draftSavedAt"
@@ -641,14 +677,14 @@ const errorList = computed(() => Object.values(form.errors));
 
             <div
                 v-if="clientError"
-                class="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                class="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-red-100"
             >
                 {{ clientError }}
             </div>
 
             <div
                 v-if="errorList.length"
-                class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+                class="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-100"
             >
                 <p class="font-medium">Periksa isian:</p>
                 <ul class="mt-1 list-inside list-disc">
@@ -658,7 +694,7 @@ const errorList = computed(() => Object.values(form.errors));
 
             <!-- Langkah 1: sesi -->
             <section v-if="step === 1" class="space-y-4">
-                <div class="space-y-4 rounded-2xl bg-white p-4 shadow-sm">
+                <div class="space-y-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60">
                     <div>
                         <label class="text-sm font-medium text-gray-700">Tanggal</label>
                         <input
@@ -756,7 +792,7 @@ const errorList = computed(() => Object.values(form.errors));
 
                 <p
                     v-if="sessionExists || isDoneCombo"
-                    class="rounded-xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800"
+                    class="rounded-2xl bg-[#eef4fc] px-4 py-3 text-sm font-medium text-[#1d4f8f] ring-1 ring-[#dbe7f7]"
                 >
                     {{ sessionMessage || 'Sesi ini sudah diinput hari ini.' }}
                 </p>
@@ -780,14 +816,14 @@ const errorList = computed(() => Object.values(form.errors));
             <section v-if="step === 2" class="space-y-3">
                 <div
                     v-if="photoNotice"
-                    class="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-800"
+                    class="rounded-2xl bg-[#eef4fc] px-4 py-3 text-sm text-[#1d4f8f] ring-1 ring-[#dbe7f7]"
                 >
                     {{ photoNotice }}
                 </div>
                 <div
                     v-for="(process, index) in processes"
                     :key="process.id"
-                    class="rounded-2xl bg-white p-4 shadow-sm"
+                    class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
                 >
                     <div class="flex items-start justify-between gap-3">
                         <div>
@@ -942,7 +978,7 @@ const errorList = computed(() => Object.values(form.errors));
 
             <!-- Langkah 3: review -->
             <section v-if="step === 3" class="space-y-4">
-                <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60">
                     <h2 class="text-base font-semibold text-gray-900">Ringkasan sesi</h2>
                     <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
                         <div>
@@ -976,7 +1012,7 @@ const errorList = computed(() => Object.values(form.errors));
                     </dl>
                 </div>
 
-                <div class="rounded-2xl bg-white p-4 shadow-sm">
+                <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60">
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-gray-500">Total defect</span>
                         <span class="text-lg font-semibold text-gray-900">
@@ -1013,7 +1049,7 @@ const errorList = computed(() => Object.values(form.errors));
             <div class="mx-auto flex w-full max-w-3xl gap-3 px-4 py-3">
                 <button
                     type="button"
-                    class="h-12 flex-1 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 active:bg-gray-100"
+                    class="h-12 flex-1 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 ring-1 ring-slate-200 active:bg-slate-50"
                     @click="goBack"
                 >
                     Kembali
@@ -1021,7 +1057,7 @@ const errorList = computed(() => Object.values(form.errors));
                 <button
                     v-if="step < 3"
                     type="button"
-                    class="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white disabled:opacity-60"
+                    class="h-12 flex-1 rounded-xl bg-[#16324f] text-sm font-semibold text-white disabled:opacity-60"
                     :disabled="loadingSetup"
                     @click="nextStep"
                 >
@@ -1030,7 +1066,7 @@ const errorList = computed(() => Object.values(form.errors));
                 <button
                     v-else
                     type="button"
-                    class="h-12 flex-1 rounded-xl bg-brand-600 text-sm font-semibold text-white disabled:opacity-60"
+                    class="h-12 flex-1 rounded-xl bg-[#16324f] text-sm font-semibold text-white disabled:opacity-60"
                     :disabled="form.processing"
                     @click="submit"
                 >

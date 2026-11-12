@@ -33,6 +33,7 @@ class RqcInputController extends Controller
             ->where('is_active', true)
             ->whereHas('rovers', fn ($query) => $query->whereKey($user->getKey()))
             ->whereHas('processes', fn ($query) => $query->active())
+            ->with('purchaseOrders:id,model_id,po_number')
             ->withCount([
                 'purchaseOrders',
                 'processes' => fn ($query) => $query->active(),
@@ -44,6 +45,7 @@ class RqcInputController extends Controller
                 'name' => $model->name,
                 'processes_count' => (int) $model->processes_count,
                 'purchase_orders_count' => (int) $model->purchase_orders_count,
+                'po_numbers' => $model->purchaseOrders->pluck('po_number')->values(),
             ]);
 
         $todayCount = RqcInspection::query()
@@ -55,6 +57,7 @@ class RqcInputController extends Controller
             'models' => $models,
             'hasAssignments' => $user->models()->exists(),
             'todayCount' => $todayCount,
+            'sampleSize' => max(1, (int) Setting::get('rqc_sample_size', 20)),
         ]);
     }
 
@@ -204,8 +207,36 @@ class RqcInputController extends Controller
      */
     public function history(Request $request): Response
     {
+        $period = $request->string('period')->toString() ?: 'all';
+        $period = in_array($period, ['all', 'today', 'week', 'month', 'date'], true)
+            ? $period
+            : 'all';
+
+        $date = null;
+
+        if ($period === 'date') {
+            $request->validate(['date' => ['nullable', 'date']]);
+            $date = $request->date('date');
+            $period = $date ? 'date' : 'all';
+        }
+
         $sessions = RqcInspection::query()
             ->forUser($request->user())
+            ->when($period === 'today', fn ($query) => $query->whereDate('inspected_date', today()))
+            ->when(
+                $period === 'week',
+                fn ($query) => $query->whereBetween('inspected_date', [
+                    today()->startOfWeek()->toDateString(),
+                    today()->endOfWeek()->toDateString(),
+                ]),
+            )
+            ->when(
+                $period === 'month',
+                fn ($query) => $query
+                    ->whereYear('inspected_date', today()->year)
+                    ->whereMonth('inspected_date', today()->month),
+            )
+            ->when($period === 'date', fn ($query) => $query->whereDate('inspected_date', $date))
             ->with([
                 'model:id,name',
                 'area:id,name',
@@ -217,6 +248,7 @@ class RqcInputController extends Controller
             ->latest('inspected_date')
             ->latest('id')
             ->paginate(15)
+            ->withQueryString()
             ->through(fn (RqcInspection $inspection): array => [
                 'id' => $inspection->id,
                 'inspected_date' => $inspection->inspected_date->toDateString(),
@@ -234,6 +266,69 @@ class RqcInputController extends Controller
 
         return Inertia::render('Rqc/History', [
             'sessions' => $sessions,
+            'filters' => [
+                'period' => $period,
+                'date' => $date?->toDateString(),
+            ],
+        ]);
+    }
+
+    /**
+     * Detail satu sesi RQC milik roving.
+     */
+    public function show(Request $request, RqcInspection $inspection): Response
+    {
+        abort_unless($inspection->user_id === $request->user()->getKey(), 403);
+
+        $inspection->load([
+            'model:id,name',
+            'area:id,name',
+            'cell:id,name',
+            'purchaseOrder:id,po_number,article',
+            'items' => fn ($query) => $query
+                ->with([
+                    'process:id,name',
+                    'ctqType:id,name',
+                    'defects.processDefect:id,name',
+                ])
+                ->orderBy('id'),
+        ]);
+
+        return Inertia::render('Rqc/Show', [
+            'session' => [
+                'id' => $inspection->id,
+                'inspected_date' => $inspection->inspected_date->toDateString(),
+                'checking_time' => $inspection->checking_time,
+                'model' => $inspection->model?->name,
+                'area' => $inspection->area?->name,
+                'cell' => $inspection->cell?->name,
+                'po_number' => $inspection->purchaseOrder?->po_number,
+                'article' => $inspection->purchaseOrder?->article,
+                'note' => $inspection->note,
+                'total_defect' => $inspection->total_defect,
+                'defect_rate' => $inspection->defect_rate,
+                'pass_rate' => $inspection->pass_rate,
+                'items' => $inspection->items->map(fn ($item): array => [
+                    'id' => $item->id,
+                    'process' => $item->process?->name,
+                    'ctq_type' => $item->ctqType?->name,
+                    'qty_check' => (int) $item->qty_check,
+                    'qty_defect' => (int) $item->qty_defect,
+                    'photo' => $item->photo ? '/storage/'.ltrim($item->photo, '/') : null,
+                    'action_plan' => $item->action_plan,
+                    'stop_line_duration' => $item->stop_line_duration,
+                    'root_cause' => $item->root_cause,
+                    'corrective' => $item->corrective,
+                    'defects' => $item->defects
+                        ->filter(fn ($defect): bool => (int) $defect->qty > 0)
+                        ->map(fn ($defect): array => [
+                            'id' => $defect->id,
+                            'name' => $defect->processDefect?->name,
+                            'qty' => (int) $defect->qty,
+                        ])
+                        ->values(),
+                ]),
+            ],
         ]);
     }
 
