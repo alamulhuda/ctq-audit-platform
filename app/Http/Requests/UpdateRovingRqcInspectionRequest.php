@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\RqcInspection;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateRovingRqcInspectionRequest extends FormRequest
 {
@@ -12,14 +14,18 @@ class UpdateRovingRqcInspectionRequest extends FormRequest
     }
 
     /**
-     * Roving hanya boleh mengoreksi item: qty defect, foto, dan tindakan.
-     * Header sesi (tanggal, waktu, cell, area, PO) tetap terkunci.
+     * Roving boleh mengoreksi waktu, cell, PO, dan item. Tanggal, model,
+     * dan area tetap terkunci.
      *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
+            'checking_time' => ['required', 'string', Rule::in(array_keys(RqcInspection::checkingTimeOptions()))],
+            'cell_id' => ['required', 'integer', 'exists:cells,id'],
+            'purchase_order_id' => ['required', 'integer', 'exists:purchase_orders,id'],
+
             'items' => ['required', 'array', 'min:1'],
             'items.*.model_process_id' => ['required', 'integer', 'exists:model_processes,id'],
             'items.*.defects' => ['array'],
@@ -41,6 +47,9 @@ class UpdateRovingRqcInspectionRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'checking_time.required' => 'Waktu pengecekan wajib dipilih.',
+            'cell_id.required' => 'Cell wajib dipilih.',
+            'purchase_order_id.required' => 'PO wajib dipilih.',
             'items.required' => 'Tidak ada proses yang diisi.',
             'items.*.defects.*.qty.max' => 'Qty defect tidak masuk akal.',
             'items.*.photo.max' => 'Foto terlalu besar. Coba ambil ulang.',

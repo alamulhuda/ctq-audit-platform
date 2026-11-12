@@ -347,6 +347,9 @@ class RqcVueInputTest extends TestCase
         $this->actingAs($roving)
             ->put("/rqc/riwayat/{$inspection->id}", [
                 'inspected_date' => '2030-01-01',
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'purchase_order_id' => $this->purchaseOrder->id,
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -370,6 +373,64 @@ class RqcVueInputTest extends TestCase
         $this->assertSame('Koreksi catatan', $item->action_plan);
     }
 
+    public function test_roving_can_correct_time_cell_and_po_but_not_date_model_or_area(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        $otherCell = Cell::query()->where('name', 'F1-2')->firstOrFail();
+        $otherPo = PurchaseOrder::query()->create([
+            'po_number' => 'TEST-PO-002',
+            'model_id' => $this->purchaseOrder->model_id,
+            'article' => 'TEST-ART',
+        ]);
+        $originalDate = $inspection->inspected_date->toDateString();
+
+        $this->actingAs($roving)
+            ->put("/rqc/riwayat/{$inspection->id}", [
+                'inspected_date' => '2030-01-01',
+                'model_id' => 999999,
+                'area_id' => 999999,
+                'checking_time' => RqcInspection::AFTERNOON,
+                'cell_id' => $otherCell->id,
+                'purchase_order_id' => $otherPo->id,
+                'items' => $this->payload()['items'],
+            ])
+            ->assertRedirect(route('rqc.history.show', $inspection));
+
+        $inspection->refresh();
+
+        $this->assertSame($originalDate, $inspection->inspected_date->toDateString());
+        $this->assertSame(RqcInspection::AFTERNOON, $inspection->checking_time);
+        $this->assertSame($otherCell->id, $inspection->cell_id);
+        $this->assertSame($otherPo->id, $inspection->purchase_order_id);
+        $this->assertSame($this->purchaseOrder->model_id, $inspection->model_id);
+        $this->assertSame($this->area->id, $inspection->area_id);
+    }
+
+    public function test_roving_cannot_move_a_session_into_a_duplicate_time_and_cell(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $service = app(RqcInspectionService::class);
+
+        $service->create($this->payload(), $roving);
+        $afternoon = $service->create(
+            $this->payload(['checking_time' => RqcInspection::AFTERNOON]),
+            $roving,
+        );
+
+        $this->actingAs($roving)
+            ->put("/rqc/riwayat/{$afternoon->id}", [
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'purchase_order_id' => $this->purchaseOrder->id,
+                'items' => $this->payload()['items'],
+            ])
+            ->assertSessionHasErrors('checking_time');
+
+        $this->assertSame(RqcInspection::AFTERNOON, $afternoon->fresh()->checking_time);
+    }
+
     public function test_roving_can_mark_a_defect_process_as_passing_again(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
@@ -377,6 +438,9 @@ class RqcVueInputTest extends TestCase
 
         $this->actingAs($roving)
             ->put("/rqc/riwayat/{$inspection->id}", [
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'purchase_order_id' => $this->purchaseOrder->id,
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -407,6 +471,9 @@ class RqcVueInputTest extends TestCase
 
         $this->actingAs($roving)
             ->put("/rqc/riwayat/{$inspection->id}", [
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'purchase_order_id' => $this->purchaseOrder->id,
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -426,6 +493,9 @@ class RqcVueInputTest extends TestCase
 
         $this->actingAs($roving)
             ->put("/rqc/riwayat/{$inspection->id}", [
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'purchase_order_id' => $this->purchaseOrder->id,
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,

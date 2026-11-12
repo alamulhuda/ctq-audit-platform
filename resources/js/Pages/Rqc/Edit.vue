@@ -5,12 +5,18 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 
 const props = defineProps({
     session: { type: Object, required: true },
+    cells: { type: Array, default: () => [] },
+    purchaseOrders: { type: Array, default: () => [] },
+    checkingTimes: { type: Object, default: () => ({}) },
 });
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 
 const form = useForm({
+    checking_time: props.session.checking_time,
+    cell_id: props.session.cell_id,
+    purchase_order_id: props.session.purchase_order_id,
     items: props.session.items.map((item) => ({
         model_process_id: item.model_process_id,
         photo: null,
@@ -48,6 +54,14 @@ const initials = computed(() => {
               .join('')
         : '?';
 });
+
+const selectedCell = computed(() =>
+    props.cells.find((cell) => Number(cell.id) === Number(form.cell_id)),
+);
+
+const selectedPurchaseOrder = computed(() =>
+    props.purchaseOrders.find((po) => Number(po.id) === Number(form.purchase_order_id)),
+);
 
 const totalDefect = computed(() =>
     form.items.reduce((sum, item) => sum + itemTotal(item), 0),
@@ -120,6 +134,24 @@ function photoName(index, field) {
 
 function formatPercent(value) {
     return `${(Number(value) * 100).toFixed(1)}%`;
+}
+
+function formatQty(value) {
+    return new Intl.NumberFormat('id-ID').format(Number(value) || 0);
+}
+
+function poLabel(po) {
+    const parts = [po.po_number];
+
+    if (Number(po.qty_order) > 0) {
+        parts.push(`Qty: ${formatQty(po.qty_order)} prs`);
+    }
+
+    if (po.destination) {
+        parts.push(po.destination);
+    }
+
+    return parts.join(' · ');
 }
 
 function formatDate(value) {
@@ -213,10 +245,10 @@ onBeforeUnmount(() => {
                                 {{ session.model }}
                             </span>
                             <span
-                                v-if="session.article"
+                                v-if="selectedPurchaseOrder?.article || session.article"
                                 class="text-xs font-semibold text-slate-500"
                             >
-                                {{ session.article }}
+                                {{ selectedPurchaseOrder?.article || session.article }}
                             </span>
                         </h1>
                         <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
@@ -239,10 +271,14 @@ onBeforeUnmount(() => {
                                         d="M6 6h.008v.008H6V6z"
                                     />
                                 </svg>
-                                PO {{ session.po_number }}
+                                PO {{ selectedPurchaseOrder?.po_number ?? session.po_number }}
                             </span>
                             <span class="text-slate-300">•</span>
-                            <span>Line {{ session.cell }} ({{ session.area }})</span>
+                            <span>
+                                Line {{ selectedCell?.name ?? session.cell }} ({{
+                                    session.area
+                                }})
+                            </span>
                         </p>
                     </div>
 
@@ -286,7 +322,7 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="shrink-0 text-right">
                         <p class="text-xs font-semibold text-slate-700">
-                            {{ session.checking_time === 'MORNING' ? 'Pagi' : 'Sore' }}
+                            {{ form.checking_time === 'MORNING' ? 'Pagi' : 'Sore' }}
                         </p>
                         <p class="text-[11px] text-slate-500">
                             {{ formatDate(session.inspected_date) }}
@@ -300,6 +336,196 @@ onBeforeUnmount(() => {
                 >
                     <span class="font-semibold text-slate-700">Catatan sesi: </span>
                     {{ session.note }}
+                </p>
+            </section>
+
+            <section
+                class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
+            >
+                <div class="flex items-center justify-between gap-3">
+                    <p class="text-sm font-semibold text-slate-800">Detail sesi</p>
+                    <span class="text-[10px] font-medium text-slate-400">
+                        Tanggal & model terkunci
+                    </span>
+                </div>
+
+                <div class="mt-4 space-y-4">
+                    <div>
+                        <label
+                            class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
+                        >
+                            Waktu / Shift Kerja
+                            <span class="text-red-500">*</span>
+                        </label>
+                        <div class="mt-2 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100/80 p-1.5">
+                            <button
+                                v-for="(label, key) in checkingTimes"
+                                :key="key"
+                                type="button"
+                                class="flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition"
+                                :class="
+                                    form.checking_time === key
+                                        ? 'border-brand-300 bg-white text-brand-700 shadow-sm'
+                                        : 'border-transparent text-slate-500'
+                                "
+                                @click="form.checking_time = key"
+                            >
+                                <svg
+                                    v-if="key === 'MORNING'"
+                                    class="h-4 w-4 text-amber-500"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke-width="1.7"
+                                    stroke="currentColor"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"
+                                    />
+                                </svg>
+                                <svg
+                                    v-else
+                                    class="h-4 w-4 text-indigo-500"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke-width="1.7"
+                                    stroke="currentColor"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"
+                                    />
+                                </svg>
+                                {{ label }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label
+                            class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
+                        >
+                            Cell Produksi
+                            <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative mt-2">
+                            <select
+                                v-model="form.cell_id"
+                                class="h-12 w-full appearance-none rounded-xl border-slate-300 bg-white pl-3 pr-10 text-[15px] font-semibold text-slate-800 focus:border-brand-500 focus:ring-brand-500"
+                            >
+                                <option
+                                    v-for="cell in cells"
+                                    :key="cell.id"
+                                    :value="cell.id"
+                                >
+                                    {{ cell.name }} — {{ cell.factory }}
+                                </option>
+                            </select>
+                            <svg
+                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="2"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+                                />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label
+                            class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
+                        >
+                            Area Kerja
+                            <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative mt-2">
+                            <select
+                                disabled
+                                class="h-12 w-full appearance-none rounded-xl border-slate-200 bg-slate-50 pl-3 pr-10 text-[15px] font-semibold text-slate-500"
+                            >
+                                <option :value="session.area">{{ session.area }}</option>
+                            </select>
+                            <svg
+                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.7"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
+                                />
+                            </svg>
+                        </div>
+                        <p class="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-slate-500">
+                            <svg
+                                class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.7"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"
+                                />
+                            </svg>
+                            Hanya area yang punya setup untuk model ini. Area terkunci karena
+                            menentukan snapshot proses.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label
+                            class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
+                        >
+                            Nomor PO (Production Order)
+                            <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative mt-2">
+                            <select
+                                v-model="form.purchase_order_id"
+                                class="h-12 w-full appearance-none rounded-xl border-slate-300 bg-white pl-3 pr-10 text-[15px] font-semibold text-slate-800 focus:border-brand-500 focus:ring-brand-500"
+                            >
+                                <option
+                                    v-for="po in purchaseOrders"
+                                    :key="po.id"
+                                    :value="po.id"
+                                >
+                                    {{ poLabel(po) }}
+                                </option>
+                            </select>
+                            <svg
+                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="2"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+                                />
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="mt-3 text-[11px] leading-relaxed text-slate-500">
+                    Tanggal sesi ({{ session.inspected_date }}) dan model tidak dapat
+                    diubah. Hubungi admin bila tanggal perlu dikoreksi.
                 </p>
             </section>
 

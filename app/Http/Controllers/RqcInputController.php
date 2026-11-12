@@ -359,11 +359,38 @@ class RqcInputController extends Controller
                 ->orderBy('id'),
         ]);
 
+        $cells = Cell::query()
+            ->orderBy('factory')
+            ->orderBy('name')
+            ->get(['id', 'name', 'factory'])
+            ->map(fn (Cell $cell): array => [
+                'id' => $cell->id,
+                'name' => $cell->name,
+                'factory' => $cell->factory,
+            ]);
+
+        $purchaseOrders = PurchaseOrder::query()
+            ->where('model_id', $inspection->model_id)
+            ->orderBy('po_number')
+            ->get(['id', 'po_number', 'article', 'qty_order', 'destination'])
+            ->map(fn (PurchaseOrder $purchaseOrder): array => [
+                'id' => $purchaseOrder->id,
+                'po_number' => $purchaseOrder->po_number,
+                'article' => $purchaseOrder->article,
+                'qty_order' => (int) $purchaseOrder->qty_order,
+                'destination' => $purchaseOrder->destination,
+            ]);
+
         return Inertia::render('Rqc/Edit', [
+            'cells' => $cells,
+            'purchaseOrders' => $purchaseOrders,
+            'checkingTimes' => RqcInspection::checkingTimeOptions(),
             'session' => [
                 'id' => $inspection->id,
                 'inspected_date' => $inspection->inspected_date->toDateString(),
                 'checking_time' => $inspection->checking_time,
+                'cell_id' => $inspection->cell_id,
+                'purchase_order_id' => $inspection->purchase_order_id,
                 'model' => $inspection->model?->name,
                 'area' => $inspection->area?->name,
                 'cell' => $inspection->cell?->name,
@@ -401,7 +428,9 @@ class RqcInputController extends Controller
 
         $inspection->load('items');
 
-        $items = collect($request->validated('items'))
+        $data = $request->validated();
+
+        $data['items'] = collect($data['items'])
             ->map(function (array $item) use ($inspection): array {
                 $current = $inspection->items->firstWhere(
                     'model_process_id',
@@ -429,7 +458,7 @@ class RqcInputController extends Controller
             })
             ->all();
 
-        $this->service->update($inspection, ['items' => $items], $request->user());
+        $this->service->update($inspection, $data, $request->user());
 
         return redirect()
             ->route('rqc.history.show', $inspection)

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Area;
+use App\Models\Cell;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
 use App\Models\User;
@@ -53,10 +54,12 @@ class RqcInspectionService
         }
 
         try {
-            return DB::transaction(function () use ($inspection, $data, $actor, $isAdmin): RqcInspection {
+            return DB::transaction(function () use ($inspection, $data, $actor, $isAdmin, $isOwner): RqcInspection {
                 if ($isAdmin) {
                     $inspector = $this->resolveInspector($data, $actor, $inspection);
                     $this->updateHeader($inspection, $data, $inspector);
+                } elseif ($isOwner) {
+                    $this->updateRovingHeader($inspection, $data);
                 }
 
                 $this->updateItems($inspection, $data);
@@ -179,6 +182,69 @@ class RqcInspectionService
             'cell_id' => $data['cell_id'] ?? null,
             'purchase_order_id' => $purchaseOrder->getKey(),
             'note' => $data['note'] ?? null,
+        ])->save();
+    }
+
+    /**
+     * Koreksi header oleh roving pemilik sesi: hanya waktu, cell, dan PO.
+     * Tanggal, model, dan area tetap terkunci agar periode laporan dan
+     * snapshot setup tidak berubah.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function updateRovingHeader(RqcInspection $inspection, array $data): void
+    {
+        $checkingTime = (string) ($data['checking_time'] ?? $inspection->checking_time);
+
+        if (! array_key_exists($checkingTime, RqcInspection::checkingTimeOptions())) {
+            throw ValidationException::withMessages([
+                'checking_time' => 'Waktu pengecekan harus pagi atau sore.',
+            ]);
+        }
+
+        $cellId = (int) ($data['cell_id'] ?? $inspection->cell_id);
+
+        if (! Cell::query()->whereKey($cellId)->exists()) {
+            throw ValidationException::withMessages([
+                'cell_id' => 'Cell tidak ditemukan.',
+            ]);
+        }
+
+        $purchaseOrder = PurchaseOrder::query()->find(
+            $data['purchase_order_id'] ?? $inspection->purchase_order_id,
+        );
+
+        if (! $purchaseOrder) {
+            throw ValidationException::withMessages([
+                'purchase_order_id' => 'PO tidak ditemukan.',
+            ]);
+        }
+
+        if ((int) $purchaseOrder->model_id !== (int) $inspection->model_id) {
+            throw ValidationException::withMessages([
+                'purchase_order_id' => 'PO tidak sesuai dengan model sesi ini.',
+            ]);
+        }
+
+        $duplicate = RqcInspection::query()
+            ->whereKeyNot($inspection->getKey())
+            ->where('user_id', $inspection->user_id)
+            ->whereDate('inspected_date', $inspection->inspected_date)
+            ->where('checking_time', $checkingTime)
+            ->where('cell_id', $cellId)
+            ->where('area_id', $inspection->area_id)
+            ->exists();
+
+        if ($duplicate) {
+            throw ValidationException::withMessages([
+                'checking_time' => 'Sesi lain dengan tanggal, waktu, cell, dan area yang sama sudah ada.',
+            ]);
+        }
+
+        $inspection->fill([
+            'checking_time' => $checkingTime,
+            'cell_id' => $cellId,
+            'purchase_order_id' => $purchaseOrder->getKey(),
         ])->save();
     }
 
