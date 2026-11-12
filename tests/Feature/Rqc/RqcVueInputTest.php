@@ -297,6 +297,8 @@ class RqcVueInputTest extends TestCase
         $roving = User::factory()->assignedToAllModels()->create();
         $otherRoving = User::factory()->assignedToAllModels()->create();
 
+        $this->process->update(['is_usp' => true]);
+
         $own = app(RqcInspectionService::class)->create($this->payload(), $roving);
         $other = app(RqcInspectionService::class)->create($this->payload(), $otherRoving);
 
@@ -308,6 +310,7 @@ class RqcVueInputTest extends TestCase
                 ->where('session.id', $own->id)
                 ->has('session.items', 1)
                 ->where('session.items.0.qty_defect', 5)
+                ->where('session.items.0.is_usp', true)
             );
 
         $this->actingAs($roving)
@@ -332,6 +335,8 @@ class RqcVueInputTest extends TestCase
             ],
         ]);
 
+        $this->process->update(['is_usp' => true]);
+
         $inspection = app(RqcInspectionService::class)->create($payload, $roving);
 
         $this->actingAs($roving)
@@ -341,6 +346,7 @@ class RqcVueInputTest extends TestCase
                 ->component('Rqc/Edit')
                 ->where('session.id', $inspection->id)
                 ->where('session.sample_size', 20)
+                ->where('session.items.0.is_usp', true)
                 ->has('session.items')
             );
 

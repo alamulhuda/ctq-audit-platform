@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
                         <label
                             class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
                         >
-                            Waktu / Shift Kerja
+                            Checking Time
                             <span class="text-red-500">*</span>
                         </label>
                         <div class="mt-2 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100/80 p-1.5">
@@ -407,7 +407,7 @@ onBeforeUnmount(() => {
                         <label
                             class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
                         >
-                            Cell Produksi
+                            Cell
                             <span class="text-red-500">*</span>
                         </label>
                         <div class="relative mt-2">
@@ -443,54 +443,7 @@ onBeforeUnmount(() => {
                         <label
                             class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
                         >
-                            Area Kerja
-                            <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative mt-2">
-                            <select
-                                disabled
-                                class="h-12 w-full appearance-none rounded-xl border-slate-200 bg-slate-50 pl-3 pr-10 text-[15px] font-semibold text-slate-500"
-                            >
-                                <option :value="session.area">{{ session.area }}</option>
-                            </select>
-                            <svg
-                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.7"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
-                                />
-                            </svg>
-                        </div>
-                        <p class="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-slate-500">
-                            <svg
-                                class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.7"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"
-                                />
-                            </svg>
-                            Hanya area yang punya setup untuk model ini. Area terkunci karena
-                            menentukan snapshot proses.
-                        </p>
-                    </div>
-
-                    <div>
-                        <label
-                            class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
-                        >
-                            Nomor PO (Production Order)
+                           PO (Production Order)
                             <span class="text-red-500">*</span>
                         </label>
                         <div class="relative mt-2">
@@ -521,12 +474,59 @@ onBeforeUnmount(() => {
                             </svg>
                         </div>
                     </div>
+                    <div>
+                        <label
+                            class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
+                        >
+                            Area
+                            <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative mt-2">
+                            <select
+                                disabled
+                                class="h-12 w-full appearance-none rounded-xl border-slate-200 bg-slate-50 pl-3 pr-10 text-[15px] font-semibold text-slate-500"
+                            >
+                                <option :value="session.area">{{ session.area }}</option>
+                            </select>
+                            <svg
+                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.7"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
+                                    />
+                                </svg>
+                        </div>
+                        <p class="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-slate-500">
+                            <svg
+                                class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.7"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"
+                                />
+                            </svg>
+                            Hanya area yang punya setup untuk model ini. Area terkunci karena
+                            menentukan snapshot proses.
+                        </p>
+                    </div>
+
                 </div>
 
-                <p class="mt-3 text-[11px] leading-relaxed text-slate-500">
+                <!-- <p class="mt-3 text-[11px] leading-relaxed text-slate-500">
                     Tanggal sesi ({{ session.inspected_date }}) dan model tidak dapat
                     diubah. Hubungi admin bila tanggal perlu dikoreksi.
-                </p>
+                </p> -->
             </section>
 
             <section
@@ -662,9 +662,17 @@ onBeforeUnmount(() => {
                                 >
                                     {{ index + 1 }}
                                 </span>
-                                <p class="min-w-0 text-base font-bold text-slate-900">
-                                    {{ item.process }}
-                                </p>
+                                <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                                    <p class="min-w-0 text-base font-bold text-slate-900">
+                                        {{ item.process }}
+                                    </p>
+                                    <span
+                                        v-if="item.is_usp"
+                                        class="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700"
+                                    >
+                                        USP
+                                    </span>
+                                </div>
                             </div>
                             <span
                                 class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold"

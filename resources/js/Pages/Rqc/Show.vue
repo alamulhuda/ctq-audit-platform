@@ -155,9 +155,17 @@ function formatPercent(value) {
                     >
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="text-base font-bold text-slate-900">
-                                    {{ item.process }}
-                                </p>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <p class="text-base font-bold text-slate-900">
+                                        {{ item.process }}
+                                    </p>
+                                    <span
+                                        v-if="item.is_usp"
+                                        class="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700"
+                                    >
+                                        USP
+                                    </span>
+                                </div>
                                 <p class="mt-0.5 text-xs text-slate-500">
                                     {{ item.ctq_type ?? 'Tanpa tipe CTQ' }}
                                     <span class="text-slate-300">·</span>

@@ -290,7 +290,7 @@ class RqcInputController extends Controller
             'purchaseOrder:id,po_number,article',
             'items' => fn ($query) => $query
                 ->with([
-                    'process:id,name',
+                    'process:id,name,is_usp',
                     'ctqType:id,name',
                     'defects.processDefect:id,name',
                 ])
@@ -314,6 +314,7 @@ class RqcInputController extends Controller
                 'items' => $inspection->items->map(fn ($item): array => [
                     'id' => $item->id,
                     'process' => $item->process?->name,
+                    'is_usp' => (bool) $item->process?->is_usp,
                     'ctq_type' => $item->ctqType?->name,
                     'qty_check' => (int) $item->qty_check,
                     'qty_defect' => (int) $item->qty_defect,
@@ -351,7 +352,7 @@ class RqcInputController extends Controller
             'purchaseOrder:id,po_number,article',
             'items' => fn ($query) => $query
                 ->with([
-                    'process:id,name',
+                    'process:id,name,is_usp',
                     'process.defects',
                     'ctqType:id,name',
                     'defects.processDefect:id,name',
@@ -405,6 +406,7 @@ class RqcInputController extends Controller
                     'id' => $item->id,
                     'model_process_id' => $item->model_process_id,
                     'process' => $item->process?->name,
+                    'is_usp' => (bool) $item->process?->is_usp,
                     'ctq_type' => $item->ctqType?->name,
                     'qty_check' => (int) $item->qty_check,
                     'qty_defect' => (int) $item->qty_defect,

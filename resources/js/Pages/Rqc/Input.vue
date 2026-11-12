@@ -831,7 +831,7 @@ const errorList = computed(() => Object.values(form.errors));
                                 <span>{{ process.name }}</span>
                                 <span
                                     v-if="process.is_usp"
-                                    class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
+                                    class="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700"
                                 >
                                     USP
                                 </span>
