@@ -320,6 +320,23 @@ class RqcVueInputTest extends TestCase
             ->assertSessionHasErrors('purchase_order_id');
     }
 
+    public function test_roving_can_open_profile_page(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->actingAs($roving)
+            ->get('/rqc/profil')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Profile')
+                ->where('profile.name', $roving->name)
+                ->where('profile.nik', $roving->nik)
+                ->where('profile.email', $roving->email)
+                ->where('profile.role', 'Roving')
+                ->has('models')
+            );
+    }
+
     public function test_history_only_shows_own_sessions(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();

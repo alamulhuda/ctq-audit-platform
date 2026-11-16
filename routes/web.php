@@ -19,6 +19,8 @@ Route::middleware(['auth', EnsureRoving::class])
     ->group(function () {
         Route::get('/', [RqcInputController::class, 'index'])->name('index');
 
+        Route::get('/profil', [RqcInputController::class, 'profile'])->name('profile');
+
         Route::get('/riwayat', [RqcInputController::class, 'history'])->name('history');
 
         Route::get('/riwayat/{inspection}', [RqcInputController::class, 'show'])

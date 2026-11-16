@@ -226,6 +226,37 @@ class RqcInputController extends Controller
     }
 
     /**
+     * Profil ringkas roving: identitas, model ditugaskan, keamanan akun.
+     */
+    public function profile(Request $request): Response
+    {
+        $user = $request->user();
+
+        $models = $user->models()
+            ->withCount(['processes' => fn ($query) => $query->active()])
+            ->orderBy('name')
+            ->get(['models.id', 'models.name', 'models.is_active'])
+            ->map(fn (ProductionModel $model): array => [
+                'id' => $model->id,
+                'name' => $model->name,
+                'is_active' => (bool) $model->is_active,
+                'processes_count' => (int) $model->processes_count,
+            ]);
+
+        return Inertia::render('Rqc/Profile', [
+            'profile' => [
+                'name' => $user->name,
+                'nik' => $user->nik,
+                'email' => $user->email,
+                'role' => $user->role->label(),
+                'is_active' => (bool) $user->is_active,
+                'joined_at' => $user->created_at?->toDateString(),
+            ],
+            'models' => $models,
+        ]);
+    }
+
+    /**
      * Riwayat sesi milik roving.
      */
     public function history(Request $request): Response
