@@ -144,7 +144,7 @@ function badgeLabel(model) {
         return `${model.purchase_orders_count} PO Berjalan`;
     }
 
-    return 'Siap Audit';
+    return 'CTQ Audit';
 }
 
 function badgeClass(model) {
@@ -228,7 +228,7 @@ function badgeClass(model) {
                             </svg>
                             <span class="capitalize">{{ todayLabel }}</span>
                             <span class="text-slate-300">•</span>
-                            <span>{{ currentShift }}</span>
+                            <!-- <span>{{ currentShift }}</span> -->
                         </p>
                     </div>
 
