@@ -25,6 +25,7 @@ const clientError = ref('');
 const expanded = ref({});
 const photoPreviews = ref({});
 const draftSavedAt = ref('');
+const draftNotice = ref('');
 const photoNotice = ref('');
 const completed = ref(false);
 const pendingDraft = ref(null);
@@ -59,16 +60,22 @@ const doneCombos = computed(
     () =>
         new Set(
             props.doneToday.map(
-                (row) => `${row.area_id}|${row.checking_time}|${row.cell_id}`,
+                (row) =>
+                    `${row.inspected_date}|${row.area_id}|${row.checking_time}|${row.cell_id}`,
             ),
         ),
 );
 
 const isDoneCombo = computed(
     () =>
-        Boolean(form.area_id && form.checking_time && form.cell_id) &&
+        Boolean(
+            form.inspected_date &&
+                form.area_id &&
+                form.checking_time &&
+                form.cell_id,
+        ) &&
         doneCombos.value.has(
-            `${form.area_id}|${form.checking_time}|${form.cell_id}`,
+            `${form.inspected_date}|${form.area_id}|${form.checking_time}|${form.cell_id}`,
         ),
 );
 
@@ -175,37 +182,53 @@ watch(
     () => loadSetup(),
 );
 
+let sessionRequest = 0;
+
+async function checkSession() {
+    const request = ++sessionRequest;
+
+    try {
+        const { data } = await axios.get(route('rqc.input.check-session'), {
+            params: {
+                inspected_date: form.inspected_date,
+                checking_time: form.checking_time,
+                cell_id: form.cell_id,
+                area_id: form.area_id,
+            },
+        });
+
+        if (request !== sessionRequest) {
+            return sessionExists.value;
+        }
+
+        sessionExists.value = Boolean(data.exists);
+        sessionMessage.value = data.message ?? '';
+
+        return sessionExists.value;
+    } catch {
+        if (request !== sessionRequest) {
+            return sessionExists.value;
+        }
+
+        sessionExists.value = false;
+
+        return false;
+    }
+}
+
 watch(
     () => [form.inspected_date, form.checking_time, form.cell_id, form.area_id],
     () => {
         window.clearTimeout(sessionTimer);
         sessionExists.value = false;
         sessionMessage.value = '';
+        sessionRequest += 1;
 
         if (!form.inspected_date || !form.checking_time || !form.cell_id || !form.area_id) {
             return;
         }
 
-        sessionTimer = window.setTimeout(async () => {
-            try {
-                const { data } = await axios.get(
-                    route('rqc.input.check-session'),
-                    {
-                        params: {
-                            inspected_date: form.inspected_date,
-                            checking_time: form.checking_time,
-                            cell_id: form.cell_id,
-                            area_id: form.area_id,
-                        },
-                    },
-                );
-
-                sessionExists.value = data.exists;
-                sessionMessage.value = data.message ?? '';
-            } catch {
-                sessionExists.value = false;
-            }
-        }, 350);
+        sessionTimer = window.setTimeout(checkSession, 350);
     },
 );
 
@@ -220,6 +243,16 @@ const page = usePage();
 const draftKey = `rqc:draft:${page.props.auth.user.id}:${props.model.id}`;
 let draftTimer = null;
 let stopBeforeGuard = null;
+
+function formatSessionDate(value) {
+    const [year, month, day] = String(value ?? '').split('-');
+
+    if (!year || !month || !day) {
+        return value;
+    }
+
+    return `${day}/${month}/${year}`;
+}
 
 function hasDraftContent() {
     if (
@@ -363,12 +396,17 @@ function applyDraftItems(draft) {
 
 function restoreDraft(draft) {
     const session = draft.session ?? {};
+    const draftDate = session.inspected_date;
 
-    form.inspected_date = session.inspected_date ?? props.today;
+    form.inspected_date = props.today;
     form.checking_time = session.checking_time ?? '';
     form.cell_id = session.cell_id ?? '';
     form.purchase_order_id = session.purchase_order_id ?? '';
     form.note = session.note ?? '';
+
+    if (draftDate && draftDate !== props.today) {
+        draftNotice.value = `Draft dari tanggal ${formatSessionDate(draftDate)} dipulihkan untuk tanggal hari ini (${formatSessionDate(props.today)}). Tanggal, waktu, cell, area, dan PO sudah dimuat ulang — periksa kembali sebelum menyimpan.`;
+    }
 
     if (!session.area_id) {
         applyDraftItems(draft);
@@ -439,10 +477,15 @@ if (savedDraft && isDraftSession(savedDraft)) {
     const savedAt = savedDraft.saved_at
         ? new Date(savedDraft.saved_at).toLocaleString('id-ID')
         : 'sesi sebelumnya';
+    const savedDate = savedDraft.session?.inspected_date;
+    const dateLabel =
+        savedDate && savedDate !== props.today
+            ? ` tanggal ${formatSessionDate(savedDate)}`
+            : '';
 
     if (
         window.confirm(
-            `Lanjutkan draft ${props.model.name} yang tersimpan ${savedAt}? Pilih Batal untuk membuang draft.`,
+            `Lanjutkan draft ${props.model.name}${dateLabel} yang tersimpan ${savedAt}? Isian akan dicatat untuk tanggal hari ini. Pilih Batal untuk membuang draft.`,
         )
     ) {
         restoreDraft(savedDraft);
@@ -481,7 +524,7 @@ function toggle(index) {
     expanded.value[index] = !expanded.value[index];
 }
 
-function nextStep() {
+async function nextStep() {
     clientError.value = '';
 
     if (step.value === 1) {
@@ -491,7 +534,7 @@ function nextStep() {
             return;
         }
 
-        if (sessionExists.value || isDoneCombo.value) {
+        if (isDoneCombo.value || (await checkSession())) {
             clientError.value =
                 'Sesi ini sudah diinput untuk tanggal, waktu, cell, dan area yang sama.';
 
@@ -676,6 +719,13 @@ const errorList = computed(() => Object.values(form.errors));
             </p>
 
             <div
+                v-if="draftNotice"
+                class="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-100"
+            >
+                {{ draftNotice }}
+            </div>
+
+            <div
                 v-if="clientError"
                 class="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-red-100"
             >
@@ -702,6 +752,13 @@ const errorList = computed(() => Object.values(form.errors));
                             type="date"
                             class="mt-1 h-12 w-full rounded-xl border-gray-300 text-base"
                         />
+                        <p
+                            v-if="form.inspected_date && form.inspected_date !== today"
+                            class="mt-1 text-xs text-amber-600"
+                        >
+                            Sesi akan dicatat untuk
+                            {{ formatSessionDate(form.inspected_date) }}, bukan hari ini.
+                        </p>
                     </div>
 
                     <div>
@@ -794,7 +851,10 @@ const errorList = computed(() => Object.values(form.errors));
                     v-if="sessionExists || isDoneCombo"
                     class="rounded-2xl bg-[#eef4fc] px-4 py-3 text-sm font-medium text-[#1d4f8f] ring-1 ring-[#dbe7f7]"
                 >
-                    {{ sessionMessage || 'Sesi ini sudah diinput hari ini.' }}
+                    {{
+                        sessionMessage ||
+                        'Sesi ini sudah diinput untuk tanggal, waktu, cell, dan area yang sama.'
+                    }}
                 </p>
 
                 <p

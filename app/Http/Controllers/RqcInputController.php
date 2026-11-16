@@ -109,8 +109,9 @@ class RqcInputController extends Controller
         $doneToday = RqcInspection::query()
             ->forUser($request->user())
             ->whereDate('inspected_date', today())
-            ->get(['area_id', 'checking_time', 'cell_id'])
+            ->get(['inspected_date', 'area_id', 'checking_time', 'cell_id'])
             ->map(fn (RqcInspection $inspection): array => [
+                'inspected_date' => $inspection->inspected_date->toDateString(),
                 'area_id' => $inspection->area_id,
                 'checking_time' => $inspection->checking_time,
                 'cell_id' => $inspection->cell_id,

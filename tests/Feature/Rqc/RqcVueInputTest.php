@@ -173,6 +173,48 @@ class RqcVueInputTest extends TestCase
             ->assertJsonPath('exists', true);
     }
 
+    public function test_session_check_allows_the_same_session_on_another_date(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->actingAs($roving)
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload())
+            ->assertRedirect(route('rqc.history'));
+
+        $this->actingAs($roving)
+            ->getJson('/rqc/input/cek-sesi?'.http_build_query([
+                'inspected_date' => '2026-11-03',
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'area_id' => $this->area->id,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('exists', false);
+    }
+
+    public function test_input_page_session_hints_carry_the_session_date(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->actingAs($roving)
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $this->payload([
+                'inspected_date' => today()->toDateString(),
+            ]))
+            ->assertRedirect(route('rqc.history'));
+
+        $this->actingAs($roving)
+            ->get("/rqc/input/{$this->purchaseOrder->model_id}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Input')
+                ->has('doneToday', 1)
+                ->where('doneToday.0.inspected_date', today()->toDateString())
+                ->where('doneToday.0.area_id', $this->area->id)
+                ->where('doneToday.0.checking_time', RqcInspection::MORNING)
+                ->where('doneToday.0.cell_id', $this->cell->id)
+            );
+    }
+
     public function test_roving_can_submit_a_session_from_the_vue_page(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
