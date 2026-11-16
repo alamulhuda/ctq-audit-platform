@@ -91,7 +91,7 @@ function passRateClass(value) {
                 </div>
                 <Link
                     :href="route('rqc.index')"
-                    class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#16324f] px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm active:bg-[#0f2439]"
+                    class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-black-700 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 active:bg-blue-800"
                 >
                     <svg
                         class="h-4 w-4"
@@ -120,7 +120,7 @@ function passRateClass(value) {
                         class="shrink-0 rounded-full px-4 py-2 text-sm font-medium transition"
                         :class="
                             activePeriod === period.key
-                                ? 'bg-[#16324f] text-white shadow-sm'
+                                ? 'bg-blue-700 text-white shadow-sm'
                                 : 'bg-white text-slate-600 ring-1 ring-slate-200 active:bg-slate-50'
                         "
                     >
@@ -129,7 +129,7 @@ function passRateClass(value) {
 
                     <span
                         v-if="activePeriod === 'date'"
-                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#16324f] py-2 pl-3.5 pr-2 text-sm font-medium text-white"
+                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-700 py-2 pl-3.5 pr-2 text-sm font-medium text-white"
                     >
                         {{ formatDate(filters.date) }}
                         <Link
@@ -348,7 +348,7 @@ function passRateClass(value) {
                     class="rounded-xl px-3 py-2 text-sm"
                     :class="
                         link.active
-                            ? 'bg-[#16324f] font-semibold text-white'
+                            ? 'bg-blue-700 font-semibold text-white'
                             : link.url
                               ? 'bg-white text-slate-700 shadow-sm ring-1 ring-slate-200/60'
                               : 'cursor-default bg-slate-100 text-slate-400'

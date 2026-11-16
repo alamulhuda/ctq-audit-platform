@@ -1080,7 +1080,7 @@ onBeforeUnmount(() => {
                 </Link>
                 <button
                     type="button"
-                    class="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#16324f] text-sm font-semibold text-white disabled:opacity-60"
+                    class="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-700 text-sm font-semibold text-white hover:bg-blue-800 active:bg-blue-800 disabled:opacity-60"
                     :disabled="form.processing"
                     @click="submit"
                 >

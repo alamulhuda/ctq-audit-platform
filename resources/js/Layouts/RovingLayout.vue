@@ -66,7 +66,7 @@ onBeforeUnmount(() => {
                     class="flex min-w-0 items-center gap-2.5"
                 >
                     <span
-                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#16324f] shadow-sm shadow-slate-900/20"
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-700 shadow-sm shadow-slate-900/20"
                     >
                         <svg
                             class="h-6 w-6 text-white"
@@ -226,19 +226,19 @@ onBeforeUnmount(() => {
                     class="relative flex flex-col items-center gap-1 pb-2.5 pt-3 text-xs active:bg-slate-50"
                     :class="
                         route().current(item.pattern)
-                            ? 'font-semibold text-[#16324f]'
+                            ? 'font-semibold text-blue-700'
                             : 'font-medium text-slate-400'
                     "
                 >
                     <span
                         v-if="route().current(item.pattern)"
-                        class="absolute left-1/2 top-0 h-[3px] w-16 -translate-x-1/2 rounded-full bg-[#16324f]"
+                        class="absolute left-1/2 top-0 h-[3px] w-16 -translate-x-1/2 rounded-full bg-blue-700"
                     />
                     <span
                         class="flex h-9 w-9 items-center justify-center rounded-xl transition"
                         :class="
                             route().current(item.pattern)
-                                ? 'bg-brand-50 text-[#16324f]'
+                                ? 'bg-blue-50 text-blue-700'
                                 : 'text-slate-400'
                         "
                     >

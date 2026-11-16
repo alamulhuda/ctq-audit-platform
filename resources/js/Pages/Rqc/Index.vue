@@ -162,7 +162,7 @@ function badgeClass(model) {
                 <div
                     class="shrink-0 rounded-2xl bg-[#e9f5ec] px-3.5 py-2 text-center"
                 >
-                    <p class="text-2xl font-bold leading-none text-[#16324f]">
+                    <p class="text-2xl font-bold leading-none text-blue-700">
                         {{ todayCount }}
                     </p>
                     <p

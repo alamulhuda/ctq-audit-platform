@@ -1003,7 +1003,7 @@ onBeforeUnmount(() => {
                                 step > index + 1
                                     ? 'bg-emerald-500 text-white'
                                     : step === index + 1
-                                      ? 'bg-[#16324f] text-white'
+                                      ? 'bg-blue-700 text-white'
                                       : 'bg-slate-100 text-slate-400'
                             "
                         >
@@ -2588,7 +2588,7 @@ onBeforeUnmount(() => {
                 <button
                     v-if="step < 3"
                     type="button"
-                    class="flex h-12 flex-[1.5] items-center justify-center gap-1.5 rounded-xl bg-[#16324f] text-sm font-semibold text-white disabled:opacity-60"
+                    class="flex h-12 flex-[1.5] items-center justify-center gap-1.5 rounded-xl bg-blue-700 text-sm font-semibold text-white hover:bg-blue-800 active:bg-blue-800 disabled:opacity-60"
                     :disabled="loadingSetup"
                     @click="nextStep"
                 >
@@ -2610,7 +2610,7 @@ onBeforeUnmount(() => {
                 <button
                     v-else
                     type="button"
-                    class="flex h-12 flex-[1.5] items-center justify-center gap-1.5 rounded-xl bg-[#16324f] text-sm font-semibold text-white disabled:opacity-60"
+                    class="flex h-12 flex-[1.5] items-center justify-center gap-1.5 rounded-xl bg-blue-700 text-sm font-semibold text-white hover:bg-blue-800 active:bg-blue-800 disabled:opacity-60"
                     :disabled="form.processing"
                     @click="submit"
                 >
