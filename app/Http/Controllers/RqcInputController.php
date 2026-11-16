@@ -6,6 +6,7 @@ use App\Http\Requests\StoreRqcInspectionRequest;
 use App\Http\Requests\UpdateRovingRqcInspectionRequest;
 use App\Models\Area;
 use App\Models\Cell;
+use App\Models\DashboardSetting;
 use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
@@ -98,11 +99,12 @@ class RqcInputController extends Controller
         $purchaseOrders = PurchaseOrder::query()
             ->where('model_id', $model->id)
             ->orderBy('po_number')
-            ->get(['id', 'po_number', 'article', 'destination'])
+            ->get(['id', 'po_number', 'article', 'qty_order', 'destination'])
             ->map(fn (PurchaseOrder $po): array => [
                 'id' => $po->id,
                 'po_number' => $po->po_number,
                 'article' => $po->article,
+                'qty_order' => (int) $po->qty_order,
                 'destination' => $po->destination,
             ]);
 
@@ -125,6 +127,7 @@ class RqcInputController extends Controller
             'checkingTimes' => RqcInspection::checkingTimeOptions(),
             'today' => today()->toDateString(),
             'sampleSize' => max(1, (int) Setting::get('rqc_sample_size', 20)),
+            'dailyThreshold' => (float) DashboardSetting::current()->daily_defect_threshold,
             'doneToday' => $doneToday,
         ]);
     }
@@ -537,16 +540,19 @@ class RqcInputController extends Controller
      */
     protected function storePhotos(array $items): array
     {
+        $directories = [
+            'photo' => 'rqc/defect-photos',
+            'photo_action_plan' => 'rqc/action-plan-photos',
+        ];
+
         foreach ($items as $index => $item) {
-            $photo = $item['photo'] ?? null;
+            foreach ($directories as $key => $directory) {
+                $photo = $item[$key] ?? null;
 
-            if ($photo instanceof UploadedFile) {
-                $items[$index]['photo'] = $photo->store('rqc/defect-photos', 'public');
-            } else {
-                $items[$index]['photo'] = null;
+                $items[$index][$key] = $photo instanceof UploadedFile
+                    ? $photo->store($directory, 'public')
+                    : null;
             }
-
-            unset($items[$index]['photo_action_plan']);
         }
 
         return $items;

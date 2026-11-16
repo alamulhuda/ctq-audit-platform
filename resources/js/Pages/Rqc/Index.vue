@@ -203,10 +203,10 @@ function badgeClass(model) {
                 <div class="mb-3 flex items-end justify-between gap-3 px-0.5">
                     <div>
                         <h2 class="text-lg font-bold text-slate-900">
-                            Pilih model
+                            Antrean model
                         </h2>
                         <p class="text-xs text-slate-500">
-                            Model dengan setup CTQ aktif
+                            Pilih model yang siap diaudit
                         </p>
                     </div>
                     <span

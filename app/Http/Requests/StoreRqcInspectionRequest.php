@@ -33,6 +33,7 @@ class StoreRqcInspectionRequest extends FormRequest
             'items.*.defects.*.qty' => ['required', 'integer', 'min:0', 'max:1000'],
 
             'items.*.photo' => ['nullable', 'image', 'max:8192'],
+            'items.*.photo_action_plan' => ['nullable', 'image', 'max:8192'],
             'items.*.action_plan' => ['nullable', 'string', 'max:1000'],
             'items.*.stop_line_duration' => ['nullable', 'string', 'max:100'],
             'items.*.root_cause' => ['nullable', 'string', 'max:1000'],
@@ -54,6 +55,7 @@ class StoreRqcInspectionRequest extends FormRequest
             'items.required' => 'Tidak ada proses yang diisi.',
             'items.*.defects.*.qty.max' => 'Qty defect tidak masuk akal.',
             'items.*.photo.max' => 'Foto terlalu besar. Coba ambil ulang.',
+            'items.*.photo_action_plan.max' => 'Foto terlalu besar. Coba ambil ulang.',
         ];
     }
 }

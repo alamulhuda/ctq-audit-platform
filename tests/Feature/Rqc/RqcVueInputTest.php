@@ -13,6 +13,8 @@ use App\Models\User;
 use App\Services\RqcInspectionService;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -121,7 +123,9 @@ class RqcVueInputTest extends TestCase
                 ->has('areas', 2)
                 ->has('cells', 4)
                 ->has('purchaseOrders', 1)
+                ->where('purchaseOrders.0.qty_order', 1218)
                 ->where('sampleSize', 20)
+                ->where('dailyThreshold', 20)
             );
     }
 
@@ -235,6 +239,25 @@ class RqcVueInputTest extends TestCase
         $item = $inspection->items->firstOrFail();
         $this->assertSame($this->process->id, $item->model_process_id);
         $this->assertSame(20, $item->qty_check);
+    }
+
+    public function test_roving_can_upload_an_action_plan_photo(): void
+    {
+        Storage::fake('public');
+
+        $roving = User::factory()->assignedToAllModels()->create();
+        $payload = $this->payload();
+        $payload['items'][0]['photo_action_plan'] = UploadedFile::fake()->image('action-plan.jpg');
+
+        $this->actingAs($roving)
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertRedirect(route('rqc.history'));
+
+        $item = RqcInspection::query()->firstOrFail()->items()->firstOrFail();
+
+        $this->assertNotNull($item->photo_action_plan);
+        $this->assertStringStartsWith('rqc/action-plan-photos/', $item->photo_action_plan);
+        Storage::disk('public')->assertExists($item->photo_action_plan);
     }
 
     public function test_double_submit_is_rejected(): void
