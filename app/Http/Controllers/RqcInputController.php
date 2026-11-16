@@ -52,16 +52,32 @@ class RqcInputController extends Controller
                 'po_numbers' => $model->purchaseOrders->pluck('po_number')->values(),
             ]);
 
-        $todayCount = RqcInspection::query()
+        $sampleSize = max(1, (int) Setting::get('rqc_sample_size', 20));
+
+        $todaySessions = RqcInspection::query()
             ->forUser($user)
             ->whereDate('inspected_date', today())
-            ->count();
+            ->withSum('items as total_defect', 'qty_defect')
+            ->get(['id', 'model_id']);
+
+        $todayCount = $todaySessions->count();
+        $todayDefect = (int) $todaySessions->sum('total_defect');
+        $todaySample = $todayCount * $sampleSize;
 
         return Inertia::render('Rqc/Index', [
             'models' => $models,
             'hasAssignments' => $user->models()->exists(),
             'todayCount' => $todayCount,
-            'sampleSize' => max(1, (int) Setting::get('rqc_sample_size', 20)),
+            'todaySummary' => [
+                'sessions' => $todayCount,
+                'defect' => $todayDefect,
+                'models' => $todaySessions->pluck('model_id')->unique()->count(),
+                'pass_rate' => $todaySample > 0
+                    ? max(0, 1 - ($todayDefect / $todaySample))
+                    : null,
+            ],
+            'dailySessionTarget' => 2,
+            'sampleSize' => $sampleSize,
         ]);
     }
 

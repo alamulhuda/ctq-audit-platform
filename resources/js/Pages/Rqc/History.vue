@@ -91,7 +91,7 @@ function passRateClass(value) {
                 </div>
                 <Link
                     :href="route('rqc.index')"
-                    class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-black-700 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 active:bg-blue-800"
+                    class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-blue-700 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 active:bg-blue-800"
                 >
                     <svg
                         class="h-4 w-4"

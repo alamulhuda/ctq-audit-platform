@@ -72,6 +72,29 @@ class RqcVueInputTest extends TestCase
             );
     }
 
+    public function test_model_picker_summarizes_today_sessions(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->actingAs($roving)
+            ->post(
+                "/rqc/input/{$this->purchaseOrder->model_id}",
+                $this->payload(['inspected_date' => today()->toDateString()]),
+            )
+            ->assertRedirect(route('rqc.history'));
+
+        $this->actingAs($roving)
+            ->get('/rqc')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('todaySummary.sessions', 1)
+                ->where('todaySummary.defect', 5)
+                ->where('todaySummary.models', 1)
+                ->where('todaySummary.pass_rate', 0.75)
+                ->where('dailySessionTarget', 2)
+            );
+    }
+
     public function test_model_without_setup_returns_not_found(): void
     {
         $duramo = ProductionModel::query()->where('name', 'DURAMO SL2 M')->firstOrFail();

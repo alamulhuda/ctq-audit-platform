@@ -1,12 +1,17 @@
 <script setup>
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 const props = defineProps({
     models: { type: Array, default: () => [] },
     hasAssignments: { type: Boolean, default: true },
     todayCount: { type: Number, default: 0 },
+    todaySummary: {
+        type: Object,
+        default: () => ({ sessions: 0, defect: 0, models: 0, pass_rate: null }),
+    },
+    dailySessionTarget: { type: Number, default: 2 },
     sampleSize: { type: Number, default: 20 },
 });
 
@@ -14,6 +19,63 @@ const page = usePage();
 const user = computed(() => page.props.auth.user);
 const success = computed(() => page.props.flash?.success);
 const search = ref('');
+const draftCount = ref(0);
+
+onMounted(() => {
+    try {
+        const prefix = `rqc:draft:${user.value?.id}:`;
+
+        draftCount.value = Object.keys(window.localStorage).filter((key) =>
+            key.startsWith(prefix),
+        ).length;
+    } catch {
+        draftCount.value = 0;
+    }
+});
+
+const sessionCount = computed(
+    () => Number(props.todaySummary?.sessions ?? props.todayCount) || 0,
+);
+
+const defectCount = computed(() => Number(props.todaySummary?.defect) || 0);
+
+const auditedModelCount = computed(
+    () => Number(props.todaySummary?.models) || 0,
+);
+
+const passRate = computed(() => {
+    const value = props.todaySummary?.pass_rate;
+
+    return value === null || value === undefined ? null : Number(value);
+});
+
+const passRateLabel = computed(() =>
+    passRate.value === null ? '—' : `${(passRate.value * 100).toFixed(1)}%`,
+);
+
+const passRateClass = computed(() => {
+    if (passRate.value === null) {
+        return 'text-slate-400';
+    }
+
+    if (passRate.value >= 0.95) {
+        return 'text-emerald-600';
+    }
+
+    return passRate.value >= 0.8 ? 'text-slate-900' : 'text-red-600';
+});
+
+const currentShift = computed(() =>
+    new Date().getHours() < 14 ? 'Pagi' : 'Sore',
+);
+
+const targetSessions = computed(
+    () => Math.max(1, Number(props.dailySessionTarget) || 2),
+);
+
+const targetProgress = computed(() =>
+    Math.min(100, Math.round((sessionCount.value / targetSessions.value) * 100)),
+);
 
 const initials = computed(() => {
     const words = String(user.value?.name ?? '')
@@ -124,52 +186,174 @@ function badgeClass(model) {
             </div>
 
             <section
-                class="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
+                class="overflow-hidden rounded-3xl bg-gradient-to-br from-white via-white to-emerald-50/70 p-4 shadow-sm ring-1 ring-slate-200/60"
             >
-                <span
-                    class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#e6eefb] text-base font-bold tracking-wide text-[#1d4f8f]"
-                    aria-hidden="true"
-                >
-                    {{ initials }}
-                </span>
-
-                <div class="min-w-0 flex-1">
-                    <p class="text-xs font-medium text-slate-500">
-                        {{ greeting }},
-                    </p>
-                    <h1 class="truncate text-lg font-bold leading-tight text-slate-900">
-                        {{ user.name }}
-                    </h1>
-                    <p class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                        <span class="h-2 w-2 rounded-full bg-emerald-500" />
-                        <svg
-                            class="h-3.5 w-3.5 text-slate-400"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke-width="1.7"
-                            stroke="currentColor"
+                <div class="flex items-start gap-3">
+                    <div class="relative shrink-0">
+                        <span
+                            class="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-700 text-lg font-bold tracking-wide text-white shadow-sm"
+                            aria-hidden="true"
                         >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"
-                            />
-                        </svg>
-                        <span class="capitalize">{{ todayLabel }}</span>
-                    </p>
+                            {{ initials }}
+                        </span>
+                        <span
+                            class="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-[3px] border-white bg-emerald-500"
+                        />
+                    </div>
+
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-medium text-slate-500">
+                            {{ greeting }},
+                        </p>
+                        <h1
+                            class="truncate text-xl font-extrabold leading-tight text-slate-900"
+                        >
+                            {{ user.name }}
+                        </h1>
+                        <p
+                            class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-slate-500"
+                        >
+                            <svg
+                                class="h-3.5 w-3.5 shrink-0 text-slate-400"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.7"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"
+                                />
+                            </svg>
+                            <span class="capitalize">{{ todayLabel }}</span>
+                            <span class="text-slate-300">•</span>
+                            <span>{{ currentShift }}</span>
+                        </p>
+                    </div>
+
+                    <span
+                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"
+                    >
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                        Aktif
+                    </span>
                 </div>
 
-                <div
-                    class="shrink-0 rounded-2xl bg-[#e9f5ec] px-3.5 py-2 text-center"
-                >
-                    <p class="text-2xl font-bold leading-none text-blue-700">
-                        {{ todayCount }}
-                    </p>
-                    <p
-                        class="mt-1 text-[9px] font-bold uppercase tracking-wide text-slate-500"
-                    >
-                        Sesi Hari Ini
-                    </p>
+                <div class="mt-4 grid grid-cols-2 gap-2.5">
+                    <div class="rounded-2xl bg-slate-100/80 p-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <p
+                                class="text-[10px] font-bold uppercase tracking-wide text-slate-600"
+                            >
+                                Sesi Hari Ini
+                            </p>
+                            <span
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700"
+                            >
+                                <svg
+                                    class="h-4 w-4"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke-width="1.8"
+                                    stroke="currentColor"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-4.65 2.164h3.75a1.5 1.5 0 011.5 1.5v8.25a1.5 1.5 0 01-1.5 1.5H6.75a1.5 1.5 0 01-1.5-1.5V9.75a1.5 1.5 0 011.5-1.5z"
+                                    />
+                                </svg>
+                            </span>
+                        </div>
+                        <p class="mt-2 flex items-baseline gap-1">
+                            <span
+                                class="text-3xl font-extrabold leading-none text-slate-900"
+                            >
+                                {{ sessionCount }}
+                            </span>
+                            <span class="text-xs font-medium text-slate-500">
+                                Sesi
+                            </span>
+                        </p>
+                        <p
+                            class="mt-2 inline-flex items-center gap-1 rounded-lg bg-white/80 px-2 py-1 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
+                        >
+                            Selesai: {{ sessionCount }}
+                            <span class="text-slate-300">•</span>
+                            Draft: {{ draftCount }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-2xl bg-slate-100/80 p-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <p
+                                class="text-[10px] font-bold uppercase tracking-wide text-slate-600"
+                            >
+                                Pass Rate
+                            </p>
+                            <span
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700"
+                            >
+                                <svg
+                                    class="h-4 w-4"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke-width="1.8"
+                                    stroke="currentColor"
+                                >
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"
+                                    />
+                                </svg>
+                            </span>
+                        </div>
+                        <p
+                            class="mt-2 text-3xl font-extrabold leading-none"
+                            :class="passRateClass"
+                        >
+                            {{ passRateLabel }}
+                        </p>
+                        <p
+                            class="mt-2 inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-100"
+                        >
+                            {{ defectCount }} Defect
+                            <span class="text-emerald-400">•</span>
+                            {{ auditedModelCount }} Model
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4 border-t border-slate-200/70 pt-3">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="flex items-center gap-1.5 font-medium text-slate-600">
+                            <svg
+                                class="h-4 w-4 text-blue-700"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.8"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"
+                                />
+                            </svg>
+                            Target Input : {{ sessionCount }}/{{ targetSessions }} sesi
+                        </span>
+                        <span class="font-bold text-blue-700">
+                            {{ targetProgress }}%
+                        </span>
+                    </div>
+                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
+                        <div
+                            class="h-full rounded-full bg-blue-700 transition-all"
+                            :style="{ width: `${targetProgress}%` }"
+                        />
+                    </div>
                 </div>
             </section>
 
