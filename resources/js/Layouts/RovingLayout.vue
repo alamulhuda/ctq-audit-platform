@@ -14,7 +14,7 @@ const menuRef = ref(null);
 
 const navItems = [
     {
-        label: 'Input RQC',
+        label: 'Input',
         route: 'rqc.index',
         pattern: 'rqc.index',
         icon: 'M11.35 3.836c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m8.9-4.414c.376.023.75.05 1.124.08 1.131.094 1.976 1.057 1.976 2.192V16.5A2.25 2.25 0 0118 18.75h-2.25m-7.5-10.5H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V18.75m-7.5-10.5h6.375c.621 0 1.125.504 1.125 1.125v9.375m-8.25-3l1.5 1.5 3-3.75',
@@ -23,7 +23,13 @@ const navItems = [
         label: 'Riwayat',
         route: 'rqc.history',
         pattern: 'rqc.history*',
-        icon: 'M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z',
+        icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z',
+    },
+    {
+        label: 'Profile',
+        route: 'profile.edit',
+        pattern: 'profile.*',
+        icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z',
     },
 ];
 
@@ -209,41 +215,32 @@ onBeforeUnmount(() => {
 
         <main
             class="mx-auto w-full max-w-3xl flex-1 px-4 py-5"
-            :class="isInputPage ? 'pb-0' : 'pb-28'"
+            :class="isInputPage ? 'pb-0' : 'pb-32'"
         >
             <slot />
         </main>
 
         <nav
             v-if="!isInputPage"
-            class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]"
+            class="pointer-events-none fixed inset-x-0 bottom-3 z-20 pb-[env(safe-area-inset-bottom)]"
         >
-            <div class="mx-auto grid w-full max-w-3xl grid-cols-2">
+            <div
+                class="pointer-events-auto mx-auto flex w-fit items-center gap-0.5 rounded-full border border-white/70 bg-white/95 p-1 shadow-[0_10px_24px_-10px_rgba(15,23,42,0.35)] ring-1 ring-slate-200/70 backdrop-blur"
+            >
                 <Link
                     v-for="item in navItems"
                     :key="item.route"
                     :href="route(item.route)"
-                    class="relative flex flex-col items-center gap-1 pb-2.5 pt-3 text-xs active:bg-slate-50"
+                    class="flex min-w-[62px] flex-col items-center rounded-full px-2.5 py-1.5 text-[10px] transition"
                     :class="
                         route().current(item.pattern)
-                            ? 'font-semibold text-blue-700'
-                            : 'font-medium text-slate-400'
+                            ? 'bg-blue-50 font-semibold text-blue-700'
+                            : 'font-medium text-slate-500 active:bg-slate-50'
                     "
                 >
-                    <span
-                        v-if="route().current(item.pattern)"
-                        class="absolute left-1/2 top-0 h-[3px] w-16 -translate-x-1/2 rounded-full bg-blue-700"
-                    />
-                    <span
-                        class="flex h-9 w-9 items-center justify-center rounded-xl transition"
-                        :class="
-                            route().current(item.pattern)
-                                ? 'bg-blue-50 text-blue-700'
-                                : 'text-slate-400'
-                        "
-                    >
+                    <span class="flex h-6 w-6 items-center justify-center">
                         <svg
-                            class="h-6 w-6"
+                            class="h-5 w-5"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke-width="1.7"
