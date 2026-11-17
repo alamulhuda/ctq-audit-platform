@@ -104,7 +104,7 @@ Dashboard (Vue dan Inertia):
 ## 7. Aturan perhitungan
 
 - Pass rate = 1 dikurangi (jumlah defect dibagi jumlah sampel). Persentase tidak dirata-ratakan.
-- RQC: sampel 20 pcs per sesi, 40 per hari (pagi dan sore). Total defect rate satu area adalah jumlah defect rate tiap CTQ, dengan sampel dihitung sekali per area per sesi.
+- RQC: sampel 20 pcs per sesi, 40 per hari (pagi dan sore) per cell. Area hanya lokasi sesi dan bukan dimensi laporan; area tidak menambah target.
 - TQC: 120 pcs per jam kali 8 jam sama dengan 960 per hari, sebagai penyebut harian.
 - Pass rate master = rata-rata pass rate RQC dan pass rate TQC (bobot 50:50, perlu dikonfirmasi). Bila satu sisi tidak punya data, hasilnya ditandai belum lengkap.
 - Angka mingguan dan bulanan dihitung dari jumlah defect dan jumlah sampel pada periode itu, bukan dari rata-rata angka harian.

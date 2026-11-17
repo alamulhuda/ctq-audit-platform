@@ -3,6 +3,7 @@
 Tanggal: 17 November 2026
 Status: dikunci
 Mengubah: `0002-vue-input-rqc-dan-role-auditor.md`
+Direvisi sebagian: `0008-target-sesi-per-cell.md`
 
 ## Keputusan
 
@@ -13,7 +14,7 @@ Mengubah: `0002-vue-input-rqc-dan-role-auditor.md`
 | Jam kerja | tidak konstan; tidak disimpan, tidak dijadikan window, tidak divalidasi |
 | Pilihan sesi | roving bebas memilih `Pagi` atau `Sore` |
 | Sampel | 20 pcs per sesi, bukan pasang |
-| Target | 2 sesi per hari per cell×area (40 pcs), mengikuti perilaku sekarang |
+| Target | 2 sesi per hari per cell (40 pcs); area tidak menambah target (lihat `0008`) |
 | Laporan | pass rate tetap agregat harian; tidak ada laporan per sesi |
 | Koreksi roving | boleh mengoreksi sesinya sendiri: checking time, cell, PO, dan item. Tanggal, model, dan area terkunci |
 | Hapus sesi | tetap tidak ada; koreksi lewat edit |

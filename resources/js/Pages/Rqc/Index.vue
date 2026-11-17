@@ -337,7 +337,8 @@ function badgeClass(model) {
                                     d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"
                                 />
                             </svg>
-                            Target Input : {{ sessionCount }}/{{ targetSessions }} sesi
+                            Progres input hari ini:
+                            {{ sessionCount }}/{{ targetSessions }} sesi
                         </span>
                         <span class="font-bold text-blue-700">
                             {{ targetProgress }}%
@@ -349,6 +350,9 @@ function badgeClass(model) {
                             :style="{ width: `${targetProgress}%` }"
                         />
                     </div>
+                    <p class="mt-1.5 text-[10px] text-slate-500">
+                        Target cell: 2 sesi (40 pcs) per hari
+                    </p>
                 </div>
             </section>
 

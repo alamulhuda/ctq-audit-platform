@@ -48,7 +48,7 @@ class TodayCellStatus extends TableWidget
                     'text' => $notInput > 0 ? $notInput.' cell belum input' : 'Semua cell terisi',
                 ],
             )))
-            ->description('Klik baris untuk melihat sesi hari ini. Target 2 sesi per area.')
+            ->description('Klik baris untuk melihat sesi hari ini. Target 2 sesi per cell.')
             ->defaultSort('sessions')
             ->paginated([5])
             ->defaultPaginationPageOption(5)
@@ -71,16 +71,13 @@ class TodayCellStatus extends TableWidget
                     ->searchable()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('area_names')
-                    ->label('Area hari ini')
-                    ->placeholder('—'),
                 TextColumn::make('sessions')
                     ->label('Sesi')
                     ->badge()
                     ->alignCenter()
                     ->color(fn (Cell $record): string => match (true) {
                         (int) $record->sessions === 0 => 'danger',
-                        (int) $record->sessions < max(1, (int) $record->areas) * 2 => 'warning',
+                        (int) $record->sessions < 2 => 'warning',
                         default => 'success',
                     }),
                 TextColumn::make('sample')
@@ -125,7 +122,7 @@ class TodayCellStatus extends TableWidget
                             return 'Belum input';
                         }
 
-                        return $sessions >= max(1, (int) $record->areas) * 2 ? 'Lengkap' : 'Sebagian';
+                        return $sessions >= 2 ? 'Lengkap' : 'Sebagian';
                     })
                     ->color(fn (string $state): string => match ($state) {
                         'Lengkap' => 'success',
@@ -148,14 +145,11 @@ class TodayCellStatus extends TableWidget
             })
             ->when($filters->cellId, fn (Builder $query, int $id): Builder => $query->where('cells.id', $id))
             ->leftJoin('rqc_items', 'rqc_items.rqc_inspection_id', '=', 'rqc_inspections.id')
-            ->leftJoin('areas', 'areas.id', '=', 'rqc_inspections.area_id')
             ->groupBy('cells.id', 'cells.name', 'cells.factory')
             ->select('cells.id')
             ->selectRaw('cells.name as name')
             ->selectRaw('cells.factory as factory')
             ->selectRaw('COUNT(DISTINCT rqc_inspections.id) as sessions')
-            ->selectRaw('COUNT(DISTINCT rqc_inspections.area_id) as areas')
-            ->selectRaw('COALESCE(GROUP_CONCAT(DISTINCT areas.name ORDER BY areas.name SEPARATOR ", "), "—") as area_names')
             ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect');
     }
 

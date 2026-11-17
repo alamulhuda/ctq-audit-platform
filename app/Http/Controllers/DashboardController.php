@@ -25,7 +25,6 @@ class DashboardController extends Controller
             'filterOptions' => $this->rqc->filterOptions($filters),
             'summary' => $this->rqc->summary($filters),
             'series' => $this->rqc->series($filters),
-            'areas' => $this->rqc->areas($filters),
             'topDefects' => $this->rqc->topDefects($filters),
             'settings' => $this->rqc->settings(),
             'tqc' => ['available' => false],
@@ -34,7 +33,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Halaman RQC: panel per area/proses dari setup model, top defect, temuan.
+     * Halaman RQC: panel proses dari setup model, top defect, dan temuan.
      */
     public function rqc(Request $request): Response
     {

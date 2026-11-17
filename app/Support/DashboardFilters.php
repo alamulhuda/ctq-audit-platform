@@ -44,7 +44,6 @@ final class DashboardFilters
         public readonly ?int $modelId = null,
         public readonly ?int $cellId = null,
         public readonly ?int $purchaseOrderId = null,
-        public readonly ?int $areaId = null,
         public readonly ?int $processId = null,
         public readonly ?int $defectId = null,
     ) {}
@@ -74,7 +73,6 @@ final class DashboardFilters
             modelId: self::intOrNull($request->query('model_id')),
             cellId: self::intOrNull($request->query('cell_id')),
             purchaseOrderId: self::intOrNull($request->query('purchase_order_id')),
-            areaId: self::intOrNull($request->query('area_id')),
             processId: self::intOrNull($request->query('process_id')),
             defectId: self::intOrNull($request->query('defect_id')),
         );
@@ -90,7 +88,6 @@ final class DashboardFilters
         string $period = self::DAILY,
         ?int $modelId = null,
         ?int $cellId = null,
-        ?int $areaId = null,
         ?int $purchaseOrderId = null,
     ): self {
         if ($dateFrom->greaterThan($dateTo)) {
@@ -107,7 +104,6 @@ final class DashboardFilters
             period: $period,
             modelId: $modelId,
             cellId: $cellId,
-            areaId: $areaId,
             purchaseOrderId: $purchaseOrderId,
         );
     }
@@ -137,7 +133,6 @@ final class DashboardFilters
             modelId: $modelId,
             cellId: $this->cellId,
             purchaseOrderId: $this->purchaseOrderId,
-            areaId: $this->areaId,
             processId: $this->processId,
             defectId: $this->defectId,
         );
@@ -174,7 +169,6 @@ final class DashboardFilters
             modelId: $this->modelId,
             cellId: $this->cellId,
             purchaseOrderId: $this->purchaseOrderId,
-            areaId: $this->areaId,
             processId: $this->processId,
             defectId: $this->defectId,
         );
@@ -230,7 +224,6 @@ final class DashboardFilters
             'model_id' => $this->modelId,
             'cell_id' => $this->cellId,
             'purchase_order_id' => $this->purchaseOrderId,
-            'area_id' => $this->areaId,
             'process_id' => $this->processId,
             'defect_id' => $this->defectId,
         ];

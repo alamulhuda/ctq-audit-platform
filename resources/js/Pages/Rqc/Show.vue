@@ -35,6 +35,13 @@ function formatPercent(value) {
                 {{ success }}
             </div>
 
+            <div
+                v-if="warning"
+                class="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 ring-1 ring-amber-100"
+            >
+                {{ warning }}
+            </div>
+
             <div class="flex items-center justify-between gap-3">
                 <Link
                     :href="route('rqc.history')"

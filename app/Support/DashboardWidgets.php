@@ -13,9 +13,8 @@ class DashboardWidgets
     {
         return [
             'gauges' => 'Gauge pass rate (RQC, master, TQC)',
-            'stats' => 'Kartu sesi, sampel, defect, area',
+            'stats' => 'Kartu sesi, sampel, defect',
             'trend' => 'Tren defect rate',
-            'area_chart' => 'Defect rate per area (grafik)',
             'top_defects' => 'Top defect',
             'tqc_notice' => 'Keterangan TQC belum aktif',
         ];
@@ -30,9 +29,8 @@ class DashboardWidgets
     {
         return [
             'summary_stats' => 'Kartu ringkasan RQC',
-            'area_panels' => 'Panel area dan proses',
+            'area_panels' => 'Panel proses',
             'top_defects' => 'Top defect',
-            'area_chart' => 'Defect rate per area (grafik)',
             'findings' => 'Temuan terbaru',
         ];
     }

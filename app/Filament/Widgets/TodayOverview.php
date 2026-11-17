@@ -61,7 +61,7 @@ class TodayOverview extends StatsOverviewWidget
 
         return [
             Stat::make('Sesi RQC', (string) $summary['sessions'])
-                ->description($summary['areas'].' area · '.$summary['models'].' model')
+                ->description($summary['models'].' model')
                 ->descriptionIcon('heroicon-m-clipboard-document-check')
                 ->chart($trend['sessions'])
                 ->color($summary['sessions'] > 0 ? 'success' : 'gray'),

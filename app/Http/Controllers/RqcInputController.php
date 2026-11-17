@@ -218,11 +218,18 @@ class RqcInputController extends Controller
         $data['model_id'] = $model->id;
         $data['items'] = $this->storePhotos($data['items']);
 
-        $this->service->create($data, $request->user());
+        $inspection = $this->service->create($data, $request->user());
+        $warning = $this->service->overflowWarning($inspection);
 
-        return redirect()
+        $redirect = redirect()
             ->route('rqc.history')
             ->with('success', 'Sesi RQC tersimpan.');
+
+        if ($warning) {
+            $redirect->with('warning', $warning);
+        }
+
+        return $redirect;
     }
 
     /**
@@ -516,6 +523,8 @@ class RqcInputController extends Controller
         return redirect()
             ->route('rqc.history.show', $inspection)
             ->with('success', 'Perubahan sesi RQC tersimpan.');
+
+        return $redirect;
     }
 
     /**

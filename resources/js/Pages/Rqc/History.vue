@@ -13,6 +13,7 @@ const props = defineProps({
 
 const page = usePage();
 const success = computed(() => page.props.flash?.success);
+const warning = computed(() => page.props.flash?.warning);
 
 const periods = [
     { key: 'all', label: 'Semua' },
@@ -76,6 +77,13 @@ function passRateClass(value) {
                 class="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 ring-1 ring-emerald-100"
             >
                 {{ success }}
+            </div>
+
+            <div
+                v-if="warning"
+                class="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 ring-1 ring-amber-100"
+            >
+                {{ warning }}
             </div>
 
             <div class="flex items-center justify-between gap-3">
