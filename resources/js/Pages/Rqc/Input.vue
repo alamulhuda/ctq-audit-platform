@@ -316,16 +316,8 @@ function formatReviewDate(value) {
     });
 }
 
-function shiftLabel() {
-    const label = props.checkingTimes[form.checking_time];
-
-    if (!label) {
-        return '—';
-    }
-
-    const keys = Object.keys(props.checkingTimes);
-
-    return `${label} (Shift ${keys.indexOf(form.checking_time) + 1})`;
+function sessionLabel() {
+    return props.checkingTimes[form.checking_time] ?? '—';
 }
 
 function nowTimeLabel() {
@@ -2193,10 +2185,10 @@ onBeforeUnmount(() => {
                                         d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
                                     />
                                 </svg>
-                                Shift / Waktu
+                                Checking Time
                             </dt>
                             <dd class="mt-1 text-sm font-bold text-slate-900">
-                                {{ shiftLabel() }}
+                                {{ sessionLabel() }}
                             </dd>
                         </div>
                         <div class="rounded-xl bg-slate-50 px-3 py-2.5">

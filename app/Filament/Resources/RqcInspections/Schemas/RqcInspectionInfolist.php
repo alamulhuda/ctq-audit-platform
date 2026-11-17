@@ -16,9 +16,9 @@ class RqcInspectionInfolist
         return $schema
             ->columns(5)
             ->components([
-                Section::make('Sesi pengecekan')
+                Section::make('Informasi Sesi')
                     ->columns(3)
-                    ->description('Informasi sesi pengecekan')
+                    ->description('Informasi sesi')
                     ->icon('heroicon-o-clipboard-document-check')
                     ->iconColor('primary')
                     ->columnSpan(3)
@@ -26,7 +26,7 @@ class RqcInspectionInfolist
                         TextEntry::make('user.name')
                             ->icon('heroicon-o-user')
                             ->iconColor('primary')
-                            
+
                             ->label('Roving'),
                         TextEntry::make('inspected_date')
                             ->icon('heroicon-o-calendar')
@@ -34,7 +34,7 @@ class RqcInspectionInfolist
                             ->formatStateUsing(fn ($state): string => $state?->format('d M Y') ?? '-'),
                         TextEntry::make('checking_time')
                             ->icon('heroicon-o-clock')
-                            ->label('Waktu')
+                            ->label('Checking Time')
                             ->formatStateUsing(fn (?string $state): string => RqcInspection::checkingTimeOptions()[$state] ?? '-'),
                         TextEntry::make('cell.name')->label('Cell'),
                         TextEntry::make('model.name')->label('Model'),
@@ -54,13 +54,13 @@ class RqcInspectionInfolist
                             ->formatStateUsing(fn (?string $state): string => $state ?: '-')
                             ->columnSpanFull(),
                     ]),
-                section::make('Hasil inspeksi')
+                Section::make('Hasil inspeksi')
                     ->columns(2)
                     ->columnSpan(2)
                     ->description('Hasil inspeksi dan ringkasan defect')
                     ->icon('heroicon-o-chart-bar')
                     ->iconColor('warning')
-                    ->components([                        
+                    ->components([
                         TextEntry::make('defect_rate')
                             ->label('Defect rate')
                             ->state(fn (RqcInspection $record): string => number_format($record->defect_rate * 100, 1).'%'),

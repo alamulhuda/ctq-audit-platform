@@ -65,10 +65,6 @@ const passRateClass = computed(() => {
     return passRate.value >= 0.8 ? 'text-slate-900' : 'text-red-600';
 });
 
-const currentShift = computed(() =>
-    new Date().getHours() < 14 ? 'Pagi' : 'Sore',
-);
-
 const targetSessions = computed(
     () => Math.max(1, Number(props.dailySessionTarget) || 2),
 );
@@ -228,7 +224,6 @@ function badgeClass(model) {
                             </svg>
                             <span class="capitalize">{{ todayLabel }}</span>
                             <span class="text-slate-300">•</span>
-                            <!-- <span>{{ currentShift }}</span> -->
                         </p>
                     </div>
 

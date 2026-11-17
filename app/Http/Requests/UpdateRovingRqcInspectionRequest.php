@@ -14,7 +14,7 @@ class UpdateRovingRqcInspectionRequest extends FormRequest
     }
 
     /**
-     * Roving boleh mengoreksi waktu, cell, PO, dan item. Tanggal, model,
+     * Roving boleh mengoreksi checking time, cell, PO, dan item. Tanggal, model,
      * dan area tetap terkunci.
      *
      * @return array<string, mixed>

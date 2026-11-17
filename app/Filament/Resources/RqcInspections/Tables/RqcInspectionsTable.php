@@ -28,7 +28,7 @@ class RqcInspectionsTable
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('checking_time')
-                    ->label('Waktu')
+                    ->label('Checking Time')
                     ->formatStateUsing(fn (?string $state): string => RqcInspection::checkingTimeOptions()[$state] ?? '-'),
                 TextColumn::make('cell.name')
                     ->label('Cell')
@@ -36,7 +36,7 @@ class RqcInspectionsTable
                     ->sortable(),
                 TextColumn::make('model.name')
                     ->label('Model')
-                    ->limit(30) 
+                    ->limit(30)
                     ->tooltip(fn (RqcInspection $record): string => $record->model?->name ?? '')
                     ->searchable()
                     ->sortable(),
@@ -85,7 +85,7 @@ class RqcInspectionsTable
                             fn (Builder $query, string $date): Builder => $query->whereDate('inspected_date', '<=', $date),
                         )),
                 SelectFilter::make('checking_time')
-                    ->label('Waktu')
+                    ->label('Checking Time')
                     ->options(RqcInspection::checkingTimeOptions()),
                 SelectFilter::make('cell_id')
                     ->label('Cell')

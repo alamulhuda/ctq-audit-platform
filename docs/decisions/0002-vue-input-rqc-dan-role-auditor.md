@@ -3,6 +3,7 @@
 Tanggal: 3 November 2026
 Status: dikunci
 Mengubah: `0001-keputusan-awal.md`
+Direvisi sebagian: `0007-label-sesi-checking-time.md`
 
 ## Keputusan
 
@@ -39,6 +40,8 @@ Mengubah: `0001-keputusan-awal.md`
   bukan seluruh tabel `areas`.
 - PO yang ditawarkan hanya PO milik model tersebut.
 - Roving tidak bisa edit atau hapus sesi. Koreksi lewat admin.
+  **Digantikan `0007`:** roving boleh mengoreksi sesinya sendiri (checking time,
+  cell, PO, dan item); hapus sesi tetap tidak ada.
 
 ## Konsekuensi
 

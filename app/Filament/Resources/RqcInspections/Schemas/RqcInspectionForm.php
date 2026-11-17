@@ -31,7 +31,7 @@ class RqcInspectionForm
         return $schema
             ->columns(2)
             ->components([
-                Section::make('Sesi pengecekan')
+                Section::make('Informasi Sesi')
                     ->columns(2)
                     ->columnSpanFull()
                     ->components([
@@ -81,7 +81,7 @@ class RqcInspectionForm
                             ->default(today())
                             ->required(),
                         Select::make('checking_time')
-                            ->label('Waktu')
+                            ->label('Checking Time')
                             ->options(RqcInspection::checkingTimeOptions())
                             ->required(),
                         Select::make('cell_id')

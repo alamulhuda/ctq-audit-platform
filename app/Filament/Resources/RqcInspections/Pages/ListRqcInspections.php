@@ -96,7 +96,7 @@ class ListRqcInspections extends ListRecords
 
             fputcsv($handle, [
                 'Tanggal',
-                'Waktu',
+                'Checking Time',
                 'Cell',
                 'Model',
                 'Area',

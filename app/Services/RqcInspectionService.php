@@ -36,8 +36,8 @@ class RqcInspectionService
 
     /**
      * Koreksi sesi RQC. Admin boleh mengubah header sesi (kecuali model dan
-     * area) beserta qty/catatan. Roving hanya boleh mengoreksi sesinya
-     * sendiri dan hanya pada bagian item (qty defect, foto, tindakan).
+     * area) beserta qty/catatan. Roving boleh mengoreksi sesinya sendiri:
+     * checking time, cell, PO, dan item (qty defect, foto, tindakan).
      *
      * @param  array<string, mixed>  $data
      */
@@ -154,7 +154,7 @@ class RqcInspectionService
 
         if (! array_key_exists($checkingTime, RqcInspection::checkingTimeOptions())) {
             throw ValidationException::withMessages([
-                'checking_time' => 'Waktu pengecekan harus pagi atau sore.',
+                'checking_time' => 'Waktu pengecekan harus Pagi atau Sore.',
             ]);
         }
 
@@ -186,7 +186,7 @@ class RqcInspectionService
     }
 
     /**
-     * Koreksi header oleh roving pemilik sesi: hanya waktu, cell, dan PO.
+     * Koreksi header oleh roving pemilik sesi: hanya checking time, cell, dan PO.
      * Tanggal, model, dan area tetap terkunci agar periode laporan dan
      * snapshot setup tidak berubah.
      *
@@ -198,7 +198,7 @@ class RqcInspectionService
 
         if (! array_key_exists($checkingTime, RqcInspection::checkingTimeOptions())) {
             throw ValidationException::withMessages([
-                'checking_time' => 'Waktu pengecekan harus pagi atau sore.',
+                'checking_time' => 'Waktu pengecekan harus Pagi atau Sore.',
             ]);
         }
 
@@ -386,7 +386,7 @@ class RqcInspectionService
 
         if (! array_key_exists($checkingTime, RqcInspection::checkingTimeOptions())) {
             throw ValidationException::withMessages([
-                'checking_time' => 'Waktu pengecekan harus pagi atau sore.',
+                'checking_time' => 'Waktu pengecekan harus Pagi atau Sore.',
             ]);
         }
 
