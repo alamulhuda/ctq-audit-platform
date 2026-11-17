@@ -74,7 +74,6 @@ class DashboardRqcTest extends TestCase
                 ->where('tqc.available', false)
                 ->has('filterOptions.models')
                 ->has('series')
-                ->has('areas')
                 ->has('topDefects')
             );
     }
@@ -221,7 +220,7 @@ class DashboardRqcTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('filters.resolved_period', 'monthly'));
     }
 
-    public function test_model_cell_area_and_po_filters_are_applied(): void
+    public function test_model_cell_and_po_filters_are_applied(): void
     {
         $otherCell = Cell::query()->where('name', 'F1-2')->firstOrFail();
 
@@ -239,7 +238,6 @@ class DashboardRqcTest extends TestCase
             'period' => 'daily',
             'model_id' => $this->purchaseOrder->model_id,
             'cell_id' => $otherCell->id,
-            'area_id' => $this->assembly->id,
             'purchase_order_id' => $this->purchaseOrder->id,
         ]);
 
@@ -247,11 +245,8 @@ class DashboardRqcTest extends TestCase
             ->get('/dashboard?'.$query)
             ->assertInertia(fn ($page) => $page
                 ->where('filters.cell_id', $otherCell->id)
-                ->where('filters.area_id', $this->assembly->id)
                 ->where('summary.sessions', 1)
                 ->where('summary.defect', 6)
-                ->has('areas', 1)
-                ->where('areas.0.name', 'Assembly')
             );
     }
 
@@ -270,13 +265,10 @@ class DashboardRqcTest extends TestCase
                 ->where('model.name', 'GALAXY 8 M')
                 ->has('processAreas', 2)
                 ->where('processAreas.0.name', 'Assembly')
-                ->where('processAreas.0.defect', 5)
-                ->where('processAreas.0.sample', 20)
                 ->where('processAreas.0.processes.0.name', 'Back height/ Quarter')
                 ->where('processAreas.0.processes.0.defect', 5)
                 ->where('processAreas.0.processes.0.qty_check', 20)
                 ->where('processAreas.1.name', 'Stitching')
-                ->where('processAreas.1.sessions', 0)
                 ->where('processAreas.1.processes.0.defect', 0)
                 ->where('processAreas.1.processes.0.defect_rate', null)
                 ->has('topDefects', 2)
@@ -336,7 +328,6 @@ class DashboardRqcTest extends TestCase
                 ->where('summary.defect_rate', null)
                 ->has('series', 1)
                 ->where('series.0.pass_rate', null)
-                ->has('areas', 0)
                 ->has('topDefects', 0)
             );
 

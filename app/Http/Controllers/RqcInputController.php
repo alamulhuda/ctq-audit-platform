@@ -523,8 +523,6 @@ class RqcInputController extends Controller
         return redirect()
             ->route('rqc.history.show', $inspection)
             ->with('success', 'Perubahan sesi RQC tersimpan.');
-
-        return $redirect;
     }
 
     /**

@@ -25,7 +25,6 @@ const local = reactive({
     model_id: props.filters.model_id ?? '',
     cell_id: props.filters.cell_id ?? '',
     purchase_order_id: props.filters.purchase_order_id ?? '',
-    area_id: props.filters.area_id ?? '',
 });
 
 watch(
@@ -37,7 +36,6 @@ watch(
         local.model_id = filters.model_id ?? '';
         local.cell_id = filters.cell_id ?? '';
         local.purchase_order_id = filters.purchase_order_id ?? '';
-        local.area_id = filters.area_id ?? '';
     },
     { deep: true },
 );
@@ -97,7 +95,6 @@ function apply(overrides = {}) {
             model_id: local.model_id || null,
             cell_id: local.cell_id || null,
             purchase_order_id: local.purchase_order_id || null,
-            area_id: local.area_id || null,
         },
         overrides,
     );
@@ -249,30 +246,6 @@ function clearFocus(key) {
                         :value="cell.id"
                     >
                         {{ cell.name }}
-                    </option>
-                </select>
-            </div>
-
-            <div class="min-w-[10rem] flex-1">
-                <label
-                    for="filter-area"
-                    class="mb-1 block text-xs font-medium text-gray-600"
-                >
-                    Area
-                </label>
-                <select
-                    id="filter-area"
-                    v-model="local.area_id"
-                    :class="selectClass"
-                    @change="apply()"
-                >
-                    <option value="">Semua area</option>
-                    <option
-                        v-for="area in options.areas"
-                        :key="area.id"
-                        :value="area.id"
-                    >
-                        {{ area.name }}
                     </option>
                 </select>
             </div>

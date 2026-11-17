@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 /**
  * Ringkasan operasional untuk admin.
  *
- * Angka mengikuti filter dashboard (rentang tanggal, model, area, cell, PO).
+ * Angka mengikuti filter dashboard (rentang tanggal, model, cell, PO).
  * Sampel RQC = sesi x 20; TQC memakai penyebut dari kalender produksi, bukan
  * qty check file, dan persentase tidak dirata-ratakan.
  */

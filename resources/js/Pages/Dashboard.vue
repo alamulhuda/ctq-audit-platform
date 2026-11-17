@@ -1,6 +1,5 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AreaRateBars from '@/Components/Dashboard/AreaRateBars.vue';
 import ChartCard from '@/Components/Dashboard/ChartCard.vue';
 import DashboardNav from '@/Components/Dashboard/DashboardNav.vue';
 import DefectBars from '@/Components/Dashboard/DefectBars.vue';
@@ -21,7 +20,6 @@ const props = defineProps({
     filterOptions: { type: Object, required: true },
     summary: { type: Object, required: true },
     series: { type: Array, required: true },
-    areas: { type: Array, required: true },
     topDefects: { type: Array, required: true },
     settings: { type: Object, required: true },
     tqc: { type: Object, required: true },
@@ -41,7 +39,6 @@ const stats = computed(() => [
         hint: `${props.summary.sample_size} per sesi`,
     },
     { label: 'Defect', value: formatNumber(props.summary.defect) },
-    { label: 'Area terisi', value: formatNumber(props.summary.areas) },
 ]);
 
 const widgets = computed(() => props.settings.summary_widgets ?? []);
@@ -56,14 +53,8 @@ function orderOf(key) {
     return index === -1 ? 99 : index;
 }
 
-function spanClass(key) {
-    if (key !== 'area_chart' && key !== 'top_defects') {
-        return 'lg:col-span-2';
-    }
-
-    return hasWidget('area_chart') && hasWidget('top_defects')
-        ? 'lg:col-span-1'
-        : 'lg:col-span-2';
+function spanClass() {
+    return 'lg:col-span-2';
 }
 
 function navigate(overrides) {
@@ -72,12 +63,6 @@ function navigate(overrides) {
         queryFromFilters(props.filters, overrides),
         { preserveScroll: true, preserveState: true, replace: true },
     );
-}
-
-function selectArea(area) {
-    navigate({
-        area_id: props.filters.area_id === area.id ? null : area.id,
-    });
 }
 
 function selectDefect(defect) {
@@ -204,24 +189,6 @@ function selectDefect(defect) {
                             <LineTrendChart
                                 :series="series"
                                 :threshold="summary.threshold"
-                            />
-                        </ChartCard>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('area_chart')"
-                        :class="spanClass('area_chart')"
-                        :style="{ order: orderOf('area_chart') }"
-                    >
-                        <ChartCard
-                            title="Defect rate per area"
-                            subtitle="Klik batang untuk memfilter area."
-                            :empty="areas.length === 0"
-                        >
-                            <AreaRateBars
-                                :items="areas"
-                                :threshold="summary.threshold"
-                                @select="selectArea"
                             />
                         </ChartCard>
                     </div>

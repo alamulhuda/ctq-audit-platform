@@ -1,6 +1,5 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AreaRateBars from '@/Components/Dashboard/AreaRateBars.vue';
 import ChartCard from '@/Components/Dashboard/ChartCard.vue';
 import DashboardNav from '@/Components/Dashboard/DashboardNav.vue';
 import DefectBars from '@/Components/Dashboard/DefectBars.vue';
@@ -43,10 +42,6 @@ const stats = computed(() => [
         value: `${formatNumber(props.summary.defect)} / ${formatNumber(props.summary.sample)}`,
     },
     { label: 'Sesi', value: formatNumber(props.summary.sessions) },
-    {
-        label: 'Area terisi',
-        value: formatNumber(props.summary.areas),
-    },
 ]);
 
 const widgets = computed(() => props.settings.rqc_widgets ?? []);
@@ -61,14 +56,8 @@ function orderOf(key) {
     return index === -1 ? 99 : index;
 }
 
-function spanClass(key) {
-    if (key !== 'top_defects' && key !== 'area_chart') {
-        return 'lg:col-span-2';
-    }
-
-    return hasWidget('top_defects') && hasWidget('area_chart')
-        ? 'lg:col-span-1'
-        : 'lg:col-span-2';
+function spanClass() {
+    return 'lg:col-span-2';
 }
 
 function navigate(overrides) {
@@ -77,12 +66,6 @@ function navigate(overrides) {
         queryFromFilters(props.filters, overrides),
         { preserveScroll: true, preserveState: true, replace: true },
     );
-}
-
-function selectArea(area) {
-    navigate({
-        area_id: props.filters.area_id === area.id ? null : area.id,
-    });
 }
 
 function selectProcess(process) {
@@ -118,7 +101,7 @@ function overThreshold(rate) {
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 class="text-xl font-semibold leading-tight text-gray-800">
-                        RQC per area dan proses
+                        RQC per proses
                     </h2>
                     <p class="mt-1 text-sm text-gray-500">
                         {{ model ? model.name : 'Belum ada model' }} ·
@@ -214,35 +197,16 @@ function overThreshold(rate) {
                                 <div
                                     class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4"
                                 >
-                                    <button
-                                        type="button"
-                                        class="text-left"
-                                        @click="selectArea(area)"
-                                    >
+                                    <div>
                                         <h3
-                                            class="text-sm font-semibold text-gray-900 hover:text-brand-700"
+                                            class="text-sm font-semibold text-gray-900"
                                         >
                                             {{ area.name }}
                                         </h3>
                                         <p class="mt-0.5 text-xs text-gray-500">
-                                            {{ area.sessions }} sesi ·
-                                            {{ area.defect }} defect /
-                                            {{ area.sample }} sampel
+                                            Kelompok area setup
                                         </p>
-                                    </button>
-                                    <span
-                                        class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                                        :class="
-                                            overThreshold(area.defect_rate)
-                                                ? 'bg-red-50 text-red-700'
-                                                : area.defect_rate === null
-                                                  ? 'bg-gray-100 text-gray-500'
-                                                  : 'bg-green-50 text-green-700'
-                                        "
-                                    >
-                                        {{ formatPercent(area.defect_rate) }}
-                                        defect rate
-                                    </span>
+                                    </div>
                                 </div>
 
                                 <div class="divide-y divide-gray-100">
@@ -317,24 +281,6 @@ function overThreshold(rate) {
                     </div>
 
                     <div
-                        v-if="hasWidget('area_chart')"
-                        :class="spanClass('area_chart')"
-                        :style="{ order: orderOf('area_chart') }"
-                    >
-                        <ChartCard
-                            title="Defect rate per area"
-                            subtitle="Klik batang untuk memfilter area."
-                            :empty="processAreas.length === 0"
-                        >
-                            <AreaRateBars
-                                :items="processAreas"
-                                :threshold="summary.threshold"
-                                @select="selectArea"
-                            />
-                        </ChartCard>
-                    </div>
-
-                    <div
                         v-if="hasWidget('findings')"
                         :class="spanClass('findings')"
                         :style="{ order: orderOf('findings') }"
@@ -381,8 +327,7 @@ function overThreshold(rate) {
                                                         finding.checking_time,
                                                     )
                                                 }}
-                                                · {{ finding.cell }} ·
-                                                {{ finding.area }}
+                                                · {{ finding.cell }}
                                                 <span v-if="finding.po_number">
                                                     · PO {{ finding.po_number }}
                                                 </span>

@@ -33,7 +33,7 @@ const option = computed(() => {
 
                 return [
                     `<strong>${row.name}</strong>`,
-                    `${row.process} · ${row.area}`,
+                    `${row.process}`,
                     `Qty defect: ${row.qty}`,
                 ].join('<br/>');
             },

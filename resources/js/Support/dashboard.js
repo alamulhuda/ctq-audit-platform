@@ -39,7 +39,6 @@ export function queryFromFilters(filters, overrides = {}) {
         model_id: filters.model_id,
         cell_id: filters.cell_id,
         purchase_order_id: filters.purchase_order_id,
-        area_id: filters.area_id,
         process_id: filters.process_id,
         defect_id: filters.defect_id,
         ...overrides,

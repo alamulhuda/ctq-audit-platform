@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Area;
 use App\Models\Cell;
 use App\Models\DashboardSetting;
 use App\Models\Model as ProductionModel;
@@ -52,7 +51,6 @@ class RqcDashboardService
             'defect_rate' => $sample > 0 ? $defect / $sample : null,
             'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
             'threshold' => $filters->threshold(),
-            'areas' => $this->inspectionQuery($filters)->distinct()->count('area_id'),
             'models' => $this->inspectionQuery($filters)->distinct()->count('model_id'),
         ];
     }
@@ -102,55 +100,14 @@ class RqcDashboardService
     }
 
     /**
-     * Ringkasan per area.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function areas(DashboardFilters $filters): array
-    {
-        $sampleSize = $this->sampleSize();
-        $threshold = $filters->threshold();
-
-        return $this->tableInspectionQuery($filters)
-            ->join('areas', 'areas.id', '=', 'rqc_inspections.area_id')
-            ->leftJoin('rqc_items', 'rqc_items.rqc_inspection_id', '=', 'rqc_inspections.id')
-            ->selectRaw('areas.id as id')
-            ->selectRaw('areas.name as name')
-            ->selectRaw('COUNT(DISTINCT rqc_inspections.id) as sessions')
-            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
-            ->groupBy('areas.id', 'areas.name')
-            ->orderBy('areas.name')
-            ->get()
-            ->map(function (object $row) use ($sampleSize, $threshold): array {
-                $sessions = (int) $row->sessions;
-                $defect = (int) $row->defect;
-                $sample = $sessions * $sampleSize;
-
-                return [
-                    'id' => (int) $row->id,
-                    'name' => $row->name,
-                    'sessions' => $sessions,
-                    'sample' => $sample,
-                    'defect' => $defect,
-                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
-                    'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
-                    'over_threshold' => $sample > 0 && ($defect / $sample) > $threshold,
-                ];
-            })
-            ->values()
-            ->all();
-    }
-
-    /**
-     * Panel area dan proses untuk satu model. Proses diambil dari setup aktif,
-     * termasuk proses tanpa defect pada rentang terpilih.
+     * Panel proses untuk satu model, dikelompokkan menurut area setup supaya
+     * nama proses yang sama tetap bisa dibedakan. Area bukan dimensi laporan:
+     * tidak ada sampel atau defect rate per area.
      *
      * @return array<int, array<string, mixed>>
      */
     public function processAreas(DashboardFilters $filters, int $modelId): array
     {
-        $sampleSize = $this->sampleSize();
-
         $processes = ModelProcess::query()
             ->active()
             ->where('model_id', $modelId)
@@ -174,36 +131,12 @@ class RqcDashboardService
             ->get()
             ->keyBy('model_process_id');
 
-        $areaRows = $this->tableInspectionQuery($filters)
-            ->join('areas', 'areas.id', '=', 'rqc_inspections.area_id')
-            ->leftJoin('rqc_items', 'rqc_items.rqc_inspection_id', '=', 'rqc_inspections.id')
-            ->where('rqc_inspections.model_id', $modelId)
-            ->selectRaw('areas.id as id')
-            ->selectRaw('areas.name as name')
-            ->selectRaw('COUNT(DISTINCT rqc_inspections.id) as sessions')
-            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
-            ->groupBy('areas.id', 'areas.name')
-            ->orderBy('areas.name')
-            ->get()
-            ->keyBy('id');
-
         return $processes
             ->groupBy(fn (ModelProcess $process): int => (int) $process->area_id)
-            ->map(function (Collection $group, int $areaId) use ($areaRows, $processSums, $sampleSize, $filters): array {
-                $areaRow = $areaRows->get($areaId);
-                $sessions = (int) ($areaRow->sessions ?? 0);
-                $sample = $sessions * $sampleSize;
-                $defect = (int) ($areaRow->defect ?? 0);
-
+            ->map(function (Collection $group, int $areaId) use ($processSums): array {
                 return [
                     'id' => $areaId,
                     'name' => $group->first()->area?->name ?? 'Area',
-                    'sessions' => $sessions,
-                    'sample' => $sample,
-                    'defect' => $defect,
-                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
-                    'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
-                    'over_threshold' => $sample > 0 && ($defect / $sample) > $filters->threshold(),
                     'processes' => $group
                         ->sortBy('sort_order')
                         ->map(function (ModelProcess $process) use ($processSums): array {
@@ -247,15 +180,13 @@ class RqcDashboardService
             ->join('rqc_item_defects', 'rqc_item_defects.rqc_item_id', '=', 'rqc_items.id')
             ->join('process_defects', 'process_defects.id', '=', 'rqc_item_defects.process_defect_id')
             ->join('model_processes', 'model_processes.id', '=', 'rqc_items.model_process_id')
-            ->join('areas', 'areas.id', '=', 'rqc_inspections.area_id')
             ->when($filters->processId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.model_process_id', $id))
             ->when($filters->defectId, fn (QueryBuilder $query, int $id) => $query->where('rqc_item_defects.process_defect_id', $id))
             ->selectRaw('process_defects.id as id')
             ->selectRaw('process_defects.name as name')
             ->selectRaw('model_processes.name as process')
-            ->selectRaw('areas.name as area')
             ->selectRaw('SUM(rqc_item_defects.qty) as qty')
-            ->groupBy('process_defects.id', 'process_defects.name', 'model_processes.name', 'areas.name')
+            ->groupBy('process_defects.id', 'process_defects.name', 'model_processes.name')
             ->orderByDesc('qty')
             ->orderBy('process_defects.name')
             ->limit($limit)
@@ -264,7 +195,6 @@ class RqcDashboardService
                 'id' => (int) $row->id,
                 'name' => $row->name,
                 'process' => $row->process,
-                'area' => $row->area,
                 'qty' => (int) $row->qty,
             ])
             ->values()
@@ -283,9 +213,8 @@ class RqcDashboardService
         return $this->itemQuery($filters, withFocus: true)
             ->where('rqc_items.qty_defect', '>', 0)
             ->with([
-                'inspection:id,inspected_date,checking_time,cell_id,area_id,purchase_order_id',
+                'inspection:id,inspected_date,checking_time,cell_id,purchase_order_id',
                 'inspection.cell:id,name',
-                'inspection.area:id,name',
                 'inspection.purchaseOrder:id,po_number,article',
                 'process:id,name',
                 'defects.processDefect:id,name',
@@ -304,7 +233,6 @@ class RqcDashboardService
                 'inspected_date' => $item->inspection?->inspected_date?->toDateString(),
                 'checking_time' => $item->inspection?->checking_time,
                 'cell' => $item->inspection?->cell?->name,
-                'area' => $item->inspection?->area?->name,
                 'po_number' => $item->inspection?->purchaseOrder?->po_number,
                 'article' => $item->inspection?->purchaseOrder?->article,
                 'process' => $item->process?->name,
@@ -378,13 +306,6 @@ class RqcDashboardService
             ->values()
             ->all();
 
-        $areas = Area::query()
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (Area $area): array => ['id' => $area->id, 'name' => $area->name])
-            ->values()
-            ->all();
-
         $purchaseOrders = PurchaseOrder::query()
             ->when($filters->modelId, fn (Builder $query, int $id) => $query->where('model_id', $id))
             ->orderBy('po_number')
@@ -401,7 +322,6 @@ class RqcDashboardService
         return [
             'models' => $models,
             'cells' => $cells,
-            'areas' => $areas,
             'purchase_orders' => $purchaseOrders,
             'periods' => collect(DashboardFilters::PERIODS)
                 ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
@@ -536,8 +456,7 @@ class RqcDashboardService
             ])
             ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.model_id', $id))
             ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.cell_id', $id))
-            ->when($filters->purchaseOrderId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.purchase_order_id', $id))
-            ->when($filters->areaId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.area_id', $id));
+            ->when($filters->purchaseOrderId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.purchase_order_id', $id));
 
         if ($filters->resolvedPeriod() === DashboardFilters::WEEKLY) {
             $query->whereIn(
@@ -558,8 +477,7 @@ class RqcDashboardService
             ])
             ->when($filters->modelId, fn (Builder $query, int $id) => $query->where('model_id', $id))
             ->when($filters->cellId, fn (Builder $query, int $id) => $query->where('cell_id', $id))
-            ->when($filters->purchaseOrderId, fn (Builder $query, int $id) => $query->where('purchase_order_id', $id))
-            ->when($filters->areaId, fn (Builder $query, int $id) => $query->where('area_id', $id));
+            ->when($filters->purchaseOrderId, fn (Builder $query, int $id) => $query->where('purchase_order_id', $id));
 
         if ($filters->resolvedPeriod() === DashboardFilters::WEEKLY) {
             $query->whereIn(DB::raw('WEEKDAY(inspected_date)'), $filters->weekdayIndexes());

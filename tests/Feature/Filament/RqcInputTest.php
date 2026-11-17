@@ -228,6 +228,32 @@ class RqcInputTest extends TestCase
         $service->create($this->payload(), $roving);
     }
 
+    public function test_third_session_for_the_same_cell_warns_but_is_saved(): void
+    {
+        $service = app(RqcInspectionService::class);
+
+        $first = $service->create($this->payload(), User::factory()->assignedToAllModels()->create());
+        $second = $service->create(
+            $this->payload(['checking_time' => RqcInspection::AFTERNOON]),
+            User::factory()->assignedToAllModels()->create(),
+        );
+
+        $this->assertNull($service->overflowWarning($first));
+        $this->assertNull($service->overflowWarning($second));
+
+        $third = $service->create($this->payload(), User::factory()->assignedToAllModels()->create());
+
+        $this->assertSame(3, RqcInspection::query()
+            ->whereDate('inspected_date', '2026-11-02')
+            ->where('cell_id', $this->cell->id)
+            ->count());
+
+        $warning = (string) $service->overflowWarning($third);
+
+        $this->assertStringContainsString('melewati target 2 sesi (40 pcs)', $warning);
+        $this->assertStringContainsString('sampel menjadi 60 pcs', $warning);
+    }
+
     public function test_admin_sees_every_rqc_session(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();

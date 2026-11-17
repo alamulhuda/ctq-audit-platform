@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Cell;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
+use App\Models\Setting;
 use App\Models\User;
 use App\Support\RqcSetup;
 use Carbon\CarbonImmutable;
@@ -16,6 +17,12 @@ use Illuminate\Validation\ValidationException;
 
 class RqcInspectionService
 {
+    /**
+     * Target sesi RQC per cell per hari. Sesi berikutnya tetap disimpan
+     * tetapi memunculkan peringatan (lihat docs/decisions/0008).
+     */
+    public const DAILY_SESSION_TARGET = 2;
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -32,6 +39,31 @@ class RqcInspectionService
                 'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, cell, dan area yang sama.",
             ]);
         }
+    }
+
+    /**
+     * Peringatan saat sesi baru membuat sebuah cell melewati target harian.
+     * Sesi ke-3 dan seterusnya tetap disimpan, hanya diberi peringatan.
+     */
+    public function overflowWarning(RqcInspection $inspection): ?string
+    {
+        $sessions = RqcInspection::query()
+            ->whereDate('inspected_date', $inspection->inspected_date)
+            ->where('cell_id', $inspection->cell_id)
+            ->count();
+
+        if ($sessions <= self::DAILY_SESSION_TARGET) {
+            return null;
+        }
+
+        $sampleSize = max(1, (int) Setting::get('rqc_sample_size', 20));
+        $targetSample = self::DAILY_SESSION_TARGET * $sampleSize;
+        $sample = $sessions * $sampleSize;
+        $cell = $inspection->cell?->name ?? 'Cell';
+
+        return "{$cell} sudah memiliki {$sessions} sesi hari ini, melewati target "
+            .self::DAILY_SESSION_TARGET." sesi ({$targetSample} pcs). "
+            ."Sesi ini tetap tersimpan sehingga sampel menjadi {$sample} pcs.";
     }
 
     /**
