@@ -71,28 +71,12 @@ onBeforeUnmount(() => {
                     :href="isInputPage ? undefined : route('rqc.index')"
                     class="flex min-w-0 items-center gap-2.5"
                 >
-                    <span
-                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-700 shadow-sm shadow-slate-900/20"
-                    >
-                        <svg
-                            class="h-6 w-6 text-white"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke-width="1.7"
-                            stroke="currentColor"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M4 7.5A2.5 2.5 0 016.5 5h11A2.5 2.5 0 0120 7.5v9a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5v-9z"
-                            />
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M8 12.25l2.75 2.75L16 9.5"
-                            />
-                        </svg>
-                    </span>
+                    <img
+                        src="/images/ap-logo.png"
+                        alt="AP"
+                        class="h-11 w-11 shrink-0 rounded-2xl object-cover shadow-sm shadow-slate-900/20"
+                        draggable="false"
+                    />
                     <span class="min-w-0">
                         <span class="flex items-center gap-1.5">
                             <span
