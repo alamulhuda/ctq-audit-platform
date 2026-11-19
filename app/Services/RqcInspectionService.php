@@ -6,7 +6,6 @@ use App\Models\Area;
 use App\Models\Cell;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
-use App\Models\Setting;
 use App\Models\User;
 use App\Support\RqcSetup;
 use Carbon\CarbonImmutable;
@@ -50,20 +49,19 @@ class RqcInspectionService
         $sessions = RqcInspection::query()
             ->whereDate('inspected_date', $inspection->inspected_date)
             ->where('cell_id', $inspection->cell_id)
-            ->count();
+            ->withSum('items as items_sum_qty_check', 'qty_check')
+            ->get();
 
-        if ($sessions <= self::DAILY_SESSION_TARGET) {
+        if ($sessions->count() <= self::DAILY_SESSION_TARGET) {
             return null;
         }
 
-        $sampleSize = max(1, (int) Setting::get('rqc_sample_size', 20));
-        $targetSample = self::DAILY_SESSION_TARGET * $sampleSize;
-        $sample = $sessions * $sampleSize;
+        $sample = (int) $sessions->sum('items_sum_qty_check');
         $cell = $inspection->cell?->name ?? 'Cell';
 
-        return "{$cell} sudah memiliki {$sessions} sesi hari ini, melewati target "
-            .self::DAILY_SESSION_TARGET." sesi ({$targetSample} pcs). "
-            ."Sesi ini tetap tersimpan sehingga sampel menjadi {$sample} pcs.";
+        return "{$cell} sudah memiliki {$sessions->count()} sesi hari ini, melewati target "
+            .self::DAILY_SESSION_TARGET.' sesi. '
+            ."Sesi ini tetap tersimpan sehingga total sampel cell menjadi {$sample} pcs.";
     }
 
     /**
@@ -483,16 +481,17 @@ class RqcInspectionService
                 }
             }
 
-            if ($qtyTotal > $process->qty_check_default) {
+            if ($qtyTotal > RqcInspection::SAMPLE_PER_PROCESS) {
                 throw ValidationException::withMessages([
-                    'items' => "Jumlah defect proses {$process->name} ({$qtyTotal}) melebihi qty check ({$process->qty_check_default}).",
+                    'items' => "Jumlah defect proses {$process->name} ({$qtyTotal}) melebihi sampel "
+                        .RqcInspection::SAMPLE_PER_PROCESS.' pcs per proses.',
                 ]);
             }
 
             $item = $inspection->items()->create([
                 'model_process_id' => $process->getKey(),
                 'ctq_type_id' => $process->ctq_type_id,
-                'qty_check' => $process->qty_check_default,
+                'qty_check' => RqcInspection::SAMPLE_PER_PROCESS,
                 'qty_defect' => $qtyTotal,
                 'photo' => $this->stringOrNull($submittedItem['photo'] ?? null),
                 'action_plan' => $this->stringOrNull($submittedItem['action_plan'] ?? null),

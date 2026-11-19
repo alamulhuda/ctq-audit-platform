@@ -68,7 +68,7 @@ class RqcVueInputTest extends TestCase
                 ->has('models', 1)
                 ->where('models.0.name', 'GALAXY 8 M')
                 ->where('models.0.po_numbers', ['902069753'])
-                ->where('sampleSize', 20)
+                ->where('samplePerProcess', 20)
             );
     }
 
@@ -92,6 +92,49 @@ class RqcVueInputTest extends TestCase
                 ->where('todaySummary.models', 1)
                 ->where('todaySummary.pass_rate', 0.75)
                 ->where('dailySessionTarget', 2)
+            );
+    }
+
+    public function test_model_picker_summarizes_sample_from_all_processes(): void
+    {
+        $secondProcess = ModelProcess::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'area_id' => $this->area->id,
+            'name' => 'Index second process',
+            'ctq_type_id' => $this->process->ctq_type_id,
+            'qty_check_default' => 30,
+            'sort_order' => 99,
+            'is_active' => true,
+        ]);
+
+        $secondDefect = ProcessDefect::query()->create([
+            'model_process_id' => $secondProcess->id,
+            'name' => 'Index second defect',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $payload = $this->payload(['inspected_date' => today()->toDateString()]);
+        $payload['items'][] = [
+            'model_process_id' => $secondProcess->id,
+            'defects' => [
+                ['process_defect_id' => $secondDefect->id, 'qty' => 1],
+            ],
+        ];
+
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->actingAs($roving)
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertRedirect(route('rqc.history'));
+
+        $this->actingAs($roving)
+            ->get('/rqc')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('todaySummary.sessions', 1)
+                ->where('todaySummary.defect', 6)
+                ->where('todaySummary.pass_rate', 0.85)
             );
     }
 
@@ -147,7 +190,7 @@ class RqcVueInputTest extends TestCase
                 ->has('cells', 4)
                 ->has('purchaseOrders', 1)
                 ->where('purchaseOrders.0.qty_order', 1218)
-                ->where('sampleSize', 20)
+                ->where('samplePerProcess', 20)
                 ->where('dailyThreshold', 20)
             );
     }
@@ -262,6 +305,48 @@ class RqcVueInputTest extends TestCase
         $item = $inspection->items->firstOrFail();
         $this->assertSame($this->process->id, $item->model_process_id);
         $this->assertSame(20, $item->qty_check);
+    }
+
+    public function test_session_sample_follows_the_number_of_processes(): void
+    {
+        $secondProcess = ModelProcess::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'area_id' => $this->area->id,
+            'name' => 'Second process',
+            'ctq_type_id' => $this->process->ctq_type_id,
+            'qty_check_default' => 30,
+            'sort_order' => 99,
+            'is_active' => true,
+        ]);
+
+        $secondDefect = ProcessDefect::query()->create([
+            'model_process_id' => $secondProcess->id,
+            'name' => 'Second defect',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $payload = $this->payload();
+        $payload['items'][] = [
+            'model_process_id' => $secondProcess->id,
+            'ctq_type_id' => $secondProcess->ctq_type_id,
+            'qty_check' => 30,
+            'defects' => [
+                ['process_defect_id' => $secondDefect->id, 'qty' => 1],
+            ],
+        ];
+
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertRedirect(route('rqc.history'));
+
+        $inspection = RqcInspection::query()->firstOrFail();
+
+        $this->assertSame(40, $inspection->sample_size);
+        $this->assertSame(
+            20,
+            $inspection->items()->where('model_process_id', $secondProcess->id)->value('qty_check'),
+        );
     }
 
     public function test_roving_can_upload_an_action_plan_photo(): void

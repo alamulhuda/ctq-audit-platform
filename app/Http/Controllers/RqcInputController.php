@@ -12,7 +12,6 @@ use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
 use App\Models\RqcItem;
-use App\Models\Setting;
 use App\Services\RqcInspectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -52,17 +51,16 @@ class RqcInputController extends Controller
                 'po_numbers' => $model->purchaseOrders->pluck('po_number')->values(),
             ]);
 
-        $sampleSize = max(1, (int) Setting::get('rqc_sample_size', 20));
-
         $todaySessions = RqcInspection::query()
             ->forUser($user)
             ->whereDate('inspected_date', today())
             ->withSum('items as total_defect', 'qty_defect')
+            ->withSum('items as total_sample', 'qty_check')
             ->get(['id', 'model_id']);
 
         $todayCount = $todaySessions->count();
         $todayDefect = (int) $todaySessions->sum('total_defect');
-        $todaySample = $todayCount * $sampleSize;
+        $todaySample = (int) $todaySessions->sum('total_sample');
 
         return Inertia::render('Rqc/Index', [
             'models' => $models,
@@ -77,7 +75,7 @@ class RqcInputController extends Controller
                     : null,
             ],
             'dailySessionTarget' => 2,
-            'sampleSize' => $sampleSize,
+            'samplePerProcess' => RqcInspection::SAMPLE_PER_PROCESS,
         ]);
     }
 
@@ -142,7 +140,7 @@ class RqcInputController extends Controller
             'purchaseOrders' => $purchaseOrders,
             'checkingTimes' => RqcInspection::checkingTimeOptions(),
             'today' => today()->toDateString(),
-            'sampleSize' => max(1, (int) Setting::get('rqc_sample_size', 20)),
+            'samplePerProcess' => RqcInspection::SAMPLE_PER_PROCESS,
             'dailyThreshold' => (float) DashboardSetting::current()->daily_defect_threshold,
             'doneToday' => $doneToday,
         ]);
@@ -170,7 +168,7 @@ class RqcInputController extends Controller
                 'id' => $process->id,
                 'name' => $process->name,
                 'ctq_type' => $process->ctqType?->name,
-                'qty_check' => (int) $process->qty_check_default,
+                'qty_check' => RqcInspection::SAMPLE_PER_PROCESS,
                 'is_usp' => (bool) $process->is_usp,
                 'defects' => $process->defects->map(fn ($defect): array => [
                     'id' => $defect->id,

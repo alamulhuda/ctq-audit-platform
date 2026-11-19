@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ModelProcess;
+use App\Models\RqcInspection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
@@ -49,7 +50,7 @@ class RqcSetup
             $items[(string) Str::uuid()] = [
                 'model_process_id' => $process->id,
                 'ctq_type_id' => $process->ctq_type_id,
-                'qty_check' => $process->qty_check_default,
+                'qty_check' => RqcInspection::SAMPLE_PER_PROCESS,
                 'defects' => $defects,
                 'photo' => null,
                 'action_plan' => null,

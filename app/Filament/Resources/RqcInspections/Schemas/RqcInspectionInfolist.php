@@ -46,7 +46,7 @@ class RqcInspectionInfolist
                             ->label('Total defect')
                             ->state(fn (RqcInspection $record): int => $record->total_defect),
                         TextEntry::make('sample_size')
-                            ->label('Sampel')
+                            ->label('Total sampel (pcs)')
                             ->state(fn (RqcInspection $record): int => $record->sample_size),
 
                         TextEntry::make('note')

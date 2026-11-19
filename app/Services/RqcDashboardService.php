@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Storage;
  *
  * Aturan hitung mengikuti PRD: sampel 20 per sesi, defect dijumlahkan dulu,
  * persentase tidak dirata-ratakan, dan minggu = Senin-Jumat.
+ *
+ * Catatan: input RQC sudah memakai 20 pcs per proses (decision 0009), tetapi
+ * dashboard masih memakai asumsi lama sampai perombakan dashboard selesai.
  */
 class RqcDashboardService
 {

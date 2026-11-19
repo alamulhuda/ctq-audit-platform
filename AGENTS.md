@@ -69,16 +69,17 @@ php artisan make:filament-user
 ## Aturan domain (jangan diubah tanpa keputusan baru)
 
 - Setup dashboard (tampilan) terpisah dari setup input RQC: parameter tampilan di `dashboard_settings`, parameter domain di `settings`.
-- RQC: input roving, sampel **20 pcs per sesi** (bukan pasang), **40 pcs per hari per cell**. Area tidak menambah target dan bukan dimensi laporan.
+- RQC: input roving, sampel **20 pcs per proses** (bukan pasang). Sampel sesi = **jumlah proses aktif pada area terpilih × 20 pcs**; area tidak menambah sampel dan bukan dimensi laporan. Lihat `docs/decisions/0009`.
 - `checking_time` = **label Checking Time** (`Pagi`/`Sore`), bukan shift, jam,
   atau waktu aktual. Jam kerja tidak konstan dan tidak divalidasi; roving bebas
   memilih sesi. Roving boleh mengoreksi sesi miliknya (sesi, cell, PO, item);
   tanggal, model, dan area terkunci. Lihat `docs/decisions/0007`.
-- Target RQC = 2 sesi (40 pcs) per cell per hari; satu roving per cell dengan
-  handover diperbolehkan. Sesi ke-3 dan seterusnya tetap disimpan tetapi diberi
-  peringatan target terlampaui. Area (statistik, filter, grafik) tidak dipakai
-  di laporan dashboard; panel proses tetap dikelompokkan per area setup. Lihat
-  `docs/decisions/0008`.
+- Target RQC = 2 sesi per cell per hari (Pagi dan Sore); satu roving per cell
+  dengan handover diperbolehkan. Sampel tiap sesi mengikuti jumlah proses × 20
+  pcs. Sesi ke-3 dan seterusnya tetap disimpan tetapi diberi peringatan target
+  terlampaui. Area (statistik, filter, grafik) tidak dipakai di laporan
+  dashboard; panel proses tetap dikelompokkan per area setup. Lihat
+  `docs/decisions/0008` dan `docs/decisions/0009`.
 - Input RQC roving lewat Vue `/rqc` (`RqcInputController`), admin lewat Filament.
 - Kedua jalur wajib memakai `RqcInspectionService`; jangan duplikasi aturan di controller/form.
 - `rqc_inspections.user_id` = roving yang diinspeksi (termasuk saat admin input);
@@ -92,7 +93,7 @@ php artisan make:filament-user
 - Model nonaktif (`models.is_active = false`) hilang dari picker model roving,
   form input RQC (Vue & Filament), dan tab Riwayat RQC; riwayatnya tetap ada di
   tab "Semua model" dan tetap bisa dikoreksi admin. Lihat `docs/decisions/0005`.
-- RQC defect rate = **total defect / 20** per sesi. Area bukan dimensi laporan.
+- RQC defect rate = **total defect / sampel sesi**, dengan sampel sesi = jumlah proses × 20 pcs. Area bukan dimensi laporan.
 - TQC: penyebut **960 per cell per hari** (`tqc_daily_checks`), bukan dari kolom `qty_check` file.
 - Pass rate = `1 − defect / sampel`. Jangan rata-ratakan persentase harian.
 - Agregasi mingguan/bulanan: jumlahkan defect & sampel dulu, baru hitung.
@@ -131,7 +132,8 @@ php artisan make:filament-user
 - **F4 selesai**: 4 tabel TQC (`tqc_imports`, `tqc_inspections`, `tqc_defects`, `tqc_daily_checks`). Impor CSV di `/admin/tqc-import` (pratinjau tanpa menulis, lalu impor), pemetaan adaptif berbasis nama header + fallback urutan 16 kolom, tanggal bulan Indonesia, PO alfanumerik, upsert idempoten (tanggal + jam mulai + cell + PO + seq; defect per tipe + nama), duplikat persis diabaikan dan qty berbeda dijumlahkan, log baris gagal per unggahan. Data TQC (`/admin/tqc-inspections`) dan Riwayat Unggah TQC hanya-baca; Kalender Produksi TQC (`/admin/tqc-daily-checks`): hanya tanggal yang benar-benar berproduksi (periode + hari kerja → daftar tanggal otomatis, hari jeda dihapus manual), baris manual tidak ditimpa impor, widget cakupan menandai tanggal yang belum tercatat, dan halaman detail baris kalender menampilkan tab hanya-baca Pemeriksaan TQC + Defect TQC (relasi lewat tanggal + cell + model). Penyebut = target/jam × jam kerja per tanggal (bawaan 960); tanggal tanpa baris dianggap tidak berproduksi dan tidak masuk penyebut.
 - **F4.5 selesai**: pematangan admin RQC — koreksi sesi oleh admin (`/admin/rqc-inspections/{record}/edit`; model dan area dikunci supaya snapshot tipe CTQ/qty check tidak berubah), tab per model, filter roving, dan ekspor CSV yang mengikuti tab/filter aktif. Koreksi lewat `RqcInspectionService::update` dan tercatat di activity log.
 - **Checking Time RQC**: `checking_time` dipakai sebagai label `Pagi`/`Sore`, bukan shift atau jam. Roving boleh mengoreksi sesinya sendiri (checking time, cell, PO, item) lewat `/rqc/riwayat/{id}/edit`; tanggal, model, dan area terkunci, dan koreksi tercatat di activity log. Tidak ada jam aktual, window jam, atau auto-suggest berbasis waktu. Lihat `docs/decisions/0007`.
-- **Target RQC per cell**: target 2 sesi (40 pcs) per cell per hari, bukan per area. `TodayCellStatus` memakai ambang 2 sesi; sesi ke-3 tetap disimpan dengan peringatan target terlampaui (flash di Vue, notifikasi di Filament). Laporan area dihapus dari dashboard: statistik, filter, grafik area, dan KPI area pada panel proses; area tetap tersimpan sebagai atribut sesi dan dipakai di setup/input. 
+- **Target RQC per cell**: target 2 sesi per cell per hari, bukan per area. `TodayCellStatus` memakai ambang 2 sesi; sesi ke-3 tetap disimpan dengan peringatan target terlampaui (flash di Vue, notifikasi di Filament). Laporan area dihapus dari dashboard: statistik, filter, grafik area, dan KPI area pada panel proses; area tetap tersimpan sebagai atribut sesi dan dipakai di setup/input.
+- **Sampel RQC per proses**: setiap proses aktif memakai 20 pcs; sampel sesi = jumlah proses × 20 pcs (contoh 5 proses = 100 pcs Pagi dan 100 pcs Sore). `qty_check_default` tidak lagi menentukan sampel RQC baru; snapshot item tetap 20 pcs. Dashboard belum diubah dan akan mengikuti perombakan dashboard. Lihat `docs/decisions/0009`.
 - **Pematangan admin setup**: proses dan defect per model diatur dari tab Proses di halaman edit model; duplikat setup antar model (`ModelSetupService`); hapus master yang masih dipakai diblokir dengan alasan (`MasterDeletion`), bukan error FK; bulk aktif/nonaktif model dan proses; filter model/area pada daftar proses; label Kalender Produksi TQC memakai bahasa Indonesia.
 - **Akses admin**: grup navigasi **Akses** berisi Pengguna (`/admin/users`, `UserResource`) dan Peran (`/admin/roles`, hanya-baca). Admin bisa menambah roving/auditor, ubah nama/NIK/email, reset kata sandi (kosongkan bila tidak diubah), ubah peran, aktif/nonaktif, dan hapus user yang belum punya riwayat. Akun sendiri tidak bisa diturunkan perannya, dinonaktifkan, atau dihapus; user dengan `rqc_inspections` diblokir hapus lewat `MasterDeletion` dan diarahkan ke nonaktifkan.
 - **Pembagian model roving**: pivot `model_user` + section "Model RQC" di form Pengguna (multi-select chip, hanya tampil untuk role roving), kolom badge ringkas + filter model di daftar Pengguna. Roving hanya melihat/membuka model yang ditugaskan; URL langsung ditolak 403. Admin input atas nama roving mengikuti penugasan yang sama, koreksi tetap bebas. Backfill migration menugaskan semua model aktif ber-setup ke roving lama. Lihat `docs/decisions/0006`.

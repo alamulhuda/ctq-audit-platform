@@ -12,7 +12,7 @@ const props = defineProps({
     purchaseOrders: { type: Array, default: () => [] },
     checkingTimes: { type: Object, default: () => ({}) },
     today: { type: String, required: true },
-    sampleSize: { type: Number, default: 20 },
+    samplePerProcess: { type: Number, default: 20 },
     dailyThreshold: { type: Number, default: 20 },
     doneToday: { type: Array, default: () => [] },
 });
@@ -126,8 +126,15 @@ const totalDefect = computed(() =>
     processes.value.reduce((sum, process, index) => sum + processTotal(index), 0),
 );
 
+const totalSample = computed(() =>
+    processes.value.reduce(
+        (sum, process) => sum + (Number(process.qty_check) || 0),
+        0,
+    ),
+);
+
 const totalDefectRate = computed(
-    () => totalDefect.value / Math.max(1, props.sampleSize),
+    () => totalDefect.value / Math.max(1, totalSample.value),
 );
 
 const totalPassRate = computed(() => Math.max(0, 1 - totalDefectRate.value));
@@ -1377,15 +1384,27 @@ onBeforeUnmount(() => {
                                 Qty Check
                             </p>
                             <p class="mt-0.5 truncate text-[11px] text-slate-500">
-                                Sampel acak per sesi
+                                Sampel acak per proses
                             </p>
                         </div>
                         <span
                             class="shrink-0 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-700 ring-1 ring-emerald-100"
                         >
-                            {{ sampleSize }} Pasang
+                            {{ samplePerProcess }} pcs
                         </span>
                     </div>
+
+                    <p
+                        v-if="selectedPo && processes.length"
+                        class="text-[11px] leading-relaxed text-slate-500"
+                    >
+                        {{ processes.length }} proses × {{ samplePerProcess }} pcs
+                        =
+                        <span class="font-semibold text-slate-700">
+                            {{ totalSample }} pcs
+                        </span>
+                        per sesi
+                    </p>
 
                     <p
                         v-if="selectedPo?.article"
@@ -2489,7 +2508,7 @@ onBeforeUnmount(() => {
                             {{ totalDefect }}
                         </p>
                         <p class="mt-1 text-[10px] text-slate-400">
-                            dari {{ sampleSize }} sampel
+                            dari {{ totalSample }} sampel
                         </p>
                     </div>
                     <div
@@ -2533,8 +2552,9 @@ onBeforeUnmount(() => {
                             class="mt-1 block text-xs leading-relaxed text-slate-600"
                         >
                             Saya menyatakan dengan sungguh-sungguh bahwa sampling
-                            {{ sampleSize }} pasang diambil acak sesuai SOP CTQ
-                            RQC dan hasil audit akurat tanpa modifikasi.
+                            {{ totalSample }} pcs ({{ processes.length }} proses ×
+                            {{ samplePerProcess }} pcs) diambil acak sesuai SOP
+                            CTQ RQC dan hasil audit akurat tanpa modifikasi.
                         </span>
                     </span>
                 </label>

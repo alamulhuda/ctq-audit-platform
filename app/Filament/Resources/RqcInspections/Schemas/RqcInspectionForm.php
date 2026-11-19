@@ -193,9 +193,15 @@ class RqcInspectionForm
                             ->columnSpanFull(),
                     ]),
                 Section::make('Proses dan defect')
-                    ->description('Pilih PO dan area untuk memuat proses dari setup CTQ. Qty defect dihitung otomatis.')
+                    ->description('Pilih PO dan area untuk memuat proses dari setup CTQ. Setiap proses memakai 20 pcs; total sampel sesi mengikuti jumlah proses.')
                     ->columnSpanFull()
                     ->components([
+                        Placeholder::make('session_sample')
+                            ->label('Sampel sesi')
+                            ->content(fn (Get $get): string => collect($get('items') ?? [])
+                                ->sum(fn (mixed $item): int => is_array($item) ? (int) ($item['qty_check'] ?? 0) : 0).' pcs')
+                            ->visible(fn (Get $get): bool => filled($get('items')))
+                            ->columnSpanFull(),
                         Repeater::make('items')
                             ->label('Proses')
                             ->addable(false)

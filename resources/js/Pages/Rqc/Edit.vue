@@ -577,13 +577,13 @@ onBeforeUnmount(() => {
                 <div class="mt-3 grid grid-cols-2 gap-3">
                     <div class="rounded-xl bg-slate-50 px-3 py-2.5">
                         <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                            Total Sampel (Pasang)
+                            Total Sampel (pcs)
                         </p>
                         <p class="mt-1 text-xl font-extrabold leading-none text-slate-900">
                             {{ session.sample_size }}
                         </p>
                         <p class="mt-1 text-[10px] text-slate-400">
-                            Tetap {{ session.sample_size }} per sesi
+                            {{ session.items.length }} proses · total sesi
                         </p>
                     </div>
                     <div class="rounded-xl bg-slate-50 px-3 py-2.5">

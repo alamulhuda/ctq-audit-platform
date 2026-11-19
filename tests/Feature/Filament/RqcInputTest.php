@@ -217,6 +217,46 @@ class RqcInputTest extends TestCase
         app(RqcInspectionService::class)->create($payload, $roving);
     }
 
+    public function test_each_process_gets_twenty_pcs_sample(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $payload = $this->payload();
+
+        for ($index = 1; $index <= 4; $index++) {
+            [$process, $defect] = $this->createProcess("Extra process {$index}", 30);
+
+            $payload['items'][] = [
+                'model_process_id' => $process->id,
+                'ctq_type_id' => $process->ctq_type_id,
+                'qty_check' => 30,
+                'defects' => [
+                    ['process_defect_id' => $defect->id, 'qty' => 1],
+                ],
+            ];
+        }
+
+        $inspection = app(RqcInspectionService::class)->create($payload, $roving);
+
+        $this->assertCount(5, $inspection->items);
+        $this->assertSame(100, $inspection->sample_size);
+        $this->assertSame([20], $inspection->items->pluck('qty_check')->unique()->values()->all());
+    }
+
+    public function test_defect_per_process_is_limited_to_twenty_pcs(): void
+    {
+        $this->process->update(['qty_check_default' => 30]);
+
+        $payload = $this->payload();
+        $payload['items'][0]['defects'][0]['qty'] = 21;
+
+        $this->expectException(ValidationException::class);
+
+        app(RqcInspectionService::class)->create(
+            $payload,
+            User::factory()->assignedToAllModels()->create(),
+        );
+    }
+
     public function test_same_session_can_not_be_submitted_twice(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
@@ -250,8 +290,8 @@ class RqcInputTest extends TestCase
 
         $warning = (string) $service->overflowWarning($third);
 
-        $this->assertStringContainsString('melewati target 2 sesi (40 pcs)', $warning);
-        $this->assertStringContainsString('sampel menjadi 60 pcs', $warning);
+        $this->assertStringContainsString('melewati target 2 sesi', $warning);
+        $this->assertStringContainsString('total sampel cell menjadi 60 pcs', $warning);
     }
 
     public function test_admin_sees_every_rqc_session(): void
@@ -596,6 +636,31 @@ class RqcInputTest extends TestCase
             $this->payload(['user_id' => $otherRoving->id]),
             $roving,
         );
+    }
+
+    /**
+     * @return array{0: ModelProcess, 1: ProcessDefect}
+     */
+    protected function createProcess(string $name, int $qtyCheck = 20): array
+    {
+        $process = ModelProcess::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'area_id' => $this->area->id,
+            'name' => $name,
+            'ctq_type_id' => $this->process->ctq_type_id,
+            'qty_check_default' => $qtyCheck,
+            'sort_order' => 99,
+            'is_active' => true,
+        ]);
+
+        $defect = ProcessDefect::query()->create([
+            'model_process_id' => $process->id,
+            'name' => "Defect {$name}",
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        return [$process, $defect];
     }
 
     /**

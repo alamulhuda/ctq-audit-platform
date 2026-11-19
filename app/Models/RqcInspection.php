@@ -14,6 +14,12 @@ class RqcInspection extends Model
 
     public const AFTERNOON = 'AFTERNOON';
 
+    /**
+     * Sampel RQC selalu 20 pcs untuk setiap proses yang diperiksa.
+     * Sampel sesi = jumlah proses aktif x konstanta ini.
+     */
+    public const SAMPLE_PER_PROCESS = 20;
+
     protected $fillable = [
         'user_id',
         'created_by',
@@ -97,7 +103,13 @@ class RqcInspection extends Model
 
     public function getSampleSizeAttribute(): int
     {
-        return max(0, (int) Setting::get('rqc_sample_size', 20));
+        if ($this->relationLoaded('items')) {
+            return (int) $this->items->sum('qty_check');
+        }
+
+        $sum = $this->getAttribute('items_sum_qty_check');
+
+        return (int) ($sum ?? $this->items()->sum('qty_check'));
     }
 
     public function getDefectRateAttribute(): float

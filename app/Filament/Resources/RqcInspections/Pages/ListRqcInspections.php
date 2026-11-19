@@ -106,7 +106,7 @@ class ListRqcInspections extends ListRecords
                 'Roving',
                 'Diinput oleh',
                 'Total defect',
-                'Sampel',
+                'Sampel (pcs)',
                 'Defect rate (%)',
                 'Pass rate (%)',
                 'Catatan',

@@ -71,7 +71,8 @@ class ProcessesRelationManager extends RelationManager
                     ->integer()
                     ->minValue(1)
                     ->default(20)
-                    ->required(),
+                    ->required()
+                    ->helperText('RQC selalu memakai 20 pcs per proses. Nilai ini tidak lagi memengaruhi input RQC baru.'),
                 TextInput::make('sort_order')
                     ->label('Urutan')
                     ->numeric()
