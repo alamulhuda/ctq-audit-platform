@@ -118,6 +118,15 @@ class ModelSetupTest extends TestCase
             ->assertTableActionEnabled('delete', $fresh);
     }
 
+    public function test_process_qty_check_is_configurable(): void
+    {
+        $process = ModelProcess::query()->firstOrFail();
+
+        $process->update(['qty_check_default' => 25]);
+
+        $this->assertSame(25, $process->fresh()->qty_check_default);
+    }
+
     public function test_process_can_not_be_deleted_when_used_by_rqc(): void
     {
         $admin = User::factory()->admin()->create();

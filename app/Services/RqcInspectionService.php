@@ -481,17 +481,17 @@ class RqcInspectionService
                 }
             }
 
-            if ($qtyTotal > RqcInspection::SAMPLE_PER_PROCESS) {
+            if ($qtyTotal > $process->qty_check_default) {
                 throw ValidationException::withMessages([
-                    'items' => "Jumlah defect proses {$process->name} ({$qtyTotal}) melebihi sampel "
-                        .RqcInspection::SAMPLE_PER_PROCESS.' pcs per proses.',
+                    'items' => "Jumlah defect proses {$process->name} ({$qtyTotal}) melebihi qty check "
+                        ."{$process->qty_check_default} pcs per proses.",
                 ]);
             }
 
             $item = $inspection->items()->create([
                 'model_process_id' => $process->getKey(),
                 'ctq_type_id' => $process->ctq_type_id,
-                'qty_check' => RqcInspection::SAMPLE_PER_PROCESS,
+                'qty_check' => $process->qty_check_default,
                 'qty_defect' => $qtyTotal,
                 'photo' => $this->stringOrNull($submittedItem['photo'] ?? null),
                 'action_plan' => $this->stringOrNull($submittedItem['action_plan'] ?? null),

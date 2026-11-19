@@ -12,7 +12,7 @@ const props = defineProps({
     purchaseOrders: { type: Array, default: () => [] },
     checkingTimes: { type: Object, default: () => ({}) },
     today: { type: String, required: true },
-    samplePerProcess: { type: Number, default: 20 },
+    defaultSamplePerProcess: { type: Number, default: 20 },
     dailyThreshold: { type: Number, default: 20 },
     doneToday: { type: Array, default: () => [] },
 });
@@ -131,6 +131,12 @@ const totalSample = computed(() =>
         (sum, process) => sum + (Number(process.qty_check) || 0),
         0,
     ),
+);
+
+const sampleHint = computed(() =>
+    processes.value.length
+        ? 'Sesuai setup'
+        : `Bawaan ${props.defaultSamplePerProcess} pcs`,
 );
 
 const totalDefectRate = computed(
@@ -1390,7 +1396,7 @@ onBeforeUnmount(() => {
                         <span
                             class="shrink-0 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-700 ring-1 ring-emerald-100"
                         >
-                            {{ samplePerProcess }} pcs
+                            {{ sampleHint }}
                         </span>
                     </div>
 
@@ -1398,10 +1404,9 @@ onBeforeUnmount(() => {
                         v-if="selectedPo && processes.length"
                         class="text-[11px] leading-relaxed text-slate-500"
                     >
-                        {{ processes.length }} proses × {{ samplePerProcess }} pcs
-                        =
+                        {{ processes.length }} proses ·
                         <span class="font-semibold text-slate-700">
-                            {{ totalSample }} pcs
+                            total {{ totalSample }} pcs
                         </span>
                         per sesi
                     </p>
@@ -2552,9 +2557,9 @@ onBeforeUnmount(() => {
                             class="mt-1 block text-xs leading-relaxed text-slate-600"
                         >
                             Saya menyatakan dengan sungguh-sungguh bahwa sampling
-                            {{ totalSample }} pcs ({{ processes.length }} proses ×
-                            {{ samplePerProcess }} pcs) diambil acak sesuai SOP
-                            CTQ RQC dan hasil audit akurat tanpa modifikasi.
+                            {{ totalSample }} pcs dari {{ processes.length }} proses
+                            diambil acak sesuai SOP CTQ RQC dan hasil audit akurat
+                            tanpa modifikasi.
                         </span>
                     </span>
                 </label>

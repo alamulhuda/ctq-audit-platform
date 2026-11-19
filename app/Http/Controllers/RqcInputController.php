@@ -75,7 +75,7 @@ class RqcInputController extends Controller
                     : null,
             ],
             'dailySessionTarget' => 2,
-            'samplePerProcess' => RqcInspection::SAMPLE_PER_PROCESS,
+            'defaultSamplePerProcess' => RqcInspection::DEFAULT_SAMPLE_PER_PROCESS,
         ]);
     }
 
@@ -140,7 +140,7 @@ class RqcInputController extends Controller
             'purchaseOrders' => $purchaseOrders,
             'checkingTimes' => RqcInspection::checkingTimeOptions(),
             'today' => today()->toDateString(),
-            'samplePerProcess' => RqcInspection::SAMPLE_PER_PROCESS,
+            'defaultSamplePerProcess' => RqcInspection::DEFAULT_SAMPLE_PER_PROCESS,
             'dailyThreshold' => (float) DashboardSetting::current()->daily_defect_threshold,
             'doneToday' => $doneToday,
         ]);
@@ -168,7 +168,7 @@ class RqcInputController extends Controller
                 'id' => $process->id,
                 'name' => $process->name,
                 'ctq_type' => $process->ctqType?->name,
-                'qty_check' => RqcInspection::SAMPLE_PER_PROCESS,
+                'qty_check' => (int) $process->qty_check_default,
                 'is_usp' => (bool) $process->is_usp,
                 'defects' => $process->defects->map(fn ($defect): array => [
                     'id' => $defect->id,

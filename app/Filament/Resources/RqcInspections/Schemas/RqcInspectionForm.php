@@ -193,7 +193,7 @@ class RqcInspectionForm
                             ->columnSpanFull(),
                     ]),
                 Section::make('Proses dan defect')
-                    ->description('Pilih PO dan area untuk memuat proses dari setup CTQ. Setiap proses memakai 20 pcs; total sampel sesi mengikuti jumlah proses.')
+                    ->description('Pilih PO dan area untuk memuat proses dari setup CTQ. Setiap proses memakai qty check dari setup; total sampel sesi mengikuti jumlah qty check seluruh proses.')
                     ->columnSpanFull()
                     ->components([
                         Placeholder::make('session_sample')

@@ -68,7 +68,7 @@ class RqcVueInputTest extends TestCase
                 ->has('models', 1)
                 ->where('models.0.name', 'GALAXY 8 M')
                 ->where('models.0.po_numbers', ['902069753'])
-                ->where('samplePerProcess', 20)
+                ->where('defaultSamplePerProcess', 20)
             );
     }
 
@@ -134,7 +134,7 @@ class RqcVueInputTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('todaySummary.sessions', 1)
                 ->where('todaySummary.defect', 6)
-                ->where('todaySummary.pass_rate', 0.85)
+                ->where('todaySummary.pass_rate', 0.88)
             );
     }
 
@@ -190,7 +190,7 @@ class RqcVueInputTest extends TestCase
                 ->has('cells', 4)
                 ->has('purchaseOrders', 1)
                 ->where('purchaseOrders.0.qty_order', 1218)
-                ->where('samplePerProcess', 20)
+                ->where('defaultSamplePerProcess', 20)
                 ->where('dailyThreshold', 20)
             );
     }
@@ -342,9 +342,9 @@ class RqcVueInputTest extends TestCase
 
         $inspection = RqcInspection::query()->firstOrFail();
 
-        $this->assertSame(40, $inspection->sample_size);
+        $this->assertSame(50, $inspection->sample_size);
         $this->assertSame(
-            20,
+            30,
             $inspection->items()->where('model_process_id', $secondProcess->id)->value('qty_check'),
         );
     }

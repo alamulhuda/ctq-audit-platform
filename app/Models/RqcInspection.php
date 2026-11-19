@@ -15,10 +15,10 @@ class RqcInspection extends Model
     public const AFTERNOON = 'AFTERNOON';
 
     /**
-     * Sampel RQC selalu 20 pcs untuk setiap proses yang diperiksa.
-     * Sampel sesi = jumlah proses aktif x konstanta ini.
+     * Nilai bawaan qty check per proses di setup CTQ. Nilai aktual tetap
+     * mengikuti `model_processes.qty_check_default` yang dapat diatur admin.
      */
-    public const SAMPLE_PER_PROCESS = 20;
+    public const DEFAULT_SAMPLE_PER_PROCESS = 20;
 
     protected $fillable = [
         'user_id',

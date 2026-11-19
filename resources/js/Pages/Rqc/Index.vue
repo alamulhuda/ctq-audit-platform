@@ -12,7 +12,7 @@ const props = defineProps({
         default: () => ({ sessions: 0, defect: 0, models: 0, pass_rate: null }),
     },
     dailySessionTarget: { type: Number, default: 2 },
-    samplePerProcess: { type: Number, default: 20 },
+    defaultSamplePerProcess: { type: Number, default: 20 },
 });
 
 const page = usePage();
@@ -562,8 +562,8 @@ function badgeClass(model) {
                 <div class="min-w-0">
                     <p class="text-sm font-bold text-slate-800">Prosedur CTQ Aktif</p>
                     <p class="mt-0.5 text-sm leading-relaxed text-slate-600">
-                        Pemeriksaan wajib dilakukan acak minimal
-                        {{ samplePerProcess }} pcs per proses.
+                        Qty check per proses mengikuti setup CTQ (bawaan
+                        {{ defaultSamplePerProcess }} pcs).
                     </p>
                 </div>
             </section>

@@ -217,7 +217,7 @@ class RqcInputTest extends TestCase
         app(RqcInspectionService::class)->create($payload, $roving);
     }
 
-    public function test_each_process_gets_twenty_pcs_sample(): void
+    public function test_session_sample_is_the_sum_of_process_qty_check(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
         $payload = $this->payload();
@@ -238,16 +238,17 @@ class RqcInputTest extends TestCase
         $inspection = app(RqcInspectionService::class)->create($payload, $roving);
 
         $this->assertCount(5, $inspection->items);
-        $this->assertSame(100, $inspection->sample_size);
-        $this->assertSame([20], $inspection->items->pluck('qty_check')->unique()->values()->all());
+        $this->assertSame(140, $inspection->sample_size);
+        $this->assertSame(20, $inspection->items()->where('model_process_id', $this->process->id)->value('qty_check'));
+        $this->assertSame(30, $inspection->items()->where('model_process_id', $process->id)->value('qty_check'));
     }
 
-    public function test_defect_per_process_is_limited_to_twenty_pcs(): void
+    public function test_defect_per_process_is_limited_to_its_qty_check(): void
     {
-        $this->process->update(['qty_check_default' => 30]);
+        $this->process->update(['qty_check_default' => 10]);
 
         $payload = $this->payload();
-        $payload['items'][0]['defects'][0]['qty'] = 21;
+        $payload['items'][0]['defects'][0]['qty'] = 11;
 
         $this->expectException(ValidationException::class);
 

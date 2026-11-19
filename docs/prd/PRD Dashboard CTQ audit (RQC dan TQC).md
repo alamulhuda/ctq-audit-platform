@@ -67,7 +67,7 @@ Auditor:
 Setup dan master (Filament):
 
 - FR-01 Master: model, area, cell, tipe CTQ, PO (nomor PO, PWI no, model, art, qty order, destination), serta pengguna dan peran.
-- FR-02 Setup CTQ per model: area, lalu proses (tipe CTQ, qty check bawaan 20, tanda USP bila proses itu unique selling point, urutan, aktif), lalu daftar defect per proses (urutan, aktif).
+- FR-02 Setup CTQ per model: area, lalu proses (tipe CTQ, qty check per proses dengan bawaan 20 pcs dan dapat diatur, tanda USP bila proses itu unique selling point, urutan, aktif), lalu daftar defect per proses (urutan, aktif).
 - FR-03 Proses dan defect dinonaktifkan, bukan dihapus. Nama proses unik per model dan area.
 - FR-04 Tombol salin setup dari model lain.
 - FR-05 Urutan proses dan defect diatur dengan drag and drop.
@@ -104,7 +104,7 @@ Dashboard (Vue dan Inertia):
 ## 7. Aturan perhitungan
 
 - Pass rate = 1 dikurangi (jumlah defect dibagi jumlah sampel). Persentase tidak dirata-ratakan.
-- RQC: sampel 20 pcs per proses; sampel sesi = jumlah proses aktif pada area terpilih × 20 pcs. Contoh 5 proses = 100 pcs untuk sesi Pagi dan 100 pcs untuk sesi Sore. Area hanya lokasi sesi dan bukan dimensi laporan; area tidak menambah sampel.
+- RQC: sampel per proses mengikuti qty check setup CTQ (bawaan 20 pcs); sampel sesi = jumlah qty check seluruh proses aktif pada area terpilih. Contoh 5 proses × 20 pcs = 100 pcs untuk sesi Pagi dan 100 pcs untuk sesi Sore. Area hanya lokasi sesi dan bukan dimensi laporan; area tidak menambah sampel.
 - TQC: 120 pcs per jam kali 8 jam sama dengan 960 per hari, sebagai penyebut harian.
 - Pass rate master = rata-rata pass rate RQC dan pass rate TQC (bobot 50:50, perlu dikonfirmasi). Bila satu sisi tidak punya data, hasilnya ditandai belum lengkap.
 - Angka mingguan dan bulanan dihitung dari jumlah defect dan jumlah sampel pada periode itu, bukan dari rata-rata angka harian.

@@ -45,13 +45,13 @@ class ModelProcessForm
                     ->preload()
                     ->required(),
                 TextInput::make('qty_check_default')
-                    ->label('Qty check bawaan')
+                    ->label('Qty check per proses')
                     ->numeric()
                     ->integer()
                     ->minValue(1)
                     ->default(20)
                     ->required()
-                    ->helperText('RQC selalu memakai 20 pcs per proses. Nilai ini tidak lagi memengaruhi input RQC baru.'),
+                    ->helperText('Sampel RQC per proses mengikuti nilai ini (bawaan 20 pcs).'),
                 TextInput::make('sort_order')
                     ->label('Urutan')
                     ->numeric()
