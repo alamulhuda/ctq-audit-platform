@@ -19,7 +19,7 @@ class ViewRqcInspection extends ViewRecord
     {
         return [
             EditAction::make()
-                ->label('Koreksi')
+                ->label('Edit')
                 ->url(fn (): string => RqcInspectionResource::getUrl('edit', ['record' => $this->getRecord()])),
         ];
     }

@@ -202,8 +202,8 @@ class RqcInspectionForm
                             ->rows(2)
                             ->columnSpanFull(),
                     ]),
-                Section::make('Proses dan defect')
-                    ->description('Pilih PO dan satu atau beberapa area untuk memuat proses dari setup CTQ. Setiap proses memakai qty check dari setup; total sampel sesi mengikuti jumlah qty check seluruh proses dari area yang dipilih.')
+                Section::make('Proses dan defect per area')
+                    ->description('Setiap proses diberi label area asalnya. Qty defect dan proses bisa dikoreksi; qty check mengikuti setup CTQ dan tidak bisa diubah dari sini. Mengubah proses akan memuat ulang daftar defect proses tersebut. Total sampel sesi mengikuti jumlah qty check seluruh proses dari area yang dipilih.')
                     ->columnSpanFull()
                     ->components([
                         Placeholder::make('session_sample')
@@ -212,31 +212,110 @@ class RqcInspectionForm
                                 ->sum(fn (mixed $item): int => is_array($item) ? (int) ($item['qty_check'] ?? 0) : 0).' pcs')
                             ->visible(fn (Get $get): bool => filled($get('items')))
                             ->columnSpanFull(),
+
                         Repeater::make('items')
-                            ->label('Proses')
-                            ->addable(false)
-                            ->deletable(false)
-                            ->reorderable(false)
+                            ->label('Proses per area')
+                            ->addable()
+                            ->deletable()
+                            ->reorderable()
                             ->collapsible()
                             ->itemLabel(function (Get $get): string {
                                 $process = ModelProcess::query()
                                     ->with('area:id,name')
                                     ->find($get('model_process_id'));
                                 $name = ($process?->name ?? 'Proses').($process?->is_usp ? ' · USP' : '');
+                                $areaName = $process?->area?->name ?? 'Tanpa Area';
 
-                                return $process?->area?->name
-                                    ? "{$process->area->name} · {$name}"
-                                    : $name;
+                                return "[{$areaName}] {$name}";
                             })
                             ->schema([
-                                Hidden::make('model_process_id'),
                                 Hidden::make('ctq_type_id'),
                                 Hidden::make('qty_check'),
-                                Placeholder::make('process')
-                                    ->label('Proses')
+                                Placeholder::make('area_display')
+                                    ->label('Area')
                                     ->content(fn (Get $get): string => ModelProcess::query()
+                                        ->with('area:id,name')
                                         ->find($get('model_process_id'))
-                                        ?->name ?? '-'),
+                                        ?->area?->name ?? '-'),
+                                Select::make('model_process_id')
+                                    ->label('Proses')
+                                    ->options(function (Get $get): array {
+                                        $modelId = $get('../../model_id');
+                                        $areaIds = $get('../../area_ids') ?? [];
+
+                                        if (blank($modelId)) {
+                                            return [];
+                                        }
+
+                                        $options = ModelProcess::query()
+                                            ->with('area:id,name')
+                                            ->where('model_id', $modelId)
+                                            ->active()
+                                            ->when(
+                                                $areaIds !== [],
+                                                fn ($query) => $query->whereIn('area_id', $areaIds),
+                                            )
+                                            ->orderBy('name')
+                                            ->get()
+                                            ->mapWithKeys(fn (ModelProcess $process): array => [
+                                                $process->getKey() => trim(
+                                                    ($process->area?->name ? "{$process->area->name} · " : '').$process->name,
+                                                ),
+                                            ])
+                                            ->all();
+
+                                        $currentId = (int) $get('model_process_id');
+
+                                        if ($currentId && ! array_key_exists($currentId, $options)) {
+                                            $current = ModelProcess::query()
+                                                ->with('area:id,name')
+                                                ->find($currentId);
+
+                                            if ($current) {
+                                                $options[$currentId] = trim(
+                                                    ($current->area?->name ? "{$current->area->name} · " : '').$current->name,
+                                                );
+                                            }
+                                        }
+
+                                        return $options;
+                                    })
+                                    ->required()
+                                    ->searchable()
+                                    ->live()
+                                    ->afterStateUpdated(function (Set $set, ?int $state): void {
+                                        if (blank($state)) {
+                                            $set('ctq_type_id', null);
+                                            $set('defects', []);
+
+                                            return;
+                                        }
+
+                                        $process = ModelProcess::query()
+                                            ->with(['defects' => fn ($query) => $query->active()])
+                                            ->find($state);
+
+                                        if (! $process) {
+                                            return;
+                                        }
+
+                                        $set('ctq_type_id', $process->ctq_type_id);
+                                        $set('qty_check', $process->qty_check_default);
+                                        $set('defects', $process->defects
+                                            ->mapWithKeys(fn (ProcessDefect $defect): array => [
+                                                (int) $defect->getKey() => [
+                                                    'process_defect_id' => $defect->getKey(),
+                                                    'qty' => 0,
+                                                    'photo' => null,
+                                                    'action_plan' => null,
+                                                    'photo_action_plan' => null,
+                                                    'stop_line_duration' => null,
+                                                    'root_cause' => null,
+                                                    'corrective' => null,
+                                                ],
+                                            ])
+                                            ->all());
+                                    }),
                                 Placeholder::make('ctq_type')
                                     ->label('Tipe CTQ')
                                     ->content(fn (Get $get): string => CtqType::query()
@@ -244,7 +323,8 @@ class RqcInspectionForm
                                         ?->name ?? '-'),
                                 Placeholder::make('qty_check_display')
                                     ->label('Qty check')
-                                    ->content(fn (Get $get): string => (string) $get('qty_check')),
+                                    ->content(fn (Get $get): string => (string) ($get('qty_check') ?? '-'))
+                                    ->helperText('Mengikuti setup CTQ; ubah di setup proses.'),
                                 Placeholder::make('is_usp_display')
                                     ->label('USP')
                                     ->content(fn (Get $get): string => ModelProcess::query()

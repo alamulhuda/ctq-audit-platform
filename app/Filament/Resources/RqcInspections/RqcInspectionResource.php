@@ -87,12 +87,12 @@ class RqcInspectionResource extends Resource
 
     public static function canDelete(EloquentModel $record): bool
     {
-        return false;
+        return (bool) auth()->user()?->isAdmin();
     }
 
     public static function canDeleteAny(): bool
     {
-        return false;
+        return (bool) auth()->user()?->isAdmin();
     }
 
     public static function getPages(): array

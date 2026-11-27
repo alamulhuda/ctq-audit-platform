@@ -14,6 +14,7 @@ use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
+use App\Models\RqcItemDefect;
 use App\Models\User;
 use App\Services\RqcInspectionService;
 use Database\Seeders\MasterSeeder;
@@ -421,6 +422,96 @@ class RqcInputTest extends TestCase
             );
     }
 
+    public function test_admin_can_delete_an_rqc_session_from_the_table(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create(
+            $this->payload(),
+            User::factory()->assignedToAllModels()->create(),
+        );
+        $itemIds = $inspection->items()->pluck('id')->all();
+
+        $this->actingAs($admin);
+
+        $this->assertTrue(RqcInspectionResource::canDelete($inspection));
+
+        Livewire::test(ListRqcInspections::class)
+            ->callTableAction('delete', $inspection)
+            ->assertHasNoTableActionErrors();
+
+        $this->assertModelMissing($inspection);
+        $this->assertDatabaseMissing('rqc_items', [
+            'rqc_inspection_id' => $inspection->id,
+        ]);
+        $this->assertSame(
+            0,
+            RqcItemDefect::query()->whereIn('rqc_item_id', $itemIds)->count(),
+        );
+        $this->assertDatabaseMissing('rqc_inspection_areas', [
+            'rqc_inspection_id' => $inspection->id,
+        ]);
+        $this->assertDatabaseHas('activity_log', [
+            'event' => 'deleted',
+            'subject_type' => RqcInspection::class,
+            'subject_id' => $inspection->id,
+        ]);
+    }
+
+    public function test_admin_can_bulk_delete_rqc_sessions(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
+        $first = app(RqcInspectionService::class)->create($this->payload(), $roving);
+        $second = app(RqcInspectionService::class)->create(
+            $this->payload(['inspected_date' => '2026-11-03']),
+            $roving,
+        );
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListRqcInspections::class)
+            ->callTableBulkAction('delete', [$first, $second])
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertModelMissing($first);
+        $this->assertModelMissing($second);
+        $this->assertDatabaseMissing('rqc_items', ['rqc_inspection_id' => $first->id]);
+        $this->assertDatabaseMissing('rqc_items', ['rqc_inspection_id' => $second->id]);
+        $this->assertDatabaseMissing('rqc_inspection_areas', ['rqc_inspection_id' => $first->id]);
+        $this->assertDatabaseMissing('rqc_inspection_areas', ['rqc_inspection_id' => $second->id]);
+    }
+
+    public function test_admin_can_delete_an_rqc_session_from_the_correction_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create(
+            $this->payload(),
+            User::factory()->assignedToAllModels()->create(),
+        );
+
+        $this->actingAs($admin);
+
+        Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()])
+            ->callAction('delete')
+            ->assertRedirect(RqcInspectionResource::getUrl('index'));
+
+        $this->assertModelMissing($inspection);
+    }
+
+    public function test_roving_and_auditor_can_not_delete_an_rqc_session(): void
+    {
+        $inspection = app(RqcInspectionService::class)->create(
+            $this->payload(),
+            User::factory()->assignedToAllModels()->create(),
+        );
+
+        $this->actingAs(User::factory()->create());
+        $this->assertFalse(RqcInspectionResource::canDelete($inspection));
+
+        $this->actingAs(User::factory()->auditor()->create());
+        $this->assertFalse(RqcInspectionResource::canDelete($inspection));
+    }
+
     public function test_admin_correction_updates_quantities_without_changing_the_snapshot(): void
     {
         $admin = User::factory()->admin()->create();
@@ -456,6 +547,193 @@ class RqcInputTest extends TestCase
         $this->assertSame('Bearing aus', $item->root_cause);
         $this->assertSame($snapshotTypeId, $item->ctq_type_id);
         $this->assertSame(20, $item->qty_check);
+    }
+
+    public function test_qty_check_stays_locked_to_the_setup_snapshot_on_correction(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create(
+            $this->payload(),
+            User::factory()->assignedToAllModels()->create(),
+        );
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()]);
+        $itemKey = array_key_first($component->get('data.items'));
+
+        $component
+            ->set("data.items.{$itemKey}.qty_check", 30)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $item = $inspection->fresh()->items()->firstOrFail();
+
+        $this->assertSame(20, $item->qty_check);
+        $this->assertSame(20, $inspection->fresh()->sample_size);
+    }
+
+    public function test_admin_can_swap_the_process_of_a_row_on_correction(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create(
+            $this->payload(),
+            User::factory()->assignedToAllModels()->create(),
+        );
+        [$replacement, $replacementDefect] = $this->createProcess('Replacement process', 25);
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()]);
+        $itemKey = array_key_first($component->get('data.items'));
+
+        $component
+            ->set("data.items.{$itemKey}.model_process_id", $replacement->id)
+            ->set("data.items.{$itemKey}.defects", [
+                $replacementDefect->id => [
+                    'process_defect_id' => $replacementDefect->id,
+                    'qty' => 1,
+                    'action_plan' => 'Ganti komponen',
+                    'root_cause' => 'Mesin tidak stabil',
+                ],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $inspection->refresh();
+
+        $this->assertFalse(
+            $inspection->items()->where('model_process_id', $this->process->id)->exists(),
+        );
+
+        $item = $inspection->items()->where('model_process_id', $replacement->id)->firstOrFail();
+
+        $this->assertSame($replacement->ctq_type_id, $item->ctq_type_id);
+        $this->assertSame(25, $item->qty_check);
+        $this->assertSame(1, $item->qty_defect);
+        $this->assertTrue(
+            $item->defects()->where('process_defect_id', $replacementDefect->id)->exists(),
+        );
+    }
+
+    public function test_admin_can_add_a_process_row_on_correction(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create(
+            $this->payload(),
+            User::factory()->assignedToAllModels()->create(),
+        );
+        [$added, $addedDefect] = $this->createProcess('Added process', 25);
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()]);
+        $items = $component->get('data.items');
+
+        $items['added-process'] = [
+            'model_process_id' => $added->id,
+            'ctq_type_id' => $added->ctq_type_id,
+            'qty_check' => 25,
+            'defects' => [
+                $addedDefect->id => [
+                    'process_defect_id' => $addedDefect->id,
+                    'qty' => 1,
+                    'action_plan' => 'Ganti komponen',
+                    'root_cause' => 'Mesin tidak stabil',
+                ],
+            ],
+        ];
+
+        $component
+            ->set('data.items', $items)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $inspection->refresh();
+
+        $this->assertSame(45, $inspection->sample_size);
+        $this->assertSame(
+            1,
+            $inspection->items()->where('model_process_id', $added->id)->value('qty_defect'),
+        );
+    }
+
+    public function test_admin_can_remove_a_process_row_on_correction(): void
+    {
+        $admin = User::factory()->admin()->create();
+        [$extra] = $this->createProcess('Removable process', 25);
+
+        $payload = $this->payload();
+        $payload['items'][$extra->id] = [
+            'model_process_id' => $extra->id,
+            'ctq_type_id' => $extra->ctq_type_id,
+            'qty_check' => 25,
+            'defects' => [],
+        ];
+        $inspection = app(RqcInspectionService::class)->create(
+            $payload,
+            User::factory()->assignedToAllModels()->create(),
+        );
+
+        $this->assertSame(45, $inspection->sample_size);
+
+        $this->actingAs($admin);
+
+        $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()]);
+        $items = collect($component->get('data.items'))
+            ->reject(fn (array $item): bool => (int) $item['model_process_id'] === $extra->id)
+            ->all();
+
+        $component
+            ->set('data.items', $items)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $inspection->refresh();
+
+        $this->assertFalse(
+            $inspection->items()->where('model_process_id', $extra->id)->exists(),
+        );
+        $this->assertSame(20, $inspection->sample_size);
+    }
+
+    public function test_correction_keeps_the_setup_qty_check_when_the_payload_tries_to_change_it(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inspection = app(RqcInspectionService::class)->create(
+            $this->payload(),
+            User::factory()->assignedToAllModels()->create(),
+        );
+
+        $payload = $this->payload(['user_id' => $inspection->user_id]);
+        $payload['items'][$this->process->id]['qty_check'] = 4;
+
+        app(RqcInspectionService::class)->update($inspection, $payload, $admin);
+
+        $item = $inspection->fresh()->items()->firstOrFail();
+
+        $this->assertSame(20, $item->qty_check);
+        $this->assertSame(5, $item->qty_defect);
+    }
+
+    public function test_creation_uses_the_setup_qty_check_even_when_the_form_sends_another_value(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
+        $payload = $this->payload(['user_id' => $roving->id]);
+        $payload['items'][$this->process->id]['qty_check'] = 30;
+
+        $this->actingAs($admin);
+
+        Livewire::test(CreateRqcInspection::class)
+            ->fillForm($payload)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $inspection = RqcInspection::query()->firstOrFail();
+
+        $this->assertSame(20, $inspection->sample_size);
+        $this->assertSame(20, $inspection->items()->firstOrFail()->qty_check);
     }
 
     public function test_correction_rejects_a_duplicate_session(): void

@@ -75,8 +75,9 @@ class RqcInspectionInfolist
                     ->components([
                         RepeatableEntry::make('items')
                             ->hiddenLabel()
-                            ->columns(4)
+                            ->columns(5)
                             ->schema([
+                                TextEntry::make('process.area.name')->label('Area'),
                                 TextEntry::make('process.name')->label('Proses'),
                                 TextEntry::make('ctqType.name')->label('Tipe CTQ'),
                                 TextEntry::make('qty_check')->label('Qty check'),

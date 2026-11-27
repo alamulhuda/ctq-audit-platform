@@ -7,6 +7,7 @@ use App\Models\Cell;
 use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
+use App\Models\RqcItem;
 use App\Models\RqcItemDefect;
 use App\Models\User;
 use App\Support\RqcSetup;
@@ -67,9 +68,9 @@ class RqcInspectionService
     }
 
     /**
-     * Koreksi sesi RQC. Admin boleh mengubah header sesi (kecuali model)
-     * beserta qty/catatan. Roving boleh mengoreksi sesinya sendiri:
-     * checking time, cell, PO, area, dan item.
+     * Koreksi sesi RQC. Admin boleh mengubah header sesi (kecuali model),
+     * area, qty check, proses, qty defect, dan catatan. Roving boleh
+     * mengoreksi sesinya sendiri: checking time, cell, PO, area, dan item.
      *
      * @param  array<string, mixed>  $data
      */
@@ -286,10 +287,10 @@ class RqcInspectionService
     }
 
     /**
-     * Perbarui qty defect dan catatan pada item yang sudah tersimpan.
-     * Snapshot `ctq_type_id`/`qty_check` tidak diubah. Defect baru boleh
-     * ditambahkan selama masih berasal dari proses item tersebut, sehingga
-     * proses yang semula "lolos" bisa dikoreksi menjadi defect.
+     * Perbarui item sesi: qty check, proses, qty defect, dan catatan.
+     * Proses yang tidak diubah mempertahankan snapshot `ctq_type_id`; proses
+     * pengganti memakai snapshot dari setup saat koreksi. Item yang dihapus
+     * dari form ikut dihapus dari sesi.
      *
      * @param  array<string, mixed>  $data
      */
@@ -297,16 +298,27 @@ class RqcInspectionService
     {
         $submittedItems = $this->submittedItems($data['items'] ?? []);
 
+        if ($submittedItems->isEmpty()) {
+            throw ValidationException::withMessages([
+                'items' => 'Minimal satu proses harus diisi pada sesi RQC.',
+            ]);
+        }
+
         $items = $inspection->items()
             ->with(['defects.processDefect', 'process.defects'])
-            ->get();
+            ->get()
+            ->keyBy(fn (RqcItem $item): int => (int) $item->model_process_id);
 
-        $allowedProcessIds = $items
-            ->pluck('model_process_id')
+        $areaIds = $inspection->areas()->pluck('areas.id')->all();
+        $processes = RqcSetup::processes((int) $inspection->model_id, $areaIds)
+            ->keyBy(fn (ModelProcess $process): int => (int) $process->getKey());
+
+        $allowedProcessIds = $processes->keys()
+            ->merge($items->keys())
             ->map(fn (mixed $id): int => (int) $id)
-            ->all();
-        $unknownProcessIds = $submittedItems
-            ->keys()
+            ->unique();
+
+        $unknownProcessIds = $submittedItems->keys()
             ->map(fn (mixed $id): int => (int) $id)
             ->diff($allowedProcessIds);
 
@@ -316,18 +328,30 @@ class RqcInspectionService
             ]);
         }
 
-        foreach ($items as $item) {
-            $submittedItem = $submittedItems->get((int) $item->model_process_id);
+        foreach ($submittedItems as $processId => $submittedItem) {
+            $processId = (int) $processId;
+            $existing = $items->get($processId);
+            $process = $existing?->process ?? $processes->get($processId);
 
-            if ($submittedItem === null) {
+            if (! $process) {
                 continue;
             }
+
+            // Qty check adalah snapshot setup CTQ. Koreksi hanya mengubah qty
+            // defect dan proses; qty check baru hanya diambil untuk proses baru.
+            $qtyCheck = $existing
+                ? (int) $existing->qty_check
+                : (int) $process->qty_check_default;
 
             $submittedDefects = $this->submittedDefects($submittedItem['defects'] ?? []);
 
             $allowedDefectIds = collect()
-                ->merge($item->process?->defects->pluck('id') ?? [])
-                ->merge($item->defects->pluck('process_defect_id'))
+                ->merge(
+                    collect($process->defects ?? [])
+                        ->filter(fn ($defect): bool => (bool) $defect->is_active)
+                        ->pluck('id'),
+                )
+                ->merge($existing?->defects->pluck('process_defect_id') ?? [])
                 ->map(fn (mixed $id): int => (int) $id)
                 ->unique()
                 ->values();
@@ -335,7 +359,7 @@ class RqcInspectionService
             foreach ($submittedDefects as $defectId => $submittedDefect) {
                 if (! $allowedDefectIds->contains((int) $defectId)) {
                     throw ValidationException::withMessages([
-                        'items' => "Defect bukan bagian dari proses {$item->process?->name}.",
+                        'items' => "Defect bukan bagian dari proses {$process->name}.",
                     ]);
                 }
 
@@ -352,10 +376,22 @@ class RqcInspectionService
                 $qtyTotal += (int) ($submittedDefects->get($defectId)['qty'] ?? 0);
             }
 
-            if ($qtyTotal > (int) $item->qty_check) {
+            if ($qtyTotal > $qtyCheck) {
                 throw ValidationException::withMessages([
-                    'items' => "Jumlah defect proses {$item->process?->name} ({$qtyTotal}) melebihi qty check ({$item->qty_check}).",
+                    'items' => "Jumlah defect proses {$process->name} ({$qtyTotal}) melebihi qty check ({$qtyCheck}).",
                 ]);
+            }
+
+            if (! $existing) {
+                $existing = $inspection->items()->create([
+                    'model_process_id' => $process->getKey(),
+                    'ctq_type_id' => $process->ctq_type_id,
+                    'qty_check' => $qtyCheck,
+                    'qty_defect' => 0,
+                    ...$this->mirrorItemDetails(null),
+                ]);
+
+                $existing->setRelation('defects', collect());
             }
 
             $firstDetails = null;
@@ -363,20 +399,20 @@ class RqcInspectionService
             foreach ($allowedDefectIds as $defectId) {
                 $submittedDefect = $submittedDefects->get($defectId, []);
                 $qty = (int) ($submittedDefect['qty'] ?? 0);
-                $existing = $item->defects->first(
-                    fn ($defect): bool => (int) $defect->process_defect_id === $defectId,
+                $existingDefect = $existing->defects->first(
+                    fn ($defect): bool => (int) $defect->process_defect_id === (int) $defectId,
                 );
 
                 if ($qty > 0) {
-                    $details = $this->defectDetails($submittedDefect, $existing);
-                    $processDefect = $item->process?->defects->firstWhere('id', $defectId)
-                        ?? $existing?->processDefect;
+                    $details = $this->defectDetails($submittedDefect, $existingDefect);
+                    $processDefect = collect($process->defects ?? [])->firstWhere('id', $defectId)
+                        ?? $existingDefect?->processDefect;
                     $this->assertDefectDetails($processDefect?->name ?? 'defect', $details);
 
-                    if ($existing) {
-                        $existing->update(['qty' => $qty] + $details);
+                    if ($existingDefect) {
+                        $existingDefect->update(['qty' => $qty] + $details);
                     } else {
-                        $item->defects()->create([
+                        $existing->defects()->create([
                             'process_defect_id' => $defectId,
                             'qty' => $qty,
                             ...$details,
@@ -384,13 +420,26 @@ class RqcInspectionService
                     }
 
                     $firstDetails ??= $details;
-                } elseif ($existing) {
-                    $existing->delete();
+                } elseif ($existingDefect) {
+                    $existingDefect->delete();
                 }
             }
 
-            $item->update($this->mirrorItemDetails($firstDetails));
-            $item->recalculateQtyDefect();
+            $existing->update($this->mirrorItemDetails($firstDetails));
+            $existing->recalculateQtyDefect();
+        }
+
+        $removedProcessIds = $items->keys()
+            ->map(fn (mixed $id): int => (int) $id)
+            ->diff($submittedItems->keys()->map(fn (mixed $id): int => (int) $id));
+
+        // Form Filament mengirim seluruh baris proses, sehingga baris yang
+        // hilang berarti dihapus admin. Jalur lain (mis. koreksi roving) boleh
+        // mengirim sebagian item, jadi penghapusan hanya saat diminta eksplisit.
+        if ((bool) ($data['sync_items'] ?? false) && $removedProcessIds->isNotEmpty()) {
+            $inspection->items()
+                ->whereIn('model_process_id', $removedProcessIds->all())
+                ->delete();
         }
     }
 
@@ -520,6 +569,7 @@ class RqcInspectionService
             $submittedItem = $submittedItems->get($process->getKey(), []);
             $submittedDefects = $this->submittedDefects($submittedItem['defects'] ?? []);
 
+            $qtyCheck = (int) $process->qty_check_default;
             $qtyTotal = 0;
             $defectsToCreate = [];
 
@@ -544,10 +594,10 @@ class RqcInspectionService
                 }
             }
 
-            if ($qtyTotal > $process->qty_check_default) {
+            if ($qtyTotal > $qtyCheck) {
                 throw ValidationException::withMessages([
                     'items' => "Jumlah defect proses {$process->name} ({$qtyTotal}) melebihi qty check "
-                        ."{$process->qty_check_default} pcs per proses.",
+                        ."{$qtyCheck} pcs per proses.",
                 ]);
             }
 
@@ -556,7 +606,7 @@ class RqcInspectionService
             $item = $inspection->items()->create([
                 'model_process_id' => $process->getKey(),
                 'ctq_type_id' => $process->ctq_type_id,
-                'qty_check' => $process->qty_check_default,
+                'qty_check' => $qtyCheck,
                 'qty_defect' => $qtyTotal,
                 ...$this->mirrorItemDetails($firstDetails),
             ]);

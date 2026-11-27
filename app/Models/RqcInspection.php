@@ -40,6 +40,30 @@ class RqcInspection extends Model
     }
 
     /**
+     * Catat penghapusan sesi sebelum barisnya hilang. Detail item/defect
+     * ikut terhapus lewat cascade, jadi ringkasan disimpan di properties.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (RqcInspection $inspection): void {
+            activity('rqc')
+                ->performedOn($inspection)
+                ->causedBy(auth()->user())
+                ->event('deleted')
+                ->withProperties([
+                    'inspected_date' => $inspection->inspected_date?->toDateString(),
+                    'checking_time' => $inspection->checking_time,
+                    'cell_id' => $inspection->cell_id,
+                    'model_id' => $inspection->model_id,
+                    'user_id' => $inspection->user_id,
+                    'sample_size' => $inspection->sample_size,
+                    'total_defect' => $inspection->total_defect,
+                ])
+                ->log('Hapus RQC');
+        });
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function checkingTimeOptions(): array

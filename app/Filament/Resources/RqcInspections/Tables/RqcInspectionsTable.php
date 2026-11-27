@@ -7,7 +7,9 @@ use App\Filament\Resources\RqcInspections\RqcInspectionResource;
 use App\Models\Area;
 use App\Models\RqcInspection;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -120,34 +122,33 @@ class RqcInspectionsTable
                     ->searchable()
                     ->preload(),
             ])
+            ->bulkActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->label('Hapus terpilih')
+                        ->modalHeading('Hapus input RQC terpilih')
+                        ->modalDescription('Item proses, defect, dan area dari sesi terpilih ikut terhapus. Tindakan ini tidak dapat dibatalkan.')
+                        ->successNotificationTitle('Input RQC terpilih dihapus')
+                        ->visible(fn (): bool => (bool) auth()->user()?->isAdmin()),
+                ]),
+            ])
             ->recordActions([
-
                 ActionGroup::make([
                     ViewAction::make()
                         ->label('Lihat')
                         ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('view', ['record' => $record])),
                     EditAction::make()
-                        ->label('Koreksi')
+                        ->label('Edit')
                         ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('edit', ['record' => $record])),
                     DeleteAction::make()
                         ->label('Hapus')
                         ->requiresConfirmation()
                         ->modalHeading('Hapus input RQC')
-                        ->modalSubheading('Apakah Anda yakin ingin menghapus input RQC ini? Tindakan ini tidak dapat dibatalkan.')
+                        ->modalDescription('Apakah Anda yakin ingin menghapus input RQC ini? Item proses, defect, dan area sesi ikut terhapus. Tindakan ini tidak dapat dibatalkan.')
+                        ->successNotificationTitle('Input RQC dihapus')
                         ->color('danger')
                         ->visible(fn (): bool => (bool) auth()->user()?->isAdmin()),
                 ]),
-                // ViewAction::make(),
-                // DeleteAction::make()
-                //     ->label('Hapus')
-                //     ->requiresConfirmation()
-                //     ->modalHeading('Hapus input RQC')
-                //     ->modalSubheading('Apakah Anda yakin ingin menghapus input RQC ini? Tindakan ini tidak dapat dibatalkan.')
-                //     ->color('danger')
-                //     ->visible(fn (): bool => (bool) auth()->user()?->isAdmin()),
-                // EditAction::make()
-                //     ->label('Koreksi')
-                //     ->url(fn (RqcInspection $record): string => RqcInspectionResource::getUrl('edit', ['record' => $record])),
             ]);
     }
 }
