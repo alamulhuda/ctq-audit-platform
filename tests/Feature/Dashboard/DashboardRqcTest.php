@@ -12,6 +12,7 @@ use App\Services\RqcInspectionService;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DashboardRqcTest extends TestCase
@@ -48,6 +49,7 @@ class DashboardRqcTest extends TestCase
     {
         $this->get('/dashboard')->assertRedirect(route('login'));
         $this->get('/dashboard/rqc')->assertRedirect(route('login'));
+        $this->get('/dashboard/tqc')->assertRedirect(route('login'));
     }
 
     public function test_roving_is_redirected_to_the_rqc_input_page(): void
@@ -63,7 +65,7 @@ class DashboardRqcTest extends TestCase
             ->assertRedirect(route('rqc.index'));
     }
 
-    public function test_auditor_sees_the_rqc_dashboard(): void
+    public function test_auditor_sees_the_model_dashboard(): void
     {
         $this->actingAs(User::factory()->auditor()->create())
             ->get('/dashboard')
@@ -73,8 +75,12 @@ class DashboardRqcTest extends TestCase
                 ->where('filters.resolved_period', 'daily')
                 ->where('tqc.available', false)
                 ->has('filterOptions.models')
-                ->has('series')
-                ->has('topDefects')
+                ->has('rqc')
+                ->has('tqc')
+                ->has('dailySeries')
+                ->has('weeklySeries')
+                ->has('rqcAreas')
+                ->has('tqcAreas')
             );
     }
 
@@ -97,7 +103,7 @@ class DashboardRqcTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-15 10:00:00'));
 
         $this->actingAs(User::factory()->auditor()->create())
-            ->get('/dashboard?date_from=2026-13-01&date_to=abc&period=yearly&model_id=x&cell_id=-2')
+            ->get('/dashboard?date_from=2026-13-01&date_to=abc&period=yearly&model_id=x&cell_id=-2&area_id=x&checking_time=sore')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('filters.date_from', '2026-10-17')
@@ -105,10 +111,12 @@ class DashboardRqcTest extends TestCase
                 ->where('filters.period', 'auto')
                 ->where('filters.model_id', null)
                 ->where('filters.cell_id', null)
+                ->where('filters.area_id', null)
+                ->where('filters.checking_time', null)
             );
     }
 
-    public function test_summary_uses_defect_sum_over_sample_sum(): void
+    public function test_summary_uses_qty_check_as_sample_and_defect_sum(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
 
@@ -125,12 +133,12 @@ class DashboardRqcTest extends TestCase
                 'period' => 'daily',
             ]))
             ->assertInertia(fn ($page) => $page
-                ->where('summary.sessions', 2)
-                ->where('summary.sample', 40)
-                ->where('summary.defect', 5)
-                ->where('summary.defect_rate', 0.125)
-                ->where('summary.pass_rate', 0.875)
-                ->where('summary.threshold', 0.2)
+                ->where('rqc.sessions', 2)
+                ->where('rqc.sample', 40)
+                ->where('rqc.defect', 5)
+                ->where('rqc.defect_rate', 0.125)
+                ->where('rqc.pass_rate', 0.875)
+                ->where('rqc.threshold', 0.2)
             );
     }
 
@@ -151,13 +159,13 @@ class DashboardRqcTest extends TestCase
             ->get('/dashboard?date_from=2026-11-02&date_to=2026-11-03&period=daily')
             ->assertInertia(function ($page) {
                 $page
-                    ->where('summary.sessions', 4)
-                    ->where('summary.sample', 80)
-                    ->where('summary.defect', 30)
-                    ->where('summary.pass_rate', 0.625)
-                    ->has('series', 2)
-                    ->where('series.0.pass_rate', 1)
-                    ->where('series.1.pass_rate', 0.5);
+                    ->where('rqc.sessions', 4)
+                    ->where('rqc.sample', 80)
+                    ->where('rqc.defect', 30)
+                    ->where('rqc.pass_rate', 0.625)
+                    ->has('dailySeries', 2)
+                    ->where('dailySeries.0.combined_pass_rate', 1)
+                    ->where('dailySeries.1.combined_pass_rate', 0.5);
             });
     }
 
@@ -175,31 +183,15 @@ class DashboardRqcTest extends TestCase
         $this->actingAs(User::factory()->auditor()->create())
             ->get('/dashboard?date_from=2026-11-02&date_to=2026-11-08&period=weekly')
             ->assertInertia(fn ($page) => $page
-                ->where('summary.sessions', 1)
-                ->where('summary.defect', 2)
-                ->where('summary.threshold', 0.05)
-                ->has('series', 1)
-                ->where('series.0.key', '2026-11-02')
-                ->where('series.0.label', 'Minggu 02 Nov')
-                ->where('series.0.sessions', 1)
-                ->where('series.0.defect', 2)
-                ->where('series.0.sample', 20)
-            );
-    }
-
-    public function test_monthly_mode_groups_by_month(): void
-    {
-        $this->createSession('2026-10-05', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create());
-        $this->createSession('2026-11-10', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create());
-
-        $this->actingAs(User::factory()->auditor()->create())
-            ->get('/dashboard?date_from=2026-10-01&date_to=2026-11-30&period=monthly')
-            ->assertInertia(fn ($page) => $page
-                ->has('series', 2)
-                ->where('series.0.key', '2026-10-01')
-                ->where('series.0.label', 'Okt 2026')
-                ->where('series.1.key', '2026-11-01')
-                ->where('series.1.label', 'Nov 2026')
+                ->where('rqc.sessions', 1)
+                ->where('rqc.defect', 2)
+                ->where('rqc.threshold', 0.05)
+                ->has('weeklySeries', 1)
+                ->where('weeklySeries.0.key', '2026-11-02')
+                ->where('weeklySeries.0.label', 'Minggu 02 Nov')
+                ->where('weeklySeries.0.sessions', 1)
+                ->where('weeklySeries.0.defect', 2)
+                ->where('weeklySeries.0.sample', 20)
             );
     }
 
@@ -245,12 +237,12 @@ class DashboardRqcTest extends TestCase
             ->get('/dashboard?'.$query)
             ->assertInertia(fn ($page) => $page
                 ->where('filters.cell_id', $otherCell->id)
-                ->where('summary.sessions', 1)
-                ->where('summary.defect', 6)
+                ->where('rqc.sessions', 1)
+                ->where('rqc.defect', 6)
             );
     }
 
-    public function test_rqc_page_lists_processes_from_setup_including_zero_defects(): void
+    public function test_rqc_page_lists_areas_and_area_detail_including_zero_defects(): void
     {
         $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 3,
@@ -263,17 +255,26 @@ class DashboardRqcTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Dashboard/Rqc')
                 ->where('model.name', 'GALAXY 8 M')
-                ->has('processAreas', 2)
-                ->where('processAreas.0.name', 'Assembly')
-                ->where('processAreas.0.processes.0.name', 'Back height/ Quarter')
-                ->where('processAreas.0.processes.0.defect', 5)
-                ->where('processAreas.0.processes.0.qty_check', 20)
-                ->where('processAreas.1.name', 'Stitching')
-                ->where('processAreas.1.processes.0.defect', 0)
-                ->where('processAreas.1.processes.0.defect_rate', null)
-                ->has('topDefects', 2)
-                ->where('topDefects.0.name', 'LINE UP')
-                ->where('topDefects.0.qty', 3)
+                ->has('areas', 2)
+                ->where('areas.0.name', 'Assembly')
+                ->where('areas.1.name', 'Stitching')
+                ->where('selectedArea.name', 'Assembly')
+                ->where('consistency.sample', 20)
+                ->where('consistency.defect', 5)
+                ->where('consistency.pass_rate', 0.75)
+                ->where('processRates.0.name', 'Back height/ Quarter')
+                ->where('processRates.0.defect', 5)
+                ->where('processRates.0.sample', 20)
+                ->where('defectRates.0.name', 'LINE UP')
+                ->where('defectRates.0.qty', 3)
+                ->where('defectRates.1.name', 'HEEL HEIGHT')
+                ->where('defectRates.1.qty', 2)
+                ->where('qtyChecking.0.value', 'MORNING')
+                ->where('qtyChecking.0.sample', 20)
+                ->where('qtyChecking.0.defect', 5)
+                ->where('qtyChecking.1.value', 'AFTERNOON')
+                ->where('qtyChecking.1.sample', 0)
+                ->where('dailySeries.0.pass_rate', 0.75)
                 ->has('findings', 1)
                 ->where('findings.0.root_cause', 'Mesin tidak stabil')
                 ->where('findings.0.action_plan', 'Ganti komponen')
@@ -282,37 +283,59 @@ class DashboardRqcTest extends TestCase
             );
     }
 
-    public function test_defect_and_process_focus_narrow_top_defects_and_findings(): void
+    public function test_rqc_page_area_and_checking_time_filters_change_the_denominator(): void
     {
         $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
             'LINE UP' => 3,
-            'HEEL HEIGHT' => 2,
         ]);
-
-        $lineUp = $this->assemblyProcess->defects()->where('name', 'LINE UP')->firstOrFail();
-        $stitchingProcess = ModelProcess::query()
-            ->where('model_id', $this->purchaseOrder->model_id)
-            ->where('area_id', $this->stitching->id)
-            ->firstOrFail();
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [], null, $this->stitching);
 
         $auditor = User::factory()->auditor()->create();
 
         $this->actingAs($auditor)
-            ->get('/dashboard/rqc?date_from=2026-11-02&date_to=2026-11-02&period=daily&defect_id='.$lineUp->id)
+            ->get('/dashboard/rqc?date_from=2026-11-02&date_to=2026-11-02&period=daily&area_id='.$this->stitching->id)
             ->assertInertia(fn ($page) => $page
-                ->where('focus.defect.name', 'LINE UP')
-                ->has('topDefects', 1)
-                ->where('topDefects.0.qty', 3)
-                ->has('findings', 1)
+                ->where('selectedArea.name', 'Stitching')
+                ->where('consistency.sample', 20)
+                ->where('consistency.defect', 0)
+                ->where('processRates.0.name', 'Stitching')
+                ->has('defectRates', 0)
+                ->has('findings', 0)
             );
 
         $this->actingAs($auditor)
-            ->get('/dashboard/rqc?date_from=2026-11-02&date_to=2026-11-02&period=daily&process_id='.$stitchingProcess->id)
+            ->get('/dashboard/rqc?date_from=2026-11-02&date_to=2026-11-02&period=daily&area_id='.$this->assembly->id.'&checking_time=AFTERNOON')
             ->assertInertia(fn ($page) => $page
-                ->where('focus.process.name', 'Stitching')
-                ->has('topDefects', 0)
-                ->has('findings', 0)
-                ->has('processAreas', 2)
+                ->where('filters.checking_time', 'AFTERNOON')
+                ->where('consistency.sample', 0)
+                ->where('consistency.pass_rate', null)
+                ->where('qtyChecking.0.sample', 0)
+                ->where('qtyChecking.1.sample', 0)
+            );
+    }
+
+    public function test_tqc_uses_calendar_denominator_and_master_pass_rate(): void
+    {
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
+            'LINE UP' => 5,
+        ]);
+        $this->createTqc('2026-11-02', defect: 96, sample: 960);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?date_from=2026-11-02&date_to=2026-11-02&period=daily')
+            ->assertInertia(fn ($page) => $page
+                ->where('tqc.available', true)
+                ->where('tqc.defect', 96)
+                ->where('tqc.sample', 960)
+                ->where('tqc.defect_rate', 0.1)
+                ->where('tqc.pass_rate', 0.9)
+                ->where('totalPassRate', 0.825)
+                ->where('dailySeries.0.combined_sample', 980)
+                ->where('dailySeries.0.combined_defect', 101)
+                ->where('dailySeries.0.combined_pass_rate', fn ($value) => abs($value - 0.8969387755102041) < 0.0000001)
+                ->has('tqcAreas', 1)
+                ->where('tqcAreas.0.name', 'Assembly')
+                ->where('tqcAreas.0.top_defects.0.qty', 96)
             );
     }
 
@@ -322,13 +345,13 @@ class DashboardRqcTest extends TestCase
             ->get('/dashboard?date_from=2026-11-02&date_to=2026-11-02&period=daily')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('summary.sessions', 0)
-                ->where('summary.sample', 0)
-                ->where('summary.pass_rate', null)
-                ->where('summary.defect_rate', null)
-                ->has('series', 1)
-                ->where('series.0.pass_rate', null)
-                ->has('topDefects', 0)
+                ->where('rqc.sessions', 0)
+                ->where('rqc.sample', 0)
+                ->where('rqc.pass_rate', null)
+                ->where('rqc.defect_rate', null)
+                ->has('dailySeries', 1)
+                ->where('dailySeries.0.combined_pass_rate', null)
+                ->has('rqcAreas', 2)
             );
 
         $this->actingAs(User::factory()->auditor()->create())
@@ -336,8 +359,9 @@ class DashboardRqcTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('model.name', 'GALAXY 8 M')
-                ->has('processAreas', 2)
+                ->has('areas', 2)
                 ->has('findings', 0)
+                ->where('consistency.sample', 0)
             );
     }
 
@@ -392,5 +416,51 @@ class DashboardRqcTest extends TestCase
                 ],
             ],
         ], $roving);
+    }
+
+    private function createTqc(string $date, int $defect, int $sample): void
+    {
+        $importId = DB::table('tqc_imports')->insertGetId([
+            'user_id' => User::factory()->create()->id,
+            'file_name' => 'tqc-'.$date.'.csv',
+            'status' => 'completed',
+            'rows_read' => 1,
+            'imported_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $inspectionId = DB::table('tqc_inspections')->insertGetId([
+            'tqc_import_id' => $importId,
+            'inspected_date' => $date,
+            'time_start' => '08:00:00',
+            'cell_id' => $this->cell->id,
+            'purchase_order_id' => $this->purchaseOrder->id,
+            'seq' => 1,
+            'category' => 'Assembly',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tqc_defects')->insert([
+            'tqc_inspection_id' => $inspectionId,
+            'type' => 'APPEARANCE',
+            'defect_name' => 'Kotor / noda lem',
+            'qty' => $defect,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tqc_daily_checks')->insert([
+            'check_date' => $date,
+            'cell_id' => $this->cell->id,
+            'model_id' => $this->purchaseOrder->model_id,
+            'target_per_hour' => 120,
+            'hours' => 8,
+            'qty_check' => $sample,
+            'origin' => 'file',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }

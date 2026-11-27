@@ -1,427 +1,279 @@
 <script setup>
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import ChartCard from '@/Components/Dashboard/ChartCard.vue';
-import DashboardNav from '@/Components/Dashboard/DashboardNav.vue';
-import DefectBars from '@/Components/Dashboard/DefectBars.vue';
-import FilterBar from '@/Components/Dashboard/FilterBar.vue';
-import {
-    checkingTimeLabel,
-    formatNumber,
-    formatPercent,
-    periodLabel,
-    queryFromFilters,
-} from '@/Support/dashboard';
-import { Head, router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import DashboardFilters from '@/Components/Dashboard/DashboardFilters.vue';
+import HorizontalBars from '@/Components/Dashboard/HorizontalBars.vue';
+import ImmediateActionModal from '@/Components/Dashboard/ImmediateActionModal.vue';
+import ModelImage from '@/Components/Dashboard/ModelImage.vue';
+import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
+import PassRateLineChart from '@/Components/Dashboard/PassRateLineChart.vue';
+import ProcessDefectChart from '@/Components/Dashboard/ProcessDefectChart.vue';
+import QtyCheckingChart from '@/Components/Dashboard/QtyCheckingChart.vue';
+import { formatNumber, formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     filters: { type: Object, required: true },
     filterOptions: { type: Object, required: true },
-    summary: { type: Object, required: true },
+    selection: { type: Object, required: true },
     model: { type: Object, default: null },
-    processAreas: { type: Array, required: true },
-    topDefects: { type: Array, required: true },
+    areas: { type: Array, required: true },
+    selectedAreaId: { type: Number, default: null },
+    selectedArea: { type: Object, default: null },
+    consistency: { type: Object, default: null },
+    dailySeries: { type: Array, required: true },
+    processRates: { type: Array, required: true },
+    defectRates: { type: Array, required: true },
+    qtyChecking: { type: Array, required: true },
     findings: { type: Array, required: true },
     settings: { type: Object, required: true },
-    focus: { type: Object, required: true },
 });
 
-const periodText = computed(
-    () =>
-        `${periodLabel(props.filters.resolved_period)} · ${props.filters.date_from} s/d ${props.filters.date_to}`,
-);
-
-const stats = computed(() => [
-    {
-        label: 'Pass rate',
-        value: formatPercent(props.summary.pass_rate),
-        hint: `Batas defect ${formatPercent(props.summary.threshold, 0)}`,
-    },
-    {
-        label: 'Defect / sampel',
-        value: `${formatNumber(props.summary.defect)} / ${formatNumber(props.summary.sample)}`,
-    },
-    { label: 'Sesi', value: formatNumber(props.summary.sessions) },
-]);
-
+const actionOpen = ref(false);
 const widgets = computed(() => props.settings.rqc_widgets ?? []);
 
 function hasWidget(key) {
     return widgets.value.includes(key);
 }
 
-function orderOf(key) {
-    const index = widgets.value.indexOf(key);
-
-    return index === -1 ? 99 : index;
-}
-
-function spanClass() {
-    return 'lg:col-span-2';
-}
-
-function navigate(overrides) {
+function selectArea(area) {
     router.get(
         route('dashboard.rqc'),
-        queryFromFilters(props.filters, overrides),
+        queryFromFilters(props.filters, { area_id: area.id, process_id: null, defect_id: null }),
         { preserveScroll: true, preserveState: true, replace: true },
     );
 }
 
-function selectProcess(process) {
-    navigate({
-        process_id:
-            Number(props.filters.process_id) === process.id
-                ? null
-                : process.id,
-    });
-}
+const detailItems = computed(() =>
+    props.defectRates.map((defect) => ({
+        name: defect.name,
+        value: defect.qty,
+        rate: defect.rate,
+    })),
+);
 
-function selectDefect(defect) {
-    navigate({
-        defect_id:
-            Number(props.filters.defect_id) === defect.id ? null : defect.id,
-    });
-}
+const areaLabel = computed(() => props.selectedArea?.name ?? 'Area');
 
-function isProcessSelected(process) {
-    return Number(props.filters.process_id) === process.id;
-}
+const consistencySpan = computed(() =>
+    hasWidget('summary_stats') ? 'col-span-12 lg:col-span-3' : 'hidden',
+);
+const passRateSpan = computed(() =>
+    hasWidget('summary_stats') ? 'col-span-12 lg:col-span-9' : 'col-span-12',
+);
 
-function overThreshold(rate) {
-    return rate !== null && rate !== undefined && rate > props.summary.threshold;
+const lowerCount = computed(
+    () => [hasWidget('area_panels'), hasWidget('top_defects'), true].filter(Boolean).length,
+);
+
+function lowerSpan(key) {
+    if (lowerCount.value <= 1) {
+        return 'col-span-12';
+    }
+
+    if (lowerCount.value === 2) {
+        return 'col-span-12 lg:col-span-6';
+    }
+
+    return key === 'process'
+        ? 'col-span-12 lg:col-span-5'
+        : key === 'detail'
+          ? 'col-span-12 lg:col-span-3'
+          : 'col-span-12 lg:col-span-4';
 }
 </script>
 
 <template>
-    <Head title="Dashboard RQC" />
+    <Head :title="`RQC Inline ${areaLabel}`" />
 
-    <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-xl font-semibold leading-tight text-gray-800">
-                        RQC per proses
-                    </h2>
-                    <p class="mt-1 text-sm text-gray-500">
-                        {{ model ? model.name : 'Belum ada model' }} ·
-                        {{ periodText }}
-                    </p>
-                </div>
-                <DashboardNav />
+    <div class="flex h-screen w-screen flex-col overflow-hidden bg-[#f2f4f7] px-2 py-1.5">
+        <div class="flex flex-none flex-wrap items-center justify-between gap-2">
+            <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span class="rounded-md bg-[#f2a33c] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
+                    RQC Inline
+                </span>
+                <span class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
+                    {{ selection.cell_name ?? 'Semua cell' }}
+                </span>
+                <span v-if="model" class="ml-1 flex min-w-0 items-center gap-1.5">
+                    <ModelImage
+                        :image-url="model.image_url"
+                        :name="model.name"
+                        image-class="h-9 w-12 object-contain"
+                    />
+                    <span class="truncate text-xs font-bold uppercase tracking-wide text-slate-700">
+                        {{ model.name }}
+                    </span>
+                </span>
             </div>
-        </template>
 
-        <div class="py-6">
-            <div class="mx-auto max-w-7xl space-y-4 px-4 sm:px-6 lg:px-8">
-                <FilterBar
+            <div class="flex flex-wrap items-center gap-1.5">
+                <DashboardFilters
                     route-name="dashboard.rqc"
                     :filters="filters"
                     :options="filterOptions"
-                    :focus="focus"
+                    :show-checking-time="true"
+                    :show-cell="true"
                 />
-
-                <div
-                    v-if="widgets.length === 0"
-                    class="rounded-2xl bg-white p-8 text-center text-sm text-gray-500 shadow-sm"
+                <Link
+                    :href="route('home')"
+                    class="rounded-md bg-[#2f7ed8] px-4 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow transition hover:bg-[#256bb8]"
                 >
-                    Semua widget RQC disembunyikan. Atur di
-                    <span class="font-medium text-gray-700"
-                        >Admin → Pengaturan Dashboard</span
-                    >.
-                </div>
-
-                <div v-else class="grid gap-4 lg:grid-cols-2">
-                    <div
-                        v-if="hasWidget('summary_stats')"
-                        :class="spanClass('summary_stats')"
-                        :style="{ order: orderOf('summary_stats') }"
-                    >
-                        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                            <div
-                                v-for="stat in stats"
-                                :key="stat.label"
-                                class="rounded-2xl bg-white p-4 shadow-sm"
-                            >
-                                <p class="text-xs font-medium text-gray-500">
-                                    {{ stat.label }}
-                                </p>
-                                <p
-                                    class="mt-1 text-2xl font-semibold text-gray-900"
-                                >
-                                    {{ stat.value }}
-                                </p>
-                                <p
-                                    v-if="stat.hint"
-                                    class="text-xs text-gray-400"
-                                >
-                                    {{ stat.hint }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('area_panels')"
-                        :class="spanClass('area_panels')"
-                        :style="{ order: orderOf('area_panels') }"
-                    >
-                        <div
-                            v-if="!model"
-                            class="rounded-2xl bg-white p-8 text-center shadow-sm"
-                        >
-                            <p class="font-medium text-gray-800">
-                                Belum ada model dengan setup CTQ aktif.
-                            </p>
-                            <p class="mt-1 text-sm text-gray-500">
-                                Lengkapi Setup CTQ di panel admin, lalu muat
-                                ulang halaman ini.
-                            </p>
-                        </div>
-
-                        <div
-                            v-else-if="processAreas.length === 0"
-                            class="rounded-2xl bg-white p-8 text-center shadow-sm"
-                        >
-                            <p class="font-medium text-gray-800">
-                                Model ini belum punya proses aktif.
-                            </p>
-                        </div>
-
-                        <div v-else class="space-y-4">
-                            <section
-                                v-for="area in processAreas"
-                                :key="area.id"
-                                class="rounded-2xl bg-white shadow-sm"
-                            >
-                                <div
-                                    class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4"
-                                >
-                                    <div>
-                                        <h3
-                                            class="text-sm font-semibold text-gray-900"
-                                        >
-                                            {{ area.name }}
-                                        </h3>
-                                        <p class="mt-0.5 text-xs text-gray-500">
-                                            Kelompok area setup
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div class="divide-y divide-gray-100">
-                                    <button
-                                        v-for="process in area.processes"
-                                        :key="process.id"
-                                        type="button"
-                                        class="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition hover:bg-gray-50"
-                                        :class="
-                                            isProcessSelected(process)
-                                                ? 'bg-brand-50'
-                                                : ''
-                                        "
-                                        @click="selectProcess(process)"
-                                    >
-                                        <div class="min-w-0 flex-1">
-                                            <p
-                                                class="truncate text-sm font-medium text-gray-900"
-                                            >
-                                                {{ process.name }}
-                                            </p>
-                                            <p
-                                                class="mt-0.5 text-xs text-gray-500"
-                                            >
-                                                {{
-                                                    process.ctq_type ??
-                                                    'Tanpa tipe CTQ'
-                                                }}
-                                                · {{ process.sessions }} sesi ·
-                                                {{ process.defect }} /
-                                                {{ process.qty_check }} sampel
-                                            </p>
-                                        </div>
-                                        <span
-                                            class="shrink-0 text-sm font-semibold"
-                                            :class="
-                                                overThreshold(
-                                                    process.defect_rate,
-                                                )
-                                                    ? 'text-red-700'
-                                                    : 'text-gray-800'
-                                            "
-                                        >
-                                            {{
-                                                formatPercent(
-                                                    process.defect_rate,
-                                                )
-                                            }}
-                                        </span>
-                                    </button>
-                                </div>
-                            </section>
-                        </div>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('top_defects')"
-                        :class="spanClass('top_defects')"
-                        :style="{ order: orderOf('top_defects') }"
-                    >
-                        <ChartCard
-                            title="Top defect"
-                            subtitle="Klik batang untuk memfokuskan defect pada temuan."
-                            :empty="topDefects.length === 0"
-                            empty-text="Belum ada defect pada rentang ini."
-                        >
-                            <DefectBars
-                                :items="topDefects"
-                                @select="selectDefect"
-                            />
-                        </ChartCard>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('findings')"
-                        :class="spanClass('findings')"
-                        :style="{ order: orderOf('findings') }"
-                    >
-                        <section class="rounded-2xl bg-white shadow-sm">
-                            <div class="border-b border-gray-100 p-4">
-                                <h3 class="text-sm font-semibold text-gray-900">
-                                    Temuan terbaru
-                                </h3>
-                                <p class="mt-0.5 text-xs text-gray-500">
-                                    Root cause, action plan, dan durasi stop
-                                    line dari sesi dengan defect.
-                                </p>
-                            </div>
-
-                            <div
-                                v-if="findings.length === 0"
-                                class="p-8 text-center text-sm text-gray-400"
-                            >
-                                Belum ada temuan defect pada rentang ini.
-                            </div>
-
-                            <ul v-else class="divide-y divide-gray-100">
-                                <li
-                                    v-for="finding in findings"
-                                    :key="finding.id"
-                                    class="p-4"
-                                >
-                                    <div
-                                        class="flex flex-wrap items-start justify-between gap-2"
-                                    >
-                                        <div class="min-w-0">
-                                            <p
-                                                class="text-sm font-semibold text-gray-900"
-                                            >
-                                                {{ finding.process }}
-                                            </p>
-                                            <p
-                                                class="mt-0.5 text-xs text-gray-500"
-                                            >
-                                                {{ finding.inspected_date }} ·
-                                                {{
-                                                    checkingTimeLabel(
-                                                        finding.checking_time,
-                                                    )
-                                                }}
-                                                · {{ finding.cell }}
-                                                <span v-if="finding.po_number">
-                                                    · PO {{ finding.po_number }}
-                                                </span>
-                                            </p>
-                                        </div>
-                                        <span
-                                            class="shrink-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700"
-                                        >
-                                            {{ finding.qty_defect }} /
-                                            {{ finding.qty_check }} defect
-                                        </span>
-                                    </div>
-
-                                    <div class="mt-2 flex flex-wrap gap-1.5">
-                                        <span
-                                            v-for="defect in finding.defects"
-                                            :key="defect.id"
-                                            class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800"
-                                        >
-                                            {{ defect.name }} ({{ defect.qty }})
-                                        </span>
-                                    </div>
-
-                                    <dl
-                                        class="mt-3 grid gap-2 text-xs text-gray-600 sm:grid-cols-2"
-                                    >
-                                        <div v-if="finding.root_cause">
-                                            <dt
-                                                class="font-medium text-gray-700"
-                                            >
-                                                Root cause
-                                            </dt>
-                                            <dd>{{ finding.root_cause }}</dd>
-                                        </div>
-                                        <div v-if="finding.action_plan">
-                                            <dt
-                                                class="font-medium text-gray-700"
-                                            >
-                                                Action plan
-                                            </dt>
-                                            <dd>{{ finding.action_plan }}</dd>
-                                        </div>
-                                        <div v-if="finding.stop_line_duration">
-                                            <dt
-                                                class="font-medium text-gray-700"
-                                            >
-                                                Stop line
-                                            </dt>
-                                            <dd>
-                                                {{ finding.stop_line_duration }}
-                                            </dd>
-                                        </div>
-                                        <div v-if="finding.corrective">
-                                            <dt
-                                                class="font-medium text-gray-700"
-                                            >
-                                                Corrective
-                                            </dt>
-                                            <dd>{{ finding.corrective }}</dd>
-                                        </div>
-                                    </dl>
-
-                                    <div
-                                        v-if="
-                                            finding.photo_url ||
-                                            finding.photo_action_plan_url
-                                        "
-                                        class="mt-2 flex flex-wrap gap-3 text-xs font-medium text-brand-700"
-                                    >
-                                        <a
-                                            v-if="finding.photo_url"
-                                            :href="finding.photo_url"
-                                            target="_blank"
-                                            rel="noopener"
-                                            class="hover:text-brand-900"
-                                        >
-                                            Foto defect
-                                        </a>
-                                        <a
-                                            v-if="finding.photo_action_plan_url"
-                                            :href="finding.photo_action_plan_url"
-                                            target="_blank"
-                                            rel="noopener"
-                                            class="hover:text-brand-900"
-                                        >
-                                            Foto action plan
-                                        </a>
-                                    </div>
-                                </li>
-                            </ul>
-                        </section>
-                    </div>
-                </div>
+                    Home
+                </Link>
             </div>
         </div>
-    </AuthenticatedLayout>
+
+        <div class="mt-1.5 flex flex-none flex-wrap gap-1.5">
+            <button
+                v-for="area in areas"
+                :key="area.id"
+                type="button"
+                class="rounded-md px-4 py-1.5 text-[11px] font-black uppercase tracking-wide shadow-sm transition"
+                :class="
+                    area.id === selectedAreaId
+                        ? 'bg-[#2f7ed8] text-white'
+                        : 'bg-slate-300 text-slate-700 hover:bg-slate-400'
+                "
+                @click="selectArea(area)"
+            >
+                {{ area.name }}
+            </button>
+        </div>
+
+        <div
+            v-if="!model || areas.length === 0"
+            class="mt-2 flex flex-1 items-center justify-center"
+        >
+            <div class="rounded-xl bg-white p-8 text-center shadow-sm">
+                <p class="text-lg font-bold text-slate-800">Belum ada area dengan setup CTQ.</p>
+                <p class="mt-1 text-sm text-slate-500">
+                    Model ini belum punya proses aktif. Lengkapi setup di panel admin.
+                </p>
+                <Link
+                    :href="route('home')"
+                    class="mt-3 inline-flex rounded-md bg-brand-600 px-4 py-2 text-sm font-bold text-white"
+                >
+                    Kembali ke daftar model
+                </Link>
+            </div>
+        </div>
+
+        <div
+            v-else
+            class="mt-1.5 grid min-h-0 flex-1 grid-cols-12 grid-rows-[minmax(0,0.42fr)_auto_minmax(0,0.54fr)] gap-2"
+        >
+            <section
+                :class="consistencySpan"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
+                    Consistency Audit
+                </h2>
+                <PassRateDonut
+                    :value="consistency?.pass_rate ?? null"
+                    diameter="clamp(82px, 14vh, 150px)"
+                />
+                <p class="flex-none text-center text-[10px] text-slate-500">
+                    {{ formatNumber(consistency?.defect ?? 0) }} defect /
+                    {{ formatNumber(consistency?.sample ?? 0) }} sampel
+                </p>
+            </section>
+
+            <section
+                :class="passRateSpan"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <div class="flex flex-none items-center gap-2 text-[10px] font-semibold text-slate-600">
+                    <span class="h-0.5 w-5 bg-[#2563eb]" /> PASS RATE
+                </div>
+                <div class="min-h-0 flex-1">
+                    <PassRateLineChart :series="dailySeries" />
+                </div>
+            </section>
+
+            <section class="col-span-12 flex flex-none items-center rounded-lg border border-slate-300 bg-[#e8ebef] px-3 py-1.5 shadow-sm">
+                <div class="flex w-full flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-baseline gap-3">
+                        <p class="text-sm font-black uppercase tracking-wide text-[#5aa35a] sm:text-base">
+                            {{ areaLabel }} Defect Rate
+                        </p>
+                        <p class="text-xl font-black tracking-tight text-[#f2a33c] sm:text-2xl">
+                            {{ formatPercent(consistency?.defect_rate, 2) }}
+                        </p>
+                        <p class="text-[10px] font-semibold text-slate-500">
+                            {{ formatNumber(consistency?.defect ?? 0) }} defect /
+                            {{ formatNumber(consistency?.sample ?? 0) }} sampel
+                        </p>
+                    </div>
+
+                    <button
+                        v-if="hasWidget('findings')"
+                        type="button"
+                        class="rounded-md bg-[#22c55e] px-4 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow transition hover:bg-[#16a34a]"
+                        @click="actionOpen = true"
+                    >
+                        Immediate Action
+                    </button>
+                </div>
+            </section>
+
+            <section
+                v-if="hasWidget('area_panels')"
+                :class="lowerSpan('process')"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
+                    Percentage Defect {{ areaLabel }}
+                </h2>
+                <div class="min-h-0 flex-1">
+                    <ProcessDefectChart
+                        :items="processRates"
+                        :daily-limit="settings.daily_threshold"
+                        :weekly-limit="settings.weekly_threshold"
+                        fill
+                    />
+                </div>
+            </section>
+
+            <section
+                v-if="hasWidget('top_defects')"
+                :class="lowerSpan('detail')"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
+                    Detail Defect
+                </h2>
+                <div class="min-h-0 flex-1">
+                    <HorizontalBars
+                        v-if="detailItems.length > 0"
+                        :items="detailItems"
+                        color="#b91c1c"
+                        mode="count"
+                        fill
+                    />
+                    <div
+                        v-else
+                        class="flex h-full items-center justify-center text-xs text-slate-400"
+                    >
+                        Belum ada defect.
+                    </div>
+                </div>
+            </section>
+
+            <section
+                :class="lowerSpan('qty')"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <div class="min-h-0 flex-1">
+                    <QtyCheckingChart :items="qtyChecking" />
+                </div>
+            </section>
+        </div>
+
+        <ImmediateActionModal
+            :open="actionOpen"
+            :findings="findings"
+            :area-name="areaLabel"
+            @close="actionOpen = false"
+        />
+    </div>
 </template>

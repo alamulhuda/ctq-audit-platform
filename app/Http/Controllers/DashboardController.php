@@ -2,60 +2,285 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\RqcDashboardService;
+use App\Models\Model as ProductionModel;
+use App\Services\AuditDashboardService;
+use App\Services\TqcDashboardService;
 use App\Support\DashboardFilters;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly RqcDashboardService $rqc) {}
+    public function __construct(
+        private readonly AuditDashboardService $rqc,
+        private readonly TqcDashboardService $tqc,
+    ) {}
 
     /**
-     * Ringkasan RQC. Sisi TQC dan angka master baru tersedia setelah impor
-     * TQC (F4/F5); sekarang ditandai belum lengkap.
+     * Pemilih model: kartu model aktif untuk masuk ke dashboard per model.
      */
-    public function index(Request $request): Response
+    public function home(Request $request): Response
     {
-        $filters = DashboardFilters::fromRequest($request);
+        $lastInspections = DB::table('rqc_inspections')
+            ->selectRaw('model_id, MAX(inspected_date) as last_inspected_date')
+            ->groupBy('model_id')
+            ->pluck('last_inspected_date', 'model_id');
 
-        return Inertia::render('Dashboard', [
-            'filters' => $filters->toArray(),
-            'filterOptions' => $this->rqc->filterOptions($filters),
-            'summary' => $this->rqc->summary($filters),
-            'series' => $this->rqc->series($filters),
-            'topDefects' => $this->rqc->topDefects($filters),
-            'settings' => $this->rqc->settings(),
-            'tqc' => ['available' => false],
-            'focus' => $this->rqc->focusLabels($filters),
+        $models = ProductionModel::query()
+            ->active()
+            ->with(['processes' => fn ($query) => $query->active()->with('area:id,name')])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (ProductionModel $model): array => [
+                'id' => $model->id,
+                'name' => trim($model->name),
+                'image_url' => $this->modelImageUrl($model->name),
+                'process_count' => $model->processes->count(),
+                'areas' => $model->processes
+                    ->pluck('area.name')
+                    ->filter()
+                    ->unique()
+                    ->sort()
+                    ->values()
+                    ->all(),
+                'last_inspected_date' => $lastInspections[$model->id] ?? null,
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('Dashboard/Home', [
+            'models' => $models,
         ]);
     }
 
     /**
-     * Halaman RQC: panel proses dari setup model, top defect, dan temuan.
+     * Dashboard CTQ per model: total pass rate, daily pass rate gabungan,
+     * defect rate mingguan, dan defect per area RQC/TQC.
+     */
+    public function index(Request $request): Response
+    {
+        $filters = DashboardFilters::fromRequest($request);
+        $model = $this->rqc->resolveModel($filters);
+        $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
+        $options = $this->rqc->filterOptions($dataFilters);
+        $rqcSummary = $model ? $this->rqc->summary($dataFilters) : null;
+        $tqcSummary = $this->tqc->summary($dataFilters);
+
+        $dailySeries = $this->mergeSeries(
+            $this->rqc->series($dataFilters, DashboardFilters::DAILY),
+            $this->tqc->series($dataFilters, DashboardFilters::DAILY),
+        );
+
+        $weeklySeries = $this->mergeSeries(
+            $this->rqc->series($dataFilters, DashboardFilters::WEEKLY),
+            $this->tqc->series($dataFilters, DashboardFilters::WEEKLY),
+        );
+
+        $rqcAreas = [];
+
+        if ($model) {
+            $rqcAreas = $this->rqc->areaSummaries($dataFilters, $model['id']);
+
+            foreach ($rqcAreas as $index => $area) {
+                $rqcAreas[$index]['top_processes'] = array_slice(
+                    $this->rqc->processRates($dataFilters, $model['id'], $area['id']),
+                    0,
+                    5,
+                );
+            }
+        }
+
+        return Inertia::render('Dashboard', [
+            'filters' => $filters->toArray(),
+            'filterOptions' => $options,
+            'selection' => $this->selection($filters, $options),
+            'model' => $model ? [
+                ...$model,
+                'image_url' => $this->modelImageUrl($model['name']),
+            ] : null,
+            'rqc' => $rqcSummary,
+            'tqc' => $tqcSummary,
+            'totalPassRate' => $this->totalPassRate($rqcSummary, $tqcSummary),
+            'dailySeries' => $dailySeries,
+            'weeklySeries' => $weeklySeries,
+            'rqcAreas' => $rqcAreas,
+            'tqcAreas' => $this->tqc->areaBreakdown($dataFilters),
+            'settings' => $this->rqc->settings(),
+        ]);
+    }
+
+    /**
+     * RQC Inline: konsistensi audit, pass rate harian, defect per proses,
+     * detail defect, dan qty checking Pagi/Sore untuk satu area.
      */
     public function rqc(Request $request): Response
     {
         $filters = DashboardFilters::fromRequest($request);
         $model = $this->rqc->resolveModel($filters);
+        $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
+        $options = $this->rqc->filterOptions($dataFilters);
+        $areas = $model ? $this->rqc->areaSummaries($dataFilters, $model['id']) : [];
+        $selectedAreaId = $filters->areaId;
 
-        if ($model && ! $filters->modelId) {
-            $filters = $filters->withModel($model['id']);
+        if (! $selectedAreaId || ! collect($areas)->contains('id', $selectedAreaId)) {
+            $selectedAreaId = $areas[0]['id'] ?? null;
         }
+
+        $areaFilters = $selectedAreaId ? $dataFilters->withArea($selectedAreaId) : $dataFilters;
+        $selectedArea = $selectedAreaId
+            ? collect($areas)->firstWhere('id', $selectedAreaId)
+            : null;
 
         return Inertia::render('Dashboard/Rqc', [
             'filters' => $filters->toArray(),
-            'filterOptions' => $this->rqc->filterOptions($filters),
-            'summary' => $this->rqc->summary($filters),
-            'model' => $model,
-            'processAreas' => $model
-                ? $this->rqc->processAreas($filters, $model['id'])
+            'filterOptions' => $options,
+            'selection' => $this->selection($filters, $options),
+            'model' => $model ? [
+                ...$model,
+                'image_url' => $this->modelImageUrl($model['name']),
+            ] : null,
+            'areas' => $areas,
+            'selectedAreaId' => $selectedAreaId,
+            'selectedArea' => $selectedArea,
+            'consistency' => $selectedAreaId ? $this->rqc->summary($areaFilters) : null,
+            'dailySeries' => $selectedAreaId
+                ? $this->rqc->series($areaFilters, DashboardFilters::DAILY)
                 : [],
-            'topDefects' => $this->rqc->topDefects($filters),
-            'findings' => $this->rqc->findings($filters),
+            'processRates' => $selectedAreaId && $model
+                ? $this->rqc->processRates($areaFilters, $model['id'], $selectedAreaId)
+                : [],
+            'defectRates' => $selectedAreaId && $model
+                ? $this->rqc->defectRates($areaFilters, $model['id'], $selectedAreaId)
+                : [],
+            'qtyChecking' => $selectedAreaId && $model
+                ? $this->rqc->checkingTimeBreakdown($areaFilters, $model['id'], $selectedAreaId)
+                : [],
+            'findings' => $selectedAreaId
+                ? $this->rqc->findings($areaFilters)
+                : [],
             'settings' => $this->rqc->settings(),
-            'focus' => $this->rqc->focusLabels($filters),
         ]);
+    }
+
+    /**
+     * Halaman TQC EOL masih placeholder pada iterasi ini.
+     */
+    public function tqc(Request $request): Response
+    {
+        $filters = DashboardFilters::fromRequest($request);
+        $model = $this->rqc->resolveModel($filters);
+        $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
+        $options = $this->rqc->filterOptions($dataFilters);
+
+        return Inertia::render('Dashboard/Tqc', [
+            'filters' => $filters->toArray(),
+            'filterOptions' => $options,
+            'selection' => $this->selection($filters, $options),
+            'model' => $model ? [
+                ...$model,
+                'image_url' => $this->modelImageUrl($model['name']),
+            ] : null,
+            'tqc' => $this->tqc->summary($dataFilters),
+            'dailySeries' => $this->tqc->series($dataFilters, DashboardFilters::DAILY),
+            'settings' => $this->rqc->settings(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $rqcSummary
+     * @param  array<string, mixed>  $tqcSummary
+     */
+    private function totalPassRate(?array $rqcSummary, array $tqcSummary): ?float
+    {
+        $rqcPass = $rqcSummary['pass_rate'] ?? null;
+        $tqcPass = $tqcSummary['pass_rate'] ?? null;
+
+        if ($rqcPass === null && $tqcPass === null) {
+            return null;
+        }
+
+        if ($rqcPass === null) {
+            return $tqcPass;
+        }
+
+        if ($tqcPass === null) {
+            return $rqcPass;
+        }
+
+        return ($rqcPass + $tqcPass) / 2;
+    }
+
+    /**
+     * Gabungkan seri RQC dan TQC. Pass rate memakai defect gabungan dibagi
+     * sampel gabungan (bukan rata-rata persentase).
+     *
+     * @param  array<int, array<string, mixed>>  $rqc
+     * @param  array<int, array<string, mixed>>  $tqc
+     * @return array<int, array<string, mixed>>
+     */
+    private function mergeSeries(array $rqc, array $tqc): array
+    {
+        $tqcByKey = collect($tqc)->keyBy('key');
+
+        return collect($rqc)
+            ->map(function (array $bucket) use ($tqcByKey): array {
+                $tqcBucket = $tqcByKey->get($bucket['key']);
+                $sample = (int) $bucket['sample'] + (int) ($tqcBucket['sample'] ?? 0);
+                $defect = (int) $bucket['defect'] + (int) ($tqcBucket['defect'] ?? 0);
+
+                return [
+                    ...$bucket,
+                    'rqc_rate' => $bucket['defect_rate'],
+                    'tqc_rate' => $tqcBucket['defect_rate'] ?? null,
+                    'combined_sample' => $sample,
+                    'combined_defect' => $defect,
+                    'combined_defect_rate' => $sample > 0 ? $defect / $sample : null,
+                    'combined_pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
+    private function selection(DashboardFilters $filters, array $options): array
+    {
+        $cell = $filters->cellId
+            ? collect($options['cells'])->firstWhere('id', $filters->cellId)
+            : null;
+
+        return [
+            'cell_name' => $cell['name'] ?? null,
+            'cell_factory' => $cell['factory'] ?? null,
+            'range_label' => $filters->rangeLabel(),
+            'checking_time' => $filters->checkingTime,
+        ];
+    }
+
+    /**
+     * Gambar model opsional. Cukup letakkan file di public/model-images atau
+     * public/images dengan nama slug model (mis. galaxy-8-m.png).
+     */
+    private function modelImageUrl(string $name): ?string
+    {
+        $slug = Str::slug(trim($name));
+
+        foreach (['model-images', 'images'] as $directory) {
+            foreach (['png', 'jpg', 'jpeg', 'webp'] as $extension) {
+                $relative = "{$directory}/{$slug}.{$extension}";
+
+                if (is_file(public_path($relative))) {
+                    return asset($relative);
+                }
+            }
+        }
+
+        return null;
     }
 }

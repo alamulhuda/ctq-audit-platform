@@ -1,45 +1,28 @@
 <script setup>
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import ChartCard from '@/Components/Dashboard/ChartCard.vue';
-import DashboardNav from '@/Components/Dashboard/DashboardNav.vue';
-import DefectBars from '@/Components/Dashboard/DefectBars.vue';
-import FilterBar from '@/Components/Dashboard/FilterBar.vue';
-import GaugeCard from '@/Components/Dashboard/GaugeCard.vue';
-import LineTrendChart from '@/Components/Dashboard/LineTrendChart.vue';
-import {
-    formatNumber,
-    formatPercent,
-    periodLabel,
-    queryFromFilters,
-} from '@/Support/dashboard';
-import { Head, Link, router } from '@inertiajs/vue3';
+import AreaBreakdownPanel from '@/Components/Dashboard/AreaBreakdownPanel.vue';
+import DailyPassRateChart from '@/Components/Dashboard/DailyPassRateChart.vue';
+import DashboardFilters from '@/Components/Dashboard/DashboardFilters.vue';
+import ModelImage from '@/Components/Dashboard/ModelImage.vue';
+import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
+import WeeklyDefectChart from '@/Components/Dashboard/WeeklyDefectChart.vue';
+import { formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const props = defineProps({
     filters: { type: Object, required: true },
     filterOptions: { type: Object, required: true },
-    summary: { type: Object, required: true },
-    series: { type: Array, required: true },
-    topDefects: { type: Array, required: true },
-    settings: { type: Object, required: true },
+    selection: { type: Object, required: true },
+    model: { type: Object, default: null },
+    rqc: { type: Object, default: null },
     tqc: { type: Object, required: true },
-    focus: { type: Object, required: true },
+    totalPassRate: { type: Number, default: null },
+    dailySeries: { type: Array, required: true },
+    weeklySeries: { type: Array, required: true },
+    rqcAreas: { type: Array, required: true },
+    tqcAreas: { type: Array, required: true },
+    settings: { type: Object, required: true },
 });
-
-const periodText = computed(
-    () =>
-        `${periodLabel(props.filters.resolved_period)} · ${props.filters.date_from} s/d ${props.filters.date_to}`,
-);
-
-const stats = computed(() => [
-    { label: 'Sesi RQC', value: formatNumber(props.summary.sessions) },
-    {
-        label: 'Sampel',
-        value: formatNumber(props.summary.sample),
-        hint: `${props.summary.sample_size} per sesi`,
-    },
-    { label: 'Defect', value: formatNumber(props.summary.defect) },
-]);
 
 const widgets = computed(() => props.settings.summary_widgets ?? []);
 
@@ -47,187 +30,290 @@ function hasWidget(key) {
     return widgets.value.includes(key);
 }
 
-function orderOf(key) {
-    const index = widgets.value.indexOf(key);
+const visible = computed(() => ({
+    total: hasWidget('gauges'),
+    daily: hasWidget('trend'),
+    weekly: hasWidget('stats'),
+    rqc: hasWidget('top_defects'),
+    tqc: hasWidget('tqc_notice'),
+}));
 
-    return index === -1 ? 99 : index;
+const rowOneCount = computed(
+    () => [visible.value.total, visible.value.daily].filter(Boolean).length,
+);
+const rowTwoCount = computed(
+    () => [visible.value.weekly, visible.value.rqc, visible.value.tqc].filter(Boolean).length,
+);
+
+const totalSpan = computed(() => {
+    if (!visible.value.total) {
+        return 'hidden';
+    }
+
+    if (rowOneCount.value === 1) {
+        return 'col-span-12';
+    }
+
+    return 'col-span-12 lg:col-span-3';
+});
+
+const dailySpan = computed(() => {
+    if (!visible.value.daily) {
+        return 'hidden';
+    }
+
+    if (rowOneCount.value === 1) {
+        return 'col-span-12';
+    }
+
+    return 'col-span-12 lg:col-span-9';
+});
+
+const rowTwoSpan = computed(() => {
+    if (rowTwoCount.value <= 1) {
+        return 'col-span-12';
+    }
+
+    if (rowTwoCount.value === 2) {
+        return 'col-span-12 lg:col-span-6';
+    }
+
+    return 'col-span-12 lg:col-span-4';
+});
+
+function href(name, overrides = {}, hash = '') {
+    const url = route(name, queryFromFilters(props.filters, overrides));
+
+    return hash ? `${url}#${hash}` : url;
 }
 
-function spanClass() {
-    return 'lg:col-span-2';
-}
+const rqcPanels = computed(() =>
+    props.rqcAreas.map((area) => ({
+        id: area.id,
+        name: area.name,
+        items: (area.top_processes ?? [])
+            .filter((process) => process.sample > 0)
+            .map((process) => ({
+                name: process.name,
+                value: process.defect_rate,
+                defect: process.defect,
+                sample: process.sample,
+            })),
+    })),
+);
 
-function navigate(overrides) {
-    router.get(
-        route('dashboard'),
-        queryFromFilters(props.filters, overrides),
-        { preserveScroll: true, preserveState: true, replace: true },
-    );
-}
+const tqcPanels = computed(() =>
+    props.tqcAreas.map((area) => ({
+        id: area.name,
+        name: area.name,
+        items: (area.top_defects ?? []).map((defect) => ({
+            name: defect.name,
+            value: defect.rate,
+            defect: defect.qty,
+            sample: area.sample,
+        })),
+    })),
+);
 
-function selectDefect(defect) {
-    navigate({
-        defect_id: props.filters.defect_id === defect.id ? null : defect.id,
-    });
-}
+const navButtonClass = {
+    defect: 'bg-[#f2a33c] hover:bg-[#e5942b] text-white',
+    ctq: 'bg-[#d94a4a] hover:bg-[#c53e3e] text-white',
+    rqc: 'bg-[#2f7ed8] hover:bg-[#256bb8] text-white',
+    tqc: 'bg-[#2f7ed8] hover:bg-[#256bb8] text-white',
+};
 </script>
 
 <template>
-    <Head title="Dashboard RQC" />
+    <Head :title="model ? `CTQ Audit ${model.name}` : 'Dashboard CTQ Audit'" />
 
-    <AuthenticatedLayout>
-        <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-xl font-semibold leading-tight text-gray-800">
-                        Dashboard CTQ Audit
-                    </h2>
-                    <p class="mt-1 text-sm text-gray-500">{{ periodText }}</p>
-                </div>
-                <DashboardNav />
-            </div>
-        </template>
-
-        <div class="py-6">
-            <div class="mx-auto max-w-7xl space-y-4 px-4 sm:px-6 lg:px-8">
-                <FilterBar
-                    route-name="dashboard"
-                    :filters="filters"
-                    :options="filterOptions"
-                    :focus="focus"
+    <div class="flex h-screen w-screen flex-col overflow-hidden bg-[#f2f4f7] px-2 py-1.5">
+        <div class="flex flex-none items-center justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+                <ModelImage
+                    v-if="model"
+                    :image-url="model.image_url"
+                    :name="model.name"
+                    image-class="h-12 w-16 object-contain"
                 />
+                <div class="min-w-0">
+                    <p class="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">
+                        Dashboard CTQ Audit
+                    </p>
+                    <h1 class="truncate text-lg font-black uppercase leading-tight tracking-wide text-slate-900 sm:text-xl">
+                        {{ model ? model.name : 'Belum ada model' }}
+                    </h1>
+                    <p class="truncate text-[10px] text-slate-500">
+                        {{ selection.range_label }}
+                        <span v-if="selection.cell_name"> · {{ selection.cell_name }}</span>
+                    </p>
+                </div>
+            </div>
 
-                <div
-                    v-if="widgets.length === 0"
-                    class="rounded-2xl bg-white p-8 text-center text-sm text-gray-500 shadow-sm"
+            <Link
+                :href="route('home')"
+                class="rounded-md bg-[#f2a33c] px-4 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow transition hover:bg-[#e5942b]"
+            >
+                Back
+            </Link>
+        </div>
+
+        <div class="mt-1.5 flex flex-none flex-wrap items-center justify-between gap-2">
+            <DashboardFilters
+                route-name="dashboard"
+                :filters="filters"
+                :options="filterOptions"
+            />
+
+            <nav class="flex flex-wrap gap-1.5">
+                <a
+                    :href="href('dashboard', {}, 'defect')"
+                    class="rounded-md px-3 py-1.5 text-[11px] font-black uppercase tracking-wide shadow-sm transition"
+                    :class="navButtonClass.defect"
                 >
-                    Semua widget Ringkasan disembunyikan. Atur di
-                    <span class="font-medium text-gray-700"
-                        >Admin → Pengaturan Dashboard</span
-                    >.
-                </div>
+                    Defect CTQ
+                </a>
+                <Link
+                    :href="href('dashboard')"
+                    class="rounded-md px-3 py-1.5 text-[11px] font-black uppercase tracking-wide shadow-sm ring-2 ring-white transition"
+                    :class="navButtonClass.ctq"
+                >
+                    CTQ
+                </Link>
+                <Link
+                    :href="href('dashboard.rqc')"
+                    class="rounded-md px-3 py-1.5 text-[11px] font-black uppercase tracking-wide shadow-sm transition"
+                    :class="navButtonClass.rqc"
+                >
+                    RQC Inline
+                </Link>
+                <Link
+                    :href="href('dashboard.tqc')"
+                    class="rounded-md px-3 py-1.5 text-[11px] font-black uppercase tracking-wide shadow-sm transition"
+                    :class="navButtonClass.tqc"
+                >
+                    TQC EOL
+                </Link>
+            </nav>
+        </div>
 
-                <div v-else class="grid gap-4 lg:grid-cols-2">
-                    <div
-                        v-if="hasWidget('gauges')"
-                        :class="spanClass('gauges')"
-                        :style="{ order: orderOf('gauges') }"
-                    >
-                        <div class="grid gap-4 md:grid-cols-3">
-                            <GaugeCard
-                                title="Pass rate RQC"
-                                subtitle="Defect dijumlahkan dulu, baru dibagi sampel."
-                                :value="summary.pass_rate"
-                                :threshold="summary.threshold"
-                            />
-                            <GaugeCard
-                                title="Pass rate master"
-                                subtitle="Butuh RQC dan TQC. TQC tersedia setelah F4."
-                                :value="null"
-                                :tone="'master'"
-                            />
-                            <GaugeCard
-                                title="Pass rate TQC"
-                                subtitle="Impor TQC belum tersedia."
-                                :value="null"
-                                :tone="'tqc'"
-                            />
-                        </div>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('stats')"
-                        :class="spanClass('stats')"
-                        :style="{ order: orderOf('stats') }"
-                    >
-                        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                            <div
-                                v-for="stat in stats"
-                                :key="stat.label"
-                                class="rounded-2xl bg-white p-4 shadow-sm"
-                            >
-                                <p class="text-xs font-medium text-gray-500">
-                                    {{ stat.label }}
-                                </p>
-                                <p
-                                    class="mt-1 text-2xl font-semibold text-gray-900"
-                                >
-                                    {{ stat.value }}
-                                </p>
-                                <p
-                                    v-if="stat.hint"
-                                    class="text-xs text-gray-400"
-                                >
-                                    {{ stat.hint }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('trend')"
-                        :class="spanClass('trend')"
-                        :style="{ order: orderOf('trend') }"
-                    >
-                        <ChartCard
-                            title="Tren defect rate RQC"
-                            :subtitle="`${periodText} · garis merah = batas ${formatPercent(summary.threshold, 0)}`"
-                        >
-                            <template #actions>
-                                <Link
-                                    :href="
-                                        route(
-                                            'dashboard.rqc',
-                                            queryFromFilters(filters),
-                                        )
-                                    "
-                                    class="text-xs font-medium text-brand-700 hover:text-brand-900"
-                                >
-                                    Detail RQC →
-                                </Link>
-                            </template>
-                            <LineTrendChart
-                                :series="series"
-                                :threshold="summary.threshold"
-                            />
-                        </ChartCard>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('top_defects')"
-                        :class="spanClass('top_defects')"
-                        :style="{ order: orderOf('top_defects') }"
-                    >
-                        <ChartCard
-                            title="Top defect"
-                            subtitle="Klik batang untuk memfokuskan defect."
-                            :empty="topDefects.length === 0"
-                            empty-text="Belum ada defect pada rentang ini."
-                        >
-                            <DefectBars
-                                :items="topDefects"
-                                @select="selectDefect"
-                            />
-                        </ChartCard>
-                    </div>
-
-                    <div
-                        v-if="hasWidget('tqc_notice')"
-                        :class="spanClass('tqc_notice')"
-                        :style="{ order: orderOf('tqc_notice') }"
-                        class="rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-600"
-                    >
-                        <p class="font-medium text-gray-800">
-                            Angka TQC dan gabungan belum aktif.
-                        </p>
-                        <p class="mt-1">
-                            F3 baru menghitung sisi RQC. Setelah impor TQC
-                            (F4), gauge TQC dan pass rate master 50:50 akan
-                            diisi di sini.
-                        </p>
-                    </div>
-                </div>
+        <div
+            v-if="!model"
+            class="mt-2 flex flex-1 items-center justify-center"
+        >
+            <div class="rounded-xl bg-white p-8 text-center shadow-sm">
+                <p class="text-lg font-bold text-slate-800">Belum ada model dengan setup CTQ.</p>
+                <p class="mt-1 text-sm text-slate-500">
+                    Pilih model lain atau lengkapi setup di panel admin.
+                </p>
+                <Link
+                    :href="route('home')"
+                    class="mt-3 inline-flex rounded-md bg-brand-600 px-4 py-2 text-sm font-bold text-white"
+                >
+                    Kembali ke daftar model
+                </Link>
             </div>
         </div>
-    </AuthenticatedLayout>
+
+        <div
+            v-else-if="rowOneCount + rowTwoCount === 0"
+            class="mt-2 flex flex-1 items-center justify-center rounded-xl bg-white text-sm text-slate-500 shadow-sm"
+        >
+            Semua widget dashboard disembunyikan.
+        </div>
+
+        <div
+            v-else
+            class="mt-1.5 grid min-h-0 flex-1 grid-cols-12 grid-rows-[minmax(0,0.54fr)_minmax(0,0.46fr)] gap-2"
+        >
+            <section
+                :class="totalSpan"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <div class="flex flex-none items-center justify-between gap-1">
+                    <span
+                        class="rounded-md bg-[#22c55e] px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-white"
+                    >
+                        Appearance
+                    </span>
+                    <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">
+                        Master 50:50
+                    </span>
+                </div>
+                <p class="mt-1 flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
+                    Total Pass Rate
+                </p>
+                <PassRateDonut
+                    :value="totalPassRate"
+                    label="Gabungan RQC + TQC"
+                    diameter="clamp(96px, 19vh, 210px)"
+                />
+                <div class="mt-1 grid flex-none grid-cols-2 gap-1.5 text-center">
+                    <div class="rounded-md bg-slate-50 px-1.5 py-1">
+                        <p class="text-[9px] font-semibold uppercase text-slate-500">RQC</p>
+                        <p class="text-xs font-black text-orange-600">
+                            {{ formatPercent(rqc?.pass_rate, 2) }}
+                        </p>
+                    </div>
+                    <div class="rounded-md bg-slate-50 px-1.5 py-1">
+                        <p class="text-[9px] font-semibold uppercase text-slate-500">TQC</p>
+                        <p class="text-xs font-black text-red-700">
+                            {{ formatPercent(tqc?.pass_rate, 2) }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section
+                :class="dailySpan"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <h2 class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
+                    Daily Pass Rate CTQ
+                </h2>
+                <div class="min-h-0 flex-1">
+                    <DailyPassRateChart
+                        :series="dailySeries"
+                        :threshold="settings.daily_threshold"
+                    />
+                </div>
+            </section>
+
+            <section
+                v-if="visible.weekly"
+                :class="rowTwoSpan"
+                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+            >
+                <div class="flex flex-none flex-wrap items-center justify-between gap-1">
+                    <h2 class="text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
+                        Defect Rate by Weekly
+                    </h2>
+                    <span class="rounded-md bg-[#f2a33c] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">
+                        CAP Defect Trend
+                    </span>
+                </div>
+                <div class="min-h-0 flex-1">
+                    <WeeklyDefectChart
+                        :series="weeklySeries"
+                        :threshold="settings.weekly_threshold"
+                    />
+                </div>
+            </section>
+
+            <div
+                v-if="visible.rqc"
+                :class="rowTwoSpan"
+                class="h-full min-h-0"
+            >
+                <AreaBreakdownPanel title="RQC" tone="rqc" :areas="rqcPanels" />
+            </div>
+
+            <div
+                v-if="visible.tqc"
+                :class="rowTwoSpan"
+                class="h-full min-h-0"
+            >
+                <AreaBreakdownPanel title="TQC" tone="tqc" :areas="tqcPanels" />
+            </div>
+        </div>
+    </div>
 </template>

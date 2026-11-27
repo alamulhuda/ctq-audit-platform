@@ -41,6 +41,8 @@ export function queryFromFilters(filters, overrides = {}) {
         purchase_order_id: filters.purchase_order_id,
         process_id: filters.process_id,
         defect_id: filters.defect_id,
+        area_id: filters.area_id,
+        checking_time: filters.checking_time,
         ...overrides,
     };
 
@@ -75,4 +77,44 @@ export function firstDayOfMonth(dateString) {
     const date = new Date(`${dateString}T00:00:00`);
 
     return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-01`;
+}
+
+
+const MONTHS_ID = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+];
+
+export function formatDateShort(value) {
+    if (!value) {
+        return '—';
+    }
+
+    const [year, month, day] = String(value).slice(0, 10).split('-');
+
+    return `${day} ${MONTHS_ID[Number(month) - 1] ?? month} ${year}`;
+}
+
+export function formatDateRange(from, to) {
+    if (!from || !to) {
+        return 'Pilih rentang tanggal';
+    }
+
+    return from === to
+        ? formatDateShort(from)
+        : `${formatDateShort(from)} – ${formatDateShort(to)}`;
+}
+
+export function shiftDays(value, days) {
+    return shiftDate(value, days);
 }

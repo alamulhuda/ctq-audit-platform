@@ -8,9 +8,10 @@ use App\Http\Middleware\EnsureRoving;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', EnsureDashboardAccess::class])->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('home');
+    Route::get('/', [DashboardController::class, 'home'])->name('home');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/rqc', [DashboardController::class, 'rqc'])->name('dashboard.rqc');
+    Route::get('/dashboard/tqc', [DashboardController::class, 'tqc'])->name('dashboard.tqc');
 });
 
 Route::middleware(['auth', EnsureRoving::class])

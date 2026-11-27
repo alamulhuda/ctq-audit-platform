@@ -71,12 +71,11 @@ class DashboardSettingsTest extends TestCase
                 ->where('filters.date_to', '2026-11-15')
                 ->where('filters.period', 'weekly')
                 ->where('filters.resolved_period', 'weekly')
-                ->where('summary.threshold', 0.03)
+                ->where('rqc.threshold', 0.03)
                 ->where('settings.summary_widgets', ['stats', 'trend'])
                 ->where('settings.rqc_widgets', ['findings', 'summary_stats'])
                 ->where('settings.top_defect_limit', 1)
                 ->where('settings.findings_limit', 1)
-                ->has('topDefects', 1)
             );
 
         $this->actingAs(User::factory()->auditor()->create())

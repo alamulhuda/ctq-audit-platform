@@ -1,0 +1,567 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Cell;
+use App\Models\DashboardSetting;
+use App\Models\Model as ProductionModel;
+use App\Models\ModelProcess;
+use App\Models\ProcessDefect;
+use App\Models\PurchaseOrder;
+use App\Models\RqcInspection;
+use App\Models\RqcItem;
+use App\Support\DashboardFilters;
+use App\Support\DashboardPeriods;
+use App\Support\DashboardWidgets;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Agregasi dashboard auditor (Vue).
+ *
+ * Sampel = jumlah `rqc_items.qty_check` (snapshot setup CTQ per proses),
+ * bukan jumlah sesi dikali angka tetap. Defect dan sampel dijumlahkan lebih
+ * dulu sebelum dibagi; persentase tidak pernah dirata-ratakan.
+ *
+ * Service ini terpisah dari RqcDashboardService milik panel admin supaya
+ * perombakan dashboard Vue tidak mengubah widget admin.
+ */
+class AuditDashboardService
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function summary(DashboardFilters $filters): array
+    {
+        $query = $this->itemQuery($filters, $filters->resolvedPeriod());
+
+        $row = (clone $query)
+            ->selectRaw('COUNT(DISTINCT rqc_inspections.id) as sessions')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_check), 0) as sample')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
+            ->first();
+
+        $sessions = (int) ($row->sessions ?? 0);
+        $sample = (int) ($row->sample ?? 0);
+        $defect = (int) ($row->defect ?? 0);
+
+        return [
+            'sessions' => $sessions,
+            'sample' => $sample,
+            'defect' => $defect,
+            'defect_rate' => $sample > 0 ? $defect / $sample : null,
+            'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+            'threshold' => $filters->threshold(),
+            'models' => (clone $query)->distinct()->count('rqc_inspections.model_id'),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function series(DashboardFilters $filters, ?string $period = null): array
+    {
+        $period ??= $filters->resolvedPeriod();
+        $expression = DashboardPeriods::expression($period, 'rqc_inspections.inspected_date');
+
+        $rows = $this->itemQuery($filters, $period)
+            ->selectRaw("{$expression} as bucket")
+            ->selectRaw('COUNT(DISTINCT rqc_inspections.id) as sessions')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_check), 0) as sample')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
+            ->groupByRaw($expression)
+            ->orderBy('bucket')
+            ->get()
+            ->keyBy('bucket');
+
+        $threshold = $this->thresholdFor($period);
+
+        return collect(DashboardPeriods::keys($filters, $period))
+            ->map(function (array $bucket) use ($rows, $threshold): array {
+                $row = $rows->get($bucket['key']);
+                $sample = (int) ($row->sample ?? 0);
+                $defect = (int) ($row->defect ?? 0);
+
+                return [
+                    'key' => $bucket['key'],
+                    'label' => $bucket['label'],
+                    'year' => $bucket['year'],
+                    'start' => $bucket['start'],
+                    'end' => $bucket['end'],
+                    'sessions' => (int) ($row->sessions ?? 0),
+                    'sample' => $sample,
+                    'defect' => $defect,
+                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                    'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+                    'threshold' => $threshold,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function areaSummaries(DashboardFilters $filters, int $modelId): array
+    {
+        $filters = $filters->withModel($modelId);
+
+        return ModelProcess::query()
+            ->active()
+            ->where('model_id', $modelId)
+            ->with('area:id,name')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->groupBy(fn (ModelProcess $process): int => (int) $process->area_id)
+            ->map(function ($group, int $areaId) use ($filters): array {
+                $summary = $this->summary($filters->withArea($areaId));
+
+                return [
+                    'id' => $areaId,
+                    'name' => $group->first()->area?->name ?? 'Area',
+                    'defect_rate' => $summary['defect_rate'],
+                    'pass_rate' => $summary['pass_rate'],
+                    'sample' => $summary['sample'],
+                    'defect' => $summary['defect'],
+                    'sessions' => $summary['sessions'],
+                    'process_count' => $group->count(),
+                ];
+            })
+            ->sortBy('name')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function processRates(DashboardFilters $filters, int $modelId, int $areaId): array
+    {
+        $filters = $filters->withModel($modelId)->withArea($areaId);
+
+        $rows = $this->itemQuery($filters, $filters->resolvedPeriod())
+            ->selectRaw('model_processes.id as process_id')
+            ->selectRaw('model_processes.name as process_name')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_check), 0) as sample')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
+            ->groupBy('model_processes.id', 'model_processes.name')
+            ->get()
+            ->keyBy('process_id');
+
+        return ModelProcess::query()
+            ->active()
+            ->where('model_id', $modelId)
+            ->where('area_id', $areaId)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(function (ModelProcess $process) use ($rows): array {
+                $row = $rows->get($process->id);
+                $sample = (int) ($row->sample ?? 0);
+                $defect = (int) ($row->defect ?? 0);
+
+                return [
+                    'id' => $process->id,
+                    'name' => $process->name,
+                    'sample' => $sample,
+                    'defect' => $defect,
+                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                ];
+            })
+            ->sortBy([
+                fn (array $a, array $b): int => ($b['defect_rate'] ?? -1) <=> ($a['defect_rate'] ?? -1),
+                fn (array $a, array $b): int => strcmp($a['name'], $b['name']),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function defectRates(DashboardFilters $filters, int $modelId, int $areaId, ?int $limit = null): array
+    {
+        $filters = $filters->withModel($modelId)->withArea($areaId);
+        $limit ??= max(1, (int) DashboardSetting::current()->top_defect_limit);
+        $sample = $this->summary($filters)['sample'];
+
+        if ($sample <= 0) {
+            return [];
+        }
+
+        return $this->itemQuery($filters, $filters->resolvedPeriod())
+            ->join('rqc_item_defects', 'rqc_item_defects.rqc_item_id', '=', 'rqc_items.id')
+            ->join('process_defects', 'process_defects.id', '=', 'rqc_item_defects.process_defect_id')
+            ->selectRaw('process_defects.id as defect_id')
+            ->selectRaw('process_defects.name as name')
+            ->selectRaw('SUM(rqc_item_defects.qty) as qty')
+            ->groupBy('process_defects.id', 'process_defects.name')
+            ->orderByDesc('qty')
+            ->orderBy('process_defects.name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => [
+                'id' => (int) $row->defect_id,
+                'name' => $row->name,
+                'qty' => (int) $row->qty,
+                'rate' => (int) $row->qty / $sample,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function checkingTimeBreakdown(DashboardFilters $filters, int $modelId, int $areaId): array
+    {
+        $filters = $filters->withModel($modelId)->withArea($areaId);
+
+        $rows = $this->itemQuery($filters, $filters->resolvedPeriod())
+            ->selectRaw('rqc_inspections.checking_time as checking_time')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_check), 0) as sample')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
+            ->groupBy('rqc_inspections.checking_time')
+            ->get()
+            ->keyBy('checking_time');
+
+        return collect(DashboardFilters::checkingTimes())
+            ->map(function (string $label, string $value) use ($rows): array {
+                $row = $rows->get($value);
+                $sample = (int) ($row->sample ?? 0);
+                $defect = (int) ($row->defect ?? 0);
+
+                return [
+                    'value' => $value,
+                    'label' => $label,
+                    'sample' => $sample,
+                    'defect' => $defect,
+                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function topDefects(DashboardFilters $filters, ?int $limit = null): array
+    {
+        $limit ??= max(1, (int) DashboardSetting::current()->top_defect_limit);
+
+        return $this->itemQuery($filters, $filters->resolvedPeriod())
+            ->join('rqc_item_defects', 'rqc_item_defects.rqc_item_id', '=', 'rqc_items.id')
+            ->join('process_defects', 'process_defects.id', '=', 'rqc_item_defects.process_defect_id')
+            ->when($filters->processId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.model_process_id', $id))
+            ->when($filters->defectId, fn (QueryBuilder $query, int $id) => $query->where('rqc_item_defects.process_defect_id', $id))
+            ->selectRaw('process_defects.id as id')
+            ->selectRaw('process_defects.name as name')
+            ->selectRaw('model_processes.name as process')
+            ->selectRaw('SUM(rqc_item_defects.qty) as qty')
+            ->groupBy('process_defects.id', 'process_defects.name', 'model_processes.name')
+            ->orderByDesc('qty')
+            ->orderBy('process_defects.name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => [
+                'id' => (int) $row->id,
+                'name' => $row->name,
+                'process' => $row->process,
+                'qty' => (int) $row->qty,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function findings(DashboardFilters $filters, ?int $limit = null): array
+    {
+        $limit ??= max(1, (int) DashboardSetting::current()->findings_limit);
+
+        return $this->itemQueryEloquent($filters)
+            ->where('rqc_items.qty_defect', '>', 0)
+            ->when($filters->areaId, fn (Builder $query, int $id) => $query->whereHas(
+                'process',
+                fn (Builder $query) => $query->where('area_id', $id),
+            ))
+            ->with([
+                'inspection:id,inspected_date,checking_time,cell_id,purchase_order_id',
+                'inspection.cell:id,name',
+                'inspection.purchaseOrder:id,po_number,article',
+                'process:id,name',
+                'defects.processDefect:id,name',
+            ])
+            ->orderByDesc(
+                RqcInspection::query()
+                    ->select('inspected_date')
+                    ->whereColumn('rqc_inspections.id', 'rqc_items.rqc_inspection_id')
+                    ->limit(1),
+            )
+            ->orderByDesc('rqc_items.id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (RqcItem $item): array => [
+                'id' => $item->id,
+                'inspected_date' => $item->inspection?->inspected_date?->toDateString(),
+                'checking_time' => $item->inspection?->checking_time,
+                'cell' => $item->inspection?->cell?->name,
+                'po_number' => $item->inspection?->purchaseOrder?->po_number,
+                'article' => $item->inspection?->purchaseOrder?->article,
+                'process' => $item->process?->name,
+                'qty_defect' => (int) $item->qty_defect,
+                'qty_check' => (int) $item->qty_check,
+                'defects' => $item->defects
+                    ->map(fn ($defect): array => [
+                        'id' => $defect->process_defect_id,
+                        'name' => $defect->processDefect?->name,
+                        'qty' => (int) $defect->qty,
+                    ])
+                    ->values()
+                    ->all(),
+                'root_cause' => $item->root_cause,
+                'action_plan' => $item->action_plan,
+                'stop_line_duration' => $item->stop_line_duration,
+                'corrective' => $item->corrective,
+                'photo_url' => $item->photo ? Storage::disk('public')->url($item->photo) : null,
+                'photo_action_plan_url' => $item->photo_action_plan
+                    ? Storage::disk('public')->url($item->photo_action_plan)
+                    : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array{process: array{id: int, name: string}|null, defect: array{id: int, name: string}|null}
+     */
+    public function focusLabels(DashboardFilters $filters): array
+    {
+        $process = $filters->processId
+            ? ModelProcess::query()->find($filters->processId, ['id', 'name'])
+            : null;
+
+        $defect = $filters->defectId
+            ? ProcessDefect::query()->find($filters->defectId, ['id', 'name'])
+            : null;
+
+        return [
+            'process' => $process ? ['id' => $process->id, 'name' => $process->name] : null,
+            'defect' => $defect ? ['id' => $defect->id, 'name' => $defect->name] : null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function filterOptions(DashboardFilters $filters): array
+    {
+        $models = ProductionModel::query()
+            ->active()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (ProductionModel $model): array => ['id' => $model->id, 'name' => $model->name])
+            ->values()
+            ->all();
+
+        $cells = Cell::query()
+            ->orderBy('factory')
+            ->orderBy('name')
+            ->get(['id', 'name', 'factory'])
+            ->map(fn (Cell $cell): array => [
+                'id' => $cell->id,
+                'name' => $cell->name,
+                'factory' => $cell->factory,
+            ])
+            ->values()
+            ->all();
+
+        $purchaseOrders = PurchaseOrder::query()
+            ->when($filters->modelId, fn (Builder $query, int $id) => $query->where('model_id', $id))
+            ->orderBy('po_number')
+            ->get(['id', 'po_number', 'article', 'model_id'])
+            ->map(fn (PurchaseOrder $po): array => [
+                'id' => $po->id,
+                'po_number' => $po->po_number,
+                'article' => $po->article,
+                'model_id' => $po->model_id,
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'models' => $models,
+            'cells' => $cells,
+            'purchase_orders' => $purchaseOrders,
+            'periods' => collect(DashboardFilters::PERIODS)
+                ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
+                ->values()
+                ->all(),
+            'checking_times' => collect(DashboardFilters::checkingTimes())
+                ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * @return array{id: int, name: string}|null
+     */
+    public function resolveModel(DashboardFilters $filters): ?array
+    {
+        if ($filters->modelId) {
+            $model = ProductionModel::query()->find($filters->modelId);
+
+            return $model ? ['id' => $model->id, 'name' => $model->name] : null;
+        }
+
+        $modelId = DB::table('rqc_inspections')
+            ->whereBetween('inspected_date', [
+                $filters->dateFrom->toDateString(),
+                $filters->dateTo->toDateString(),
+            ])
+            ->orderByDesc('inspected_date')
+            ->orderByDesc('id')
+            ->value('model_id');
+
+        $modelId ??= ModelProcess::query()
+            ->active()
+            ->orderBy('model_id')
+            ->value('model_id');
+
+        if (! $modelId) {
+            return null;
+        }
+
+        $model = ProductionModel::query()->find($modelId);
+
+        return $model ? ['id' => $model->id, 'name' => $model->name] : null;
+    }
+
+    /**
+     * Pengaturan tampilan dashboard auditor. Kunci widget tetap memakai
+     * DashboardWidgets milik panel admin supaya pengaturan yang sudah ada
+     * tetap berlaku.
+     *
+     * @return array<string, mixed>
+     */
+    public function settings(): array
+    {
+        $dashboard = DashboardSetting::current();
+
+        return [
+            'daily_threshold' => max(0.0, (float) $dashboard->daily_defect_threshold) / 100,
+            'weekly_threshold' => max(0.0, (float) $dashboard->weekly_defect_threshold) / 100,
+            'default_range_days' => max(1, (int) $dashboard->default_range_days),
+            'default_period' => $dashboard->default_period,
+            'week_days' => $this->weekDays(),
+            'top_defect_limit' => max(1, (int) $dashboard->top_defect_limit),
+            'findings_limit' => max(1, (int) $dashboard->findings_limit),
+            'summary_widgets' => $this->widgets($dashboard->summary_widgets, 'summary'),
+            'rqc_widgets' => $this->widgets($dashboard->rqc_widgets, 'rqc'),
+        ];
+    }
+
+    private function thresholdFor(string $period): float
+    {
+        $dashboard = DashboardSetting::current();
+
+        $percent = $period === DashboardFilters::DAILY
+            ? $dashboard->daily_defect_threshold
+            : $dashboard->weekly_defect_threshold;
+
+        return max(0.0, (float) $percent) / 100;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function weekDays(): array
+    {
+        $days = DashboardSetting::current()->week_days;
+
+        if (! is_array($days) || $days === []) {
+            $days = [1, 2, 3, 4, 5];
+        }
+
+        return collect($days)->map(fn (mixed $day): int => (int) $day)->unique()->sort()->values()->all();
+    }
+
+    /**
+     * @param  array<int, string>|null  $stored
+     * @return array<int, string>
+     */
+    private function widgets(?array $stored, string $group): array
+    {
+        $allowed = array_keys(DashboardWidgets::options($group));
+
+        if ($stored === null) {
+            return DashboardWidgets::defaults($group);
+        }
+
+        return collect($stored)
+            ->filter(fn (mixed $key): bool => is_string($key) && in_array($key, $allowed, true))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function itemQuery(DashboardFilters $filters, string $period): QueryBuilder
+    {
+        $query = DB::table('rqc_items')
+            ->join('rqc_inspections', 'rqc_inspections.id', '=', 'rqc_items.rqc_inspection_id')
+            ->join('model_processes', 'model_processes.id', '=', 'rqc_items.model_process_id')
+            ->whereBetween('rqc_inspections.inspected_date', [
+                $filters->dateFrom->toDateString(),
+                $filters->dateTo->toDateString(),
+            ])
+            ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.model_id', $id))
+            ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.cell_id', $id))
+            ->when($filters->purchaseOrderId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.purchase_order_id', $id))
+            ->when($filters->areaId, fn (QueryBuilder $query, int $id) => $query->where('model_processes.area_id', $id))
+            ->when($filters->checkingTime, fn (QueryBuilder $query, string $value) => $query->where('rqc_inspections.checking_time', $value));
+
+        if ($period === DashboardFilters::WEEKLY) {
+            $query->whereIn(
+                DB::raw('WEEKDAY(rqc_inspections.inspected_date)'),
+                $filters->weekdayIndexes(),
+            );
+        }
+
+        return $query;
+    }
+
+    private function itemQueryEloquent(DashboardFilters $filters): Builder
+    {
+        return RqcItem::query()
+            ->whereHas(
+                'inspection',
+                fn (Builder $query) => $this->applyInspectionFilters($query, $filters),
+            );
+    }
+
+    private function applyInspectionFilters(Builder $query, DashboardFilters $filters): Builder
+    {
+        $query
+            ->whereBetween('inspected_date', [
+                $filters->dateFrom->toDateString(),
+                $filters->dateTo->toDateString(),
+            ])
+            ->when($filters->modelId, fn (Builder $query, int $id) => $query->where('model_id', $id))
+            ->when($filters->cellId, fn (Builder $query, int $id) => $query->where('cell_id', $id))
+            ->when($filters->purchaseOrderId, fn (Builder $query, int $id) => $query->where('purchase_order_id', $id))
+            ->when($filters->checkingTime, fn (Builder $query, string $value) => $query->where('checking_time', $value));
+
+        if ($filters->resolvedPeriod() === DashboardFilters::WEEKLY) {
+            $query->whereIn(DB::raw('WEEKDAY(inspected_date)'), $filters->weekdayIndexes());
+        }
+
+        return $query;
+    }
+}

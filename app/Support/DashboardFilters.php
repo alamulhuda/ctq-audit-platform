@@ -46,6 +46,8 @@ final class DashboardFilters
         public readonly ?int $purchaseOrderId = null,
         public readonly ?int $processId = null,
         public readonly ?int $defectId = null,
+        public readonly ?int $areaId = null,
+        public readonly ?string $checkingTime = null,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -66,6 +68,12 @@ final class DashboardFilters
             $period = self::AUTO;
         }
 
+        $checkingTime = (string) $request->query('checking_time', '');
+
+        if (! array_key_exists($checkingTime, self::checkingTimes())) {
+            $checkingTime = '';
+        }
+
         return new self(
             dateFrom: $dateFrom->startOfDay(),
             dateTo: $dateTo->startOfDay(),
@@ -75,7 +83,20 @@ final class DashboardFilters
             purchaseOrderId: self::intOrNull($request->query('purchase_order_id')),
             processId: self::intOrNull($request->query('process_id')),
             defectId: self::intOrNull($request->query('defect_id')),
+            areaId: self::intOrNull($request->query('area_id')),
+            checkingTime: $checkingTime !== '' ? $checkingTime : null,
         );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function checkingTimes(): array
+    {
+        return [
+            'MORNING' => 'Pagi',
+            'AFTERNOON' => 'Sore',
+        ];
     }
 
     /**
@@ -109,6 +130,62 @@ final class DashboardFilters
     }
 
     /**
+     * Salinan filter untuk satu area setup. Area hanya mempersempit proses
+     * yang dihitung, bukan dimensi tambahan pada penyebut.
+     */
+    public function withArea(?int $areaId): self
+    {
+        return new self(
+            dateFrom: $this->dateFrom,
+            dateTo: $this->dateTo,
+            period: $this->period,
+            modelId: $this->modelId,
+            cellId: $this->cellId,
+            purchaseOrderId: $this->purchaseOrderId,
+            processId: $this->processId,
+            defectId: $this->defectId,
+            areaId: $areaId,
+            checkingTime: $this->checkingTime,
+        );
+    }
+
+    public function withCheckingTime(?string $checkingTime): self
+    {
+        return new self(
+            dateFrom: $this->dateFrom,
+            dateTo: $this->dateTo,
+            period: $this->period,
+            modelId: $this->modelId,
+            cellId: $this->cellId,
+            purchaseOrderId: $this->purchaseOrderId,
+            processId: $this->processId,
+            defectId: $this->defectId,
+            areaId: $this->areaId,
+            checkingTime: $checkingTime,
+        );
+    }
+
+    public function withPeriod(string $period): self
+    {
+        if (! array_key_exists($period, self::PERIODS)) {
+            $period = self::AUTO;
+        }
+
+        return new self(
+            dateFrom: $this->dateFrom,
+            dateTo: $this->dateTo,
+            period: $period,
+            modelId: $this->modelId,
+            cellId: $this->cellId,
+            purchaseOrderId: $this->purchaseOrderId,
+            processId: $this->processId,
+            defectId: $this->defectId,
+            areaId: $this->areaId,
+            checkingTime: $this->checkingTime,
+        );
+    }
+
+    /**
      * Label rentang untuk judul widget, mis. "01 Nov 2026 – 14 Nov 2026".
      */
     public function rangeLabel(): string
@@ -135,6 +212,8 @@ final class DashboardFilters
             purchaseOrderId: $this->purchaseOrderId,
             processId: $this->processId,
             defectId: $this->defectId,
+            areaId: $this->areaId,
+            checkingTime: $this->checkingTime,
         );
     }
 
@@ -171,6 +250,8 @@ final class DashboardFilters
             purchaseOrderId: $this->purchaseOrderId,
             processId: $this->processId,
             defectId: $this->defectId,
+            areaId: $this->areaId,
+            checkingTime: $this->checkingTime,
         );
     }
 
@@ -226,6 +307,8 @@ final class DashboardFilters
             'purchase_order_id' => $this->purchaseOrderId,
             'process_id' => $this->processId,
             'defect_id' => $this->defectId,
+            'area_id' => $this->areaId,
+            'checking_time' => $this->checkingTime,
         ];
     }
 

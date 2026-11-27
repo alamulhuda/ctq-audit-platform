@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\DashboardSetting;
+use App\Models\PurchaseOrder;
+use App\Support\DashboardFilters;
+use App\Support\DashboardPeriods;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Agregasi TQC untuk dashboard auditor.
+ *
+ * Penyebut selalu dari kalender produksi (`tqc_daily_checks`), bukan kolom
+ * qty_check file impor. Defect dan sampel dijumlahkan dulu sebelum dibagi.
+ */
+class TqcDashboardService
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function summary(DashboardFilters $filters): array
+    {
+        $sample = (int) $this->sampleQuery($filters)->sum('qty_check');
+        $defect = (int) $this->defectQuery($filters)->sum('tqc_defects.qty');
+
+        return [
+            'sample' => $sample,
+            'defect' => $defect,
+            'defect_rate' => $sample > 0 ? $defect / $sample : null,
+            'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+            'available' => $sample > 0,
+        ];
+    }
+
+    /**
+     * Seri defect rate per bucket. Penyebut diambil dari kalender sehingga
+     * tanggal tanpa baris kalender bernilai null, bukan 0%.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function series(DashboardFilters $filters, ?string $period = null): array
+    {
+        $period ??= DashboardFilters::DAILY;
+
+        $defectExpression = DashboardPeriods::expression($period, 'tqc_inspections.inspected_date');
+        $sampleExpression = DashboardPeriods::expression($period, 'check_date');
+
+        $defects = $this->defectQuery($filters, $period)
+            ->selectRaw("{$defectExpression} as bucket")
+            ->selectRaw('SUM(tqc_defects.qty) as total')
+            ->groupByRaw($defectExpression)
+            ->pluck('total', 'bucket');
+
+        $samples = $this->sampleQuery($filters, $period)
+            ->selectRaw("{$sampleExpression} as bucket")
+            ->selectRaw('SUM(qty_check) as total')
+            ->groupByRaw($sampleExpression)
+            ->pluck('total', 'bucket');
+
+        return collect(DashboardPeriods::keys($filters, $period))
+            ->map(function (array $bucket) use ($defects, $samples): array {
+                $sample = (int) ($samples[$bucket['key']] ?? 0);
+                $defect = (int) ($defects[$bucket['key']] ?? 0);
+
+                return [
+                    'key' => $bucket['key'],
+                    'label' => $bucket['label'],
+                    'year' => $bucket['year'],
+                    'start' => $bucket['start'],
+                    'end' => $bucket['end'],
+                    'sample' => $sample,
+                    'defect' => $defect,
+                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                    'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Defect TQC per kategori pemeriksaan (Assembly, dst) beserta defect
+     * teratas. Persentase memakai total sampel TQC pada rentang filter
+     * karena kalender tidak menyimpan kategori.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function areaBreakdown(DashboardFilters $filters, ?int $limit = null): array
+    {
+        $limit ??= max(1, (int) DashboardSetting::current()->top_defect_limit);
+        $sample = $this->summary($filters)['sample'];
+        $category = "COALESCE(NULLIF(tqc_inspections.category, ''), 'Tanpa kategori')";
+
+        $rows = $this->defectQuery($filters)
+            ->selectRaw("{$category} as category")
+            ->selectRaw('tqc_defects.defect_name as name')
+            ->selectRaw('SUM(tqc_defects.qty) as qty')
+            ->groupByRaw("{$category}, tqc_defects.defect_name")
+            ->orderByDesc('qty')
+            ->get();
+
+        return $rows
+            ->groupBy('category')
+            ->map(function ($group, string $name) use ($sample, $limit): array {
+                $defect = (int) $group->sum('qty');
+
+                return [
+                    'name' => $name,
+                    'defect' => $defect,
+                    'sample' => $sample,
+                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                    'top_defects' => $group
+                        ->take($limit)
+                        ->map(fn (object $row): array => [
+                            'name' => $row->name,
+                            'qty' => (int) $row->qty,
+                            'rate' => $sample > 0 ? (int) $row->qty / $sample : null,
+                        ])
+                        ->values()
+                        ->all(),
+                ];
+            })
+            ->sortByDesc('defect')
+            ->values()
+            ->all();
+    }
+
+    private function defectQuery(DashboardFilters $filters, ?string $period = null): QueryBuilder
+    {
+        $query = DB::table('tqc_defects')
+            ->join('tqc_inspections', 'tqc_inspections.id', '=', 'tqc_defects.tqc_inspection_id')
+            ->whereBetween('tqc_inspections.inspected_date', [
+                $filters->dateFrom->toDateString(),
+                $filters->dateTo->toDateString(),
+            ])
+            ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('tqc_inspections.cell_id', $id))
+            ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->whereIn(
+                'tqc_inspections.purchase_order_id',
+                PurchaseOrder::query()->where('model_id', $id)->select('id'),
+            ));
+
+        if (($period ?? $filters->resolvedPeriod()) === DashboardFilters::WEEKLY) {
+            $query->whereIn(
+                DB::raw('WEEKDAY(tqc_inspections.inspected_date)'),
+                $filters->weekdayIndexes(),
+            );
+        }
+
+        return $query;
+    }
+
+    private function sampleQuery(DashboardFilters $filters, ?string $period = null): QueryBuilder
+    {
+        $query = DB::table('tqc_daily_checks')
+            ->whereBetween('check_date', [
+                $filters->dateFrom->toDateString(),
+                $filters->dateTo->toDateString(),
+            ])
+            ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('cell_id', $id))
+            ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->where('model_id', $id));
+
+        if (($period ?? $filters->resolvedPeriod()) === DashboardFilters::WEEKLY) {
+            $query->whereIn(DB::raw('WEEKDAY(check_date)'), $filters->weekdayIndexes());
+        }
+
+        return $query;
+    }
+}
