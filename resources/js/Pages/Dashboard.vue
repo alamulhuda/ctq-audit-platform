@@ -178,13 +178,6 @@ const navButtonClass = {
                     Defect CTQ
                 </a>
                 <Link
-                    :href="href('dashboard')"
-                    class="rounded-md px-3 py-2 text-sm font-black uppercase tracking-wide shadow-sm ring-2 ring-white transition"
-                    :class="navButtonClass.ctq"
-                >
-                    CTQ
-                </Link>
-                <Link
                     :href="href('dashboard.rqc')"
                     class="rounded-md px-3 py-2 text-sm font-black uppercase tracking-wide shadow-sm transition"
                     :class="navButtonClass.rqc"
@@ -261,7 +254,6 @@ const navButtonClass = {
                 </p>
                 <PassRateDonut
                     :value="totalPassRate"
-                    label="Gabungan RQC + TQC"
                     diameter="clamp(110px, 21vh, 230px)"
                 />
                 <div class="mt-0.5 grid flex-none grid-cols-2 gap-1 text-center">

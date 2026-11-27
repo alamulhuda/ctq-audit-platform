@@ -93,16 +93,6 @@ function lowerSpan(key) {
                 <span class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow-sm">
                     {{ selection.cell_name ?? 'Semua cell' }}
                 </span>
-                <span v-if="model" class="ml-1 flex min-w-0 items-center gap-1.5">
-                    <ModelImage
-                        :image-url="model.image_url"
-                        :name="model.name"
-                        image-class="h-9 w-12 object-contain"
-                    />
-                    <span class="truncate text-xs font-bold uppercase tracking-wide text-slate-700">
-                        {{ model.name }}
-                    </span>
-                </span>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
