@@ -271,31 +271,42 @@ class RqcInspectionForm
                                             ->minValue(0)
                                             ->default(0)
                                             ->live(),
+                                        FileUpload::make('photo')
+                                            ->label('Foto defect')
+                                            ->image()
+                                            ->disk('public')
+                                            ->directory('rqc/defect-photos')
+                                            ->maxSize(5120)
+                                            ->visible(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0),
+                                        FileUpload::make('photo_action_plan')
+                                            ->label('Foto action plan')
+                                            ->image()
+                                            ->disk('public')
+                                            ->directory('rqc/action-plan-photos')
+                                            ->maxSize(5120)
+                                            ->visible(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0),
+                                        Textarea::make('action_plan')
+                                            ->label('Action plan')
+                                            ->rows(2)
+                                            ->required(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0)
+                                            ->visible(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0)
+                                            ->columnSpanFull(),
+                                        TextInput::make('stop_line_duration')
+                                            ->label('Durasi stop line')
+                                            ->maxLength(255)
+                                            ->visible(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0),
+                                        Textarea::make('root_cause')
+                                            ->label('Root cause')
+                                            ->rows(2)
+                                            ->required(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0)
+                                            ->visible(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0)
+                                            ->columnSpanFull(),
+                                        Textarea::make('corrective')
+                                            ->label('Corrective')
+                                            ->rows(2)
+                                            ->visible(fn (Get $get): bool => (int) ($get('qty') ?? 0) > 0)
+                                            ->columnSpanFull(),
                                     ]),
-                                FileUpload::make('photo')
-                                    ->label('Foto defect')
-                                    ->image()
-                                    ->disk('public')
-                                    ->directory('rqc/defect-photos')
-                                    ->maxSize(5120),
-                                Textarea::make('action_plan')
-                                    ->label('Action plan')
-                                    ->rows(2),
-                                FileUpload::make('photo_action_plan')
-                                    ->label('Foto action plan')
-                                    ->image()
-                                    ->disk('public')
-                                    ->directory('rqc/action-plan-photos')
-                                    ->maxSize(5120),
-                                TextInput::make('stop_line_duration')
-                                    ->label('Durasi stop line')
-                                    ->maxLength(255),
-                                Textarea::make('root_cause')
-                                    ->label('Root cause')
-                                    ->rows(2),
-                                Textarea::make('corrective')
-                                    ->label('Corrective')
-                                    ->rows(2),
                             ])
                             ->columns(2)
                             ->columnSpanFull()

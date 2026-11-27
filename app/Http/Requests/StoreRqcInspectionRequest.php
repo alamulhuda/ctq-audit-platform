@@ -31,6 +31,14 @@ class StoreRqcInspectionRequest extends FormRequest
             'items.*.defects' => ['array'],
             'items.*.defects.*.process_defect_id' => ['required', 'integer', 'exists:process_defects,id'],
             'items.*.defects.*.qty' => ['required', 'integer', 'min:0', 'max:1000'],
+            'items.*.defects.*.photo' => ['nullable', 'image', 'max:8192'],
+            'items.*.defects.*.photo_removed' => ['nullable', 'boolean'],
+            'items.*.defects.*.photo_action_plan' => ['nullable', 'image', 'max:8192'],
+            'items.*.defects.*.photo_action_plan_removed' => ['nullable', 'boolean'],
+            'items.*.defects.*.action_plan' => ['nullable', 'string', 'max:1000'],
+            'items.*.defects.*.stop_line_duration' => ['nullable', 'string', 'max:100'],
+            'items.*.defects.*.root_cause' => ['nullable', 'string', 'max:1000'],
+            'items.*.defects.*.corrective' => ['nullable', 'string', 'max:1000'],
 
             'items.*.photo' => ['nullable', 'image', 'max:8192'],
             'items.*.photo_action_plan' => ['nullable', 'image', 'max:8192'],
@@ -56,6 +64,8 @@ class StoreRqcInspectionRequest extends FormRequest
             'items.*.defects.*.qty.max' => 'Qty defect tidak masuk akal.',
             'items.*.photo.max' => 'Foto terlalu besar. Coba ambil ulang.',
             'items.*.photo_action_plan.max' => 'Foto terlalu besar. Coba ambil ulang.',
+            'items.*.defects.*.photo.max' => 'Foto terlalu besar. Coba ambil ulang.',
+            'items.*.defects.*.photo_action_plan.max' => 'Foto terlalu besar. Coba ambil ulang.',
         ];
     }
 }

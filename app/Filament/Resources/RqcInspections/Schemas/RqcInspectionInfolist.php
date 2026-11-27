@@ -73,32 +73,12 @@ class RqcInspectionInfolist
                     ->components([
                         RepeatableEntry::make('items')
                             ->hiddenLabel()
-                            ->columns(6)
+                            ->columns(4)
                             ->schema([
                                 TextEntry::make('process.name')->label('Proses'),
                                 TextEntry::make('ctqType.name')->label('Tipe CTQ'),
                                 TextEntry::make('qty_check')->label('Qty check'),
                                 TextEntry::make('qty_defect')->label('Qty defect'),
-                                TextEntry::make('root_cause')
-                                    ->label('Root cause')
-                                    ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
-                                TextEntry::make('action_plan')
-                                    ->label('Action plan')
-                                    ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
-                                TextEntry::make('stop_line_duration')
-                                    ->label('Durasi stop line')
-                                    ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
-                                TextEntry::make('corrective')
-                                    ->label('Corrective')
-                                    ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
-                                ImageEntry::make('photo')
-                                    ->label('Foto defect')
-                                    ->disk('public')
-                                    ->height(100),
-                                ImageEntry::make('photo_action_plan')
-                                    ->label('Foto action plan')
-                                    ->disk('public')
-                                    ->height(100),
                                 RepeatableEntry::make('defects')
                                     ->label('Defect')
                                     ->columns(2)
@@ -106,6 +86,26 @@ class RqcInspectionInfolist
                                     ->schema([
                                         TextEntry::make('processDefect.name')->label('Nama defect'),
                                         TextEntry::make('qty')->label('Qty'),
+                                        TextEntry::make('root_cause')
+                                            ->label('Root cause')
+                                            ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
+                                        TextEntry::make('action_plan')
+                                            ->label('Action plan')
+                                            ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
+                                        TextEntry::make('stop_line_duration')
+                                            ->label('Durasi stop line')
+                                            ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
+                                        TextEntry::make('corrective')
+                                            ->label('Corrective')
+                                            ->formatStateUsing(fn (?string $state): string => $state ?: '-'),
+                                        ImageEntry::make('photo')
+                                            ->label('Foto defect')
+                                            ->disk('public')
+                                            ->height(100),
+                                        ImageEntry::make('photo_action_plan')
+                                            ->label('Foto action plan')
+                                            ->disk('public')
+                                            ->height(100),
                                     ]),
                             ]),
                     ]),

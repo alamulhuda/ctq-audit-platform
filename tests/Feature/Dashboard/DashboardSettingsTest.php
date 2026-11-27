@@ -196,7 +196,12 @@ class DashboardSettingsTest extends TestCase
             ->map(function (int $qty, string $name) use ($process): array {
                 $defect = $process->defects()->where('name', $name)->firstOrFail();
 
-                return ['process_defect_id' => $defect->id, 'qty' => $qty];
+                return [
+                    'process_defect_id' => $defect->id,
+                    'qty' => $qty,
+                    'action_plan' => 'Ganti komponen',
+                    'root_cause' => 'Mesin tidak stabil',
+                ];
             })
             ->values()
             ->all();

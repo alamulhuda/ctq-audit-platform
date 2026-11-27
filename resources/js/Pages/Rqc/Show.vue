@@ -193,72 +193,120 @@ function formatPercent(value) {
 
                         <div
                             v-if="item.defects.length"
-                            class="mt-3 space-y-1.5 rounded-xl bg-slate-50 px-3 py-2.5"
+                            class="mt-3 space-y-2"
                         >
                             <div
                                 v-for="defect in item.defects"
                                 :key="defect.id"
-                                class="flex items-center justify-between gap-3 text-sm"
+                                class="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100"
                             >
-                                <span class="min-w-0 truncate text-slate-600">
-                                    {{ defect.name }}
-                                </span>
-                                <span class="shrink-0 font-semibold text-slate-900">
-                                    {{ defect.qty }}
-                                </span>
-                            </div>
-                        </div>
+                                <div
+                                    class="flex items-center justify-between gap-3 text-sm"
+                                >
+                                    <span
+                                        class="min-w-0 truncate font-semibold text-slate-700"
+                                    >
+                                        {{ defect.name }}
+                                    </span>
+                                    <span
+                                        class="shrink-0 font-semibold text-slate-900"
+                                    >
+                                        {{ defect.qty }}
+                                    </span>
+                                </div>
 
-                        <dl
-                            v-if="
-                                item.action_plan ||
-                                item.stop_line_duration ||
-                                item.root_cause ||
-                                item.corrective
-                            "
-                            class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-sm"
-                        >
-                            <div v-if="item.action_plan" class="col-span-2">
-                                <dt class="text-xs text-slate-500">Action plan</dt>
-                                <dd class="font-medium text-slate-800">{{ item.action_plan }}</dd>
-                            </div>
-                            <div v-if="item.stop_line_duration">
-                                <dt class="text-xs text-slate-500">Stop line</dt>
-                                <dd class="font-medium text-slate-800">
-                                    {{ item.stop_line_duration }}
-                                </dd>
-                            </div>
-                            <div v-if="item.root_cause">
-                                <dt class="text-xs text-slate-500">Root cause</dt>
-                                <dd class="font-medium text-slate-800">{{ item.root_cause }}</dd>
-                            </div>
-                            <div v-if="item.corrective" class="col-span-2">
-                                <dt class="text-xs text-slate-500">Corrective</dt>
-                                <dd class="font-medium text-slate-800">{{ item.corrective }}</dd>
-                            </div>
-                        </dl>
+                                <dl
+                                    v-if="
+                                        defect.action_plan ||
+                                        defect.stop_line_duration ||
+                                        defect.root_cause ||
+                                        defect.corrective
+                                    "
+                                    class="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200/70 pt-2 text-sm"
+                                >
+                                    <div
+                                        v-if="defect.action_plan"
+                                        class="col-span-2"
+                                    >
+                                        <dt class="text-xs text-slate-500">
+                                            Action plan
+                                        </dt>
+                                        <dd
+                                            class="font-medium text-slate-800"
+                                        >
+                                            {{ defect.action_plan }}
+                                        </dd>
+                                    </div>
+                                    <div v-if="defect.stop_line_duration">
+                                        <dt class="text-xs text-slate-500">
+                                            Stop line
+                                        </dt>
+                                        <dd
+                                            class="font-medium text-slate-800"
+                                        >
+                                            {{ defect.stop_line_duration }}
+                                        </dd>
+                                    </div>
+                                    <div v-if="defect.root_cause">
+                                        <dt class="text-xs text-slate-500">
+                                            Root cause
+                                        </dt>
+                                        <dd
+                                            class="font-medium text-slate-800"
+                                        >
+                                            {{ defect.root_cause }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        v-if="defect.corrective"
+                                        class="col-span-2"
+                                    >
+                                        <dt class="text-xs text-slate-500">
+                                            Corrective
+                                        </dt>
+                                        <dd
+                                            class="font-medium text-slate-800"
+                                        >
+                                            {{ defect.corrective }}
+                                        </dd>
+                                    </div>
+                                </dl>
 
-                        <div v-if="item.photo || item.photo_action_plan" class="mt-3 space-y-2">
-                            <figure v-if="item.photo">
-                                <figcaption class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                                    Foto defect
-                                </figcaption>
-                                <img
-                                    :src="item.photo"
-                                    :alt="`Foto defect ${item.process}`"
-                                    class="max-h-64 w-full rounded-xl object-cover ring-1 ring-slate-200"
-                                />
-                            </figure>
-                            <figure v-if="item.photo_action_plan">
-                                <figcaption class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                                    Dokumentasi action plan
-                                </figcaption>
-                                <img
-                                    :src="item.photo_action_plan"
-                                    :alt="`Dokumentasi action plan ${item.process}`"
-                                    class="max-h-64 w-full rounded-xl object-cover ring-1 ring-slate-200"
-                                />
-                            </figure>
+                                <div
+                                    v-if="
+                                        defect.photo ||
+                                        defect.photo_action_plan
+                                    "
+                                    class="mt-2 space-y-2"
+                                >
+                                    <figure v-if="defect.photo">
+                                        <figcaption
+                                            class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+                                        >
+                                            Foto defect
+                                        </figcaption>
+                                        <img
+                                            :src="defect.photo"
+                                            :alt="`Foto defect ${defect.name}`"
+                                            class="max-h-64 w-full rounded-xl object-cover ring-1 ring-slate-200"
+                                        />
+                                    </figure>
+                                    <figure
+                                        v-if="defect.photo_action_plan"
+                                    >
+                                        <figcaption
+                                            class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+                                        >
+                                            Dokumentasi action plan
+                                        </figcaption>
+                                        <img
+                                            :src="defect.photo_action_plan"
+                                            :alt="`Dokumentasi action plan ${defect.name}`"
+                                            class="max-h-64 w-full rounded-xl object-cover ring-1 ring-slate-200"
+                                        />
+                                    </figure>
+                                </div>
+                            </div>
                         </div>
                     </li>
                 </ul>

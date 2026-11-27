@@ -11,6 +11,12 @@ class RqcItemDefect extends Model
         'rqc_item_id',
         'process_defect_id',
         'qty',
+        'photo',
+        'action_plan',
+        'photo_action_plan',
+        'stop_line_duration',
+        'root_cause',
+        'corrective',
     ];
 
     protected function casts(): array

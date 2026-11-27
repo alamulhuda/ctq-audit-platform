@@ -12,6 +12,7 @@ use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
 use App\Models\RqcItem;
+use App\Models\RqcItemDefect;
 use App\Services\RqcInspectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -384,8 +385,15 @@ class RqcInputController extends Controller
                         ->filter(fn ($defect): bool => (int) $defect->qty > 0)
                         ->map(fn ($defect): array => [
                             'id' => $defect->id,
+                            'process_defect_id' => (int) $defect->process_defect_id,
                             'name' => $defect->processDefect?->name,
                             'qty' => (int) $defect->qty,
+                            'photo' => $this->photoUrl($defect->photo),
+                            'photo_action_plan' => $this->photoUrl($defect->photo_action_plan),
+                            'action_plan' => $defect->action_plan,
+                            'stop_line_duration' => $defect->stop_line_duration,
+                            'root_cause' => $defect->root_cause,
+                            'corrective' => $defect->corrective,
                         ])
                         ->values(),
                 ]),
@@ -484,7 +492,7 @@ class RqcInputController extends Controller
     ): RedirectResponse {
         $this->ensureOwnInspection($request, $inspection);
 
-        $inspection->load('items');
+        $inspection->load('items.defects');
 
         $data = $request->validated();
 
@@ -501,16 +509,29 @@ class RqcInputController extends Controller
                     ]);
                 }
 
-                $item['photo'] = $this->storeOrKeepPhoto(
-                    $item['photo'] ?? null,
-                    $current->photo,
-                    'rqc/defect-photos',
-                );
-                $item['photo_action_plan'] = $this->storeOrKeepPhoto(
-                    $item['photo_action_plan'] ?? null,
-                    $current->photo_action_plan,
-                    'rqc/action-plan-photos',
-                );
+                $item['defects'] = collect($item['defects'] ?? [])
+                    ->map(function (array $defect): array {
+                        foreach ([
+                            'photo' => 'rqc/defect-photos',
+                            'photo_action_plan' => 'rqc/action-plan-photos',
+                        ] as $key => $directory) {
+                            $photo = $defect[$key] ?? null;
+                            $removed = (bool) ($defect[$key.'_removed'] ?? false);
+
+                            if ($photo instanceof UploadedFile) {
+                                $defect[$key] = $photo->store($directory, 'public');
+                            } elseif ($removed) {
+                                $defect[$key] = null;
+                            } else {
+                                unset($defect[$key]);
+                            }
+
+                            unset($defect[$key.'_removed']);
+                        }
+
+                        return $defect;
+                    })
+                    ->all();
 
                 return $item;
             })
@@ -527,7 +548,7 @@ class RqcInputController extends Controller
      * Defect yang bisa dipilih saat koreksi: setup aktif proses tersebut
      * ditambah defect yang sudah tercatat di sesi ini.
      *
-     * @return array<int, array{process_defect_id: int, name: string|null, qty: int}>
+     * @return array<int, array<string, mixed>>
      */
     protected function defectOptions(RqcItem $item): array
     {
@@ -537,7 +558,7 @@ class RqcInputController extends Controller
         $options = $setup->map(fn ($defect): array => [
             'process_defect_id' => (int) $defect->getKey(),
             'name' => $defect->name,
-            'qty' => (int) ($existing->get($defect->getKey())?->qty ?? 0),
+            ...$this->defectDetailPayload($existing->get($defect->getKey())),
         ]);
 
         $extras = $item->defects
@@ -545,22 +566,31 @@ class RqcInputController extends Controller
             ->map(fn ($defect): array => [
                 'process_defect_id' => (int) $defect->process_defect_id,
                 'name' => $defect->processDefect?->name ?? 'Defect lama',
-                'qty' => (int) $defect->qty,
+                ...$this->defectDetailPayload($defect),
             ]);
 
         return $options->concat($extras)->values()->all();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    protected function defectDetailPayload(?RqcItemDefect $defect): array
+    {
+        return [
+            'qty' => (int) ($defect?->qty ?? 0),
+            'photo_url' => $this->photoUrl($defect?->photo),
+            'photo_action_plan_url' => $this->photoUrl($defect?->photo_action_plan),
+            'action_plan' => $defect?->action_plan ?? '',
+            'stop_line_duration' => $defect?->stop_line_duration ?? '',
+            'root_cause' => $defect?->root_cause ?? '',
+            'corrective' => $defect?->corrective ?? '',
+        ];
+    }
+
     protected function photoUrl(?string $path): ?string
     {
         return $path ? '/storage/'.ltrim($path, '/') : null;
-    }
-
-    protected function storeOrKeepPhoto(mixed $photo, ?string $current, string $directory): ?string
-    {
-        return $photo instanceof UploadedFile
-            ? $photo->store($directory, 'public')
-            : $current;
     }
 
     protected function ensureOwnInspection(Request $request, RqcInspection $inspection): void
@@ -585,7 +615,7 @@ class RqcInputController extends Controller
     }
 
     /**
-     * Simpan foto ke disk `public`, kembalikan path untuk service.
+     * Simpan foto defect ke disk `public`, kembalikan path untuk service.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
@@ -598,12 +628,14 @@ class RqcInputController extends Controller
         ];
 
         foreach ($items as $index => $item) {
-            foreach ($directories as $key => $directory) {
-                $photo = $item[$key] ?? null;
+            foreach ($item['defects'] ?? [] as $defectIndex => $defect) {
+                foreach ($directories as $key => $directory) {
+                    $photo = $defect[$key] ?? null;
 
-                $items[$index][$key] = $photo instanceof UploadedFile
-                    ? $photo->store($directory, 'public')
-                    : null;
+                    $items[$index]['defects'][$defectIndex][$key] = $photo instanceof UploadedFile
+                        ? $photo->store($directory, 'public')
+                        : null;
+                }
             }
         }
 

@@ -1,4 +1,5 @@
 <script setup>
+import DefectDetails from '@/Components/Rqc/DefectDetails.vue';
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { compressImage } from '@/Support/compressImage';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
@@ -215,17 +216,33 @@ function processOverflow(index) {
     return Boolean(process) && processTotal(index) > process.qty_check;
 }
 
-function detailIncomplete(index) {
-    const item = form.items[index];
+function defectDetailIncomplete(index, defectIndex) {
+    const defect = form.items[index]?.defects?.[defectIndex];
 
-    if (!item || processTotal(index) === 0) {
+    if (!defect || Number(defect.qty) <= 0) {
         return false;
     }
 
     return (
-        !String(item.action_plan ?? '').trim() ||
-        !String(item.root_cause ?? '').trim()
+        !String(defect.action_plan ?? '').trim() ||
+        !String(defect.root_cause ?? '').trim()
     );
+}
+
+function firstIncompleteDefect(index) {
+    const item = form.items[index];
+
+    if (!item) {
+        return -1;
+    }
+
+    return item.defects.findIndex((_, defectIndex) =>
+        defectDetailIncomplete(index, defectIndex),
+    );
+}
+
+function detailIncomplete(index) {
+    return firstIncompleteDefect(index) >= 0;
 }
 
 function firstDefectLabel(index) {
@@ -350,14 +367,18 @@ function formatFileSize(bytes) {
     return `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-function photoName(index, field = 'photo') {
-    const file = form.items[index]?.[field];
+function defectKey(index, defectIndex) {
+    return `${index}-${defectIndex}`;
+}
+
+function photoName(index, defectIndex, field = 'photo') {
+    const file = form.items[index]?.defects?.[defectIndex]?.[field];
 
     return file instanceof File ? file.name : '';
 }
 
-function photoMetaLabel(index, field = 'photo') {
-    const meta = photoMeta.value[index]?.[field];
+function photoMetaLabel(index, defectIndex, field = 'photo') {
+    const meta = photoMeta.value[defectKey(index, defectIndex)]?.[field];
 
     if (!meta) {
         return '';
@@ -366,19 +387,19 @@ function photoMetaLabel(index, field = 'photo') {
     return `${formatFileSize(meta.size)} · ${meta.at} WIB`;
 }
 
-function revokePreview(index, field) {
-    const url = previews.value[index]?.[field];
+function revokePreview(key, field) {
+    const url = previews.value[key]?.[field];
 
     if (url) {
         URL.revokeObjectURL(url);
     }
 
-    if (previews.value[index]) {
-        delete previews.value[index][field];
+    if (previews.value[key]) {
+        delete previews.value[key][field];
     }
 }
 
-async function onPhoto(event, index, field = 'photo') {
+async function onPhoto(event, index, defectIndex, field = 'photo') {
     const file = event.target.files?.[0];
 
     if (!file) {
@@ -386,16 +407,17 @@ async function onPhoto(event, index, field = 'photo') {
     }
 
     const compressed = await compressImage(file);
+    const key = defectKey(index, defectIndex);
 
-    form.items[index][field] = compressed;
+    form.items[index].defects[defectIndex][field] = compressed;
 
-    revokePreview(index, field);
+    revokePreview(key, field);
 
-    previews.value[index] = previews.value[index] ?? {};
-    previews.value[index][field] = URL.createObjectURL(compressed);
+    previews.value[key] = previews.value[key] ?? {};
+    previews.value[key][field] = URL.createObjectURL(compressed);
 
-    photoMeta.value[index] = photoMeta.value[index] ?? {};
-    photoMeta.value[index][field] = {
+    photoMeta.value[key] = photoMeta.value[key] ?? {};
+    photoMeta.value[key][field] = {
         size: compressed.size,
         at: nowTimeLabel(),
     };
@@ -403,13 +425,15 @@ async function onPhoto(event, index, field = 'photo') {
     event.target.value = '';
 }
 
-function removePhoto(index, field = 'photo') {
-    form.items[index][field] = null;
+function removePhoto(index, defectIndex, field = 'photo') {
+    const key = defectKey(index, defectIndex);
 
-    revokePreview(index, field);
+    form.items[index].defects[defectIndex][field] = null;
 
-    if (photoMeta.value[index]) {
-        delete photoMeta.value[index][field];
+    revokePreview(key, field);
+
+    if (photoMeta.value[key]) {
+        delete photoMeta.value[key][field];
     }
 }
 
@@ -444,13 +468,13 @@ async function loadSetup() {
             defects: process.defects.map((defect) => ({
                 process_defect_id: defect.id,
                 qty: 0,
+                photo: null,
+                photo_action_plan: null,
+                action_plan: '',
+                stop_line_duration: '',
+                root_cause: '',
+                corrective: '',
             })),
-            photo: null,
-            photo_action_plan: null,
-            action_plan: '',
-            stop_line_duration: '',
-            root_cause: '',
-            corrective: '',
         }));
         expanded.value = {};
         previews.value = {};
@@ -541,15 +565,17 @@ function hasDraftContent() {
         return true;
     }
 
-    return form.items.some(
-        (item) =>
-            item.defects.some((defect) => Number(defect.qty) > 0) ||
-            String(item.action_plan ?? '').trim() ||
-            String(item.stop_line_duration ?? '').trim() ||
-            String(item.root_cause ?? '').trim() ||
-            String(item.corrective ?? '').trim() ||
-            Boolean(item.photo) ||
-            Boolean(item.photo_action_plan),
+    return form.items.some((item) =>
+        item.defects.some(
+            (defect) =>
+                Number(defect.qty) > 0 ||
+                String(defect.action_plan ?? '').trim() ||
+                String(defect.stop_line_duration ?? '').trim() ||
+                String(defect.root_cause ?? '').trim() ||
+                String(defect.corrective ?? '').trim() ||
+                Boolean(defect.photo) ||
+                Boolean(defect.photo_action_plan),
+        ),
     );
 }
 
@@ -591,14 +617,17 @@ function saveDraft() {
                 items: form.items.map((item) => ({
                     model_process_id: item.model_process_id,
                     defects: item.defects.map((defect) => ({
+                        process_defect_id: defect.process_defect_id,
                         qty: Number(defect.qty) || 0,
+                        action_plan: defect.action_plan,
+                        stop_line_duration: defect.stop_line_duration,
+                        root_cause: defect.root_cause,
+                        corrective: defect.corrective,
+                        has_photo: Boolean(defect.photo),
+                        has_action_plan_photo: Boolean(
+                            defect.photo_action_plan,
+                        ),
                     })),
-                    action_plan: item.action_plan,
-                    stop_line_duration: item.stop_line_duration,
-                    root_cause: item.root_cause,
-                    corrective: item.corrective,
-                    has_photo: Boolean(item.photo),
-                    has_action_plan_photo: Boolean(item.photo_action_plan),
                 })),
             }),
         );
@@ -652,12 +681,11 @@ function applyDraftItems(draft) {
             }
 
             defect.qty = Math.max(0, Number(savedDefect.qty) || 0);
+            defect.action_plan = savedDefect.action_plan ?? '';
+            defect.stop_line_duration = savedDefect.stop_line_duration ?? '';
+            defect.root_cause = savedDefect.root_cause ?? '';
+            defect.corrective = savedDefect.corrective ?? '';
         });
-
-        item.action_plan = saved.action_plan ?? '';
-        item.stop_line_duration = saved.stop_line_duration ?? '';
-        item.root_cause = saved.root_cause ?? '';
-        item.corrective = saved.corrective ?? '';
 
         if (processTotal(index) > 0) {
             expanded.value[index] = true;
@@ -665,8 +693,11 @@ function applyDraftItems(draft) {
     });
 
     if (
-        savedItems.some(
-            (item) => item.has_photo || item.has_action_plan_photo,
+        savedItems.some((item) =>
+            (item.defects ?? []).some(
+                (defect) =>
+                    defect.has_photo || defect.has_action_plan_photo,
+            ),
         )
     ) {
         photoNotice.value =
@@ -836,7 +867,11 @@ async function nextStep() {
 
         if (incomplete >= 0) {
             expanded.value[incomplete] = true;
-            clientError.value = `Lengkapi Action Plan dan Root Cause untuk proses ${processes.value[incomplete].name}.`;
+            const defectIndex = firstIncompleteDefect(incomplete);
+            const defectName =
+                processes.value[incomplete].defects[defectIndex]?.name ??
+                'defect';
+            clientError.value = `Lengkapi Action Plan dan Root Cause untuk defect ${defectName} pada proses ${processes.value[incomplete].name}.`;
             scrollToProcess(incomplete);
 
             return;
@@ -1733,385 +1768,68 @@ onBeforeUnmount(() => {
                             v-if="detailIncomplete(index)"
                             class="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-700 ring-1 ring-amber-100"
                         >
-                            Action Plan dan Root Cause wajib diisi untuk temuan
+                            Action Plan dan Root Cause wajib diisi untuk setiap
                             defect.
                         </p>
 
-                        <div>
-                            <div class="flex items-center justify-between">
-                                <span
-                                    class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
-                                >
-                                    Foto Bukti Defect
-                                </span>
-                                <span
-                                    v-if="previews[index]?.photo"
-                                    class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600"
-                                >
-                                    <svg
-                                        class="h-3 w-3"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke-width="2.4"
-                                        stroke="currentColor"
-                                    >
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            d="M4.5 12.75l6 6 9-13.5"
-                                        />
-                                    </svg>
-                                    Terlampir
-                                </span>
-                            </div>
-
-                            <div
-                                v-if="previews[index]?.photo"
-                                class="mt-2 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"
-                            >
-                                <div class="relative h-44 w-full bg-slate-900">
-                                    <img
-                                        :src="previews[index].photo"
-                                        alt="Foto bukti defect"
-                                        class="h-full w-full object-cover"
-                                    />
-                                    <span
-                                        class="absolute left-3 top-3 rounded-md bg-red-600/95 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
-                                    >
-                                        {{ firstDefectLabel(index) }}
-                                    </span>
-                                    <span
-                                        class="absolute bottom-3 right-3 rounded-md bg-black/60 px-2 py-1 text-[10px] font-medium text-white backdrop-blur"
-                                    >
-                                        {{ photoMetaLabel(index, 'photo') }}
-                                    </span>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between gap-3 px-3 py-2.5"
-                                >
-                                    <div class="min-w-0">
-                                        <p
-                                            class="truncate text-xs font-semibold text-slate-700"
-                                        >
-                                            {{ photoName(index, 'photo') }}
-                                        </p>
-                                        <p class="text-[10px] text-slate-400">
-                                            {{ photoMetaLabel(index, 'photo') }}
-                                        </p>
-                                    </div>
-                                    <div class="flex shrink-0 items-center gap-1.5">
-                                        <label
-                                            class="cursor-pointer rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 active:bg-slate-200"
-                                        >
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                capture="environment"
-                                                class="hidden"
-                                                @change="
-                                                    onPhoto($event, index, 'photo')
-                                                "
-                                            />
-                                            Ganti Foto
-                                        </label>
-                                        <button
-                                            type="button"
-                                            class="rounded-lg px-1.5 py-1.5 text-[11px] font-semibold text-red-500 active:bg-red-50"
-                                            @click="removePhoto(index, 'photo')"
-                                        >
-                                            Hapus
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <label
-                                v-else
-                                class="mt-2 flex h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 text-slate-500 active:bg-slate-100"
-                            >
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    capture="environment"
-                                    class="hidden"
-                                    @change="onPhoto($event, index, 'photo')"
-                                />
-                                <svg
-                                    class="h-6 w-6 text-slate-400"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="1.6"
-                                    stroke="currentColor"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"
-                                    />
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"
-                                    />
-                                </svg>
-                                <span class="text-xs font-semibold">
-                                    Ambil / pilih foto defect
-                                </span>
-                                <span class="text-[10px] text-slate-400">
-                                    JPG/PNG · otomatis dikompres
-                                </span>
-                            </label>
-                        </div>
-
-                        <div>
-                            <label
-                                :for="`rqc-action-plan-${index}`"
-                                class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
-                            >
-                                Action Plan
-                                <span class="text-red-500">*</span>
-                            </label>
-                            <textarea
-                                :id="`rqc-action-plan-${index}`"
-                                v-model="form.items[index].action_plan"
-                                rows="3"
-                                placeholder="Tuliskan tindakan perbaikan yang dilakukan…"
-                                class="mt-2 w-full rounded-xl border-slate-200 text-sm leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-brand-500"
-                            />
-                        </div>
-
-                        <div>
-                            <div class="flex items-center justify-between">
-                                <span
-                                    class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
-                                >
-                                    Dokumentasi Action Plan
-                                    <span
-                                        class="font-medium normal-case text-slate-400"
-                                    >
-                                        (opsional)
-                                    </span>
-                                </span>
-                                <span
-                                    v-if="previews[index]?.photo_action_plan"
-                                    class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600"
-                                >
-                                    <svg
-                                        class="h-3 w-3"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke-width="2.4"
-                                        stroke="currentColor"
-                                    >
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            d="M4.5 12.75l6 6 9-13.5"
-                                        />
-                                    </svg>
-                                    Terlampir
-                                </span>
-                            </div>
-
-                            <div
-                                v-if="previews[index]?.photo_action_plan"
-                                class="mt-2 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"
-                            >
-                                <div class="relative h-36 w-full bg-slate-900">
-                                    <img
-                                        :src="previews[index].photo_action_plan"
-                                        alt="Dokumentasi action plan"
-                                        class="h-full w-full object-cover"
-                                    />
-                                    <span
-                                        class="absolute bottom-3 right-3 rounded-md bg-black/60 px-2 py-1 text-[10px] font-medium text-white backdrop-blur"
-                                    >
-                                        {{
-                                            photoMetaLabel(
-                                                index,
-                                                'photo_action_plan',
-                                            )
-                                        }}
-                                    </span>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between gap-3 px-3 py-2.5"
-                                >
-                                    <div class="min-w-0">
-                                        <p
-                                            class="truncate text-xs font-semibold text-slate-700"
-                                        >
-                                            {{
-                                                photoName(
-                                                    index,
-                                                    'photo_action_plan',
-                                                )
-                                            }}
-                                        </p>
-                                        <p class="text-[10px] text-slate-400">
-                                            {{
-                                                photoMetaLabel(
-                                                    index,
-                                                    'photo_action_plan',
-                                                )
-                                            }}
-                                        </p>
-                                    </div>
-                                    <div class="flex shrink-0 items-center gap-1.5">
-                                        <label
-                                            class="cursor-pointer rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 active:bg-slate-200"
-                                        >
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                class="hidden"
-                                                @change="
-                                                    onPhoto(
-                                                        $event,
-                                                        index,
-                                                        'photo_action_plan',
-                                                    )
-                                                "
-                                            />
-                                            Ganti Foto
-                                        </label>
-                                        <button
-                                            type="button"
-                                            class="rounded-lg px-1.5 py-1.5 text-[11px] font-semibold text-red-500 active:bg-red-50"
-                                            @click="
-                                                removePhoto(
-                                                    index,
-                                                    'photo_action_plan',
-                                                )
-                                            "
-                                        >
-                                            Hapus
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <label
-                                v-else
-                                class="mt-2 flex h-20 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 text-xs font-medium text-slate-500 active:bg-slate-100"
-                            >
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    class="hidden"
-                                    @change="
+                        <template
+                            v-for="(defect, defectIndex) in process.defects"
+                            :key="defect.id"
+                        >
+                            <DefectDetails
+                                v-if="
+                                    Number(
+                                        form.items[index].defects[defectIndex]
+                                            .qty,
+                                    ) > 0
+                                "
+                                :defect="
+                                    form.items[index].defects[defectIndex]
+                                "
+                                :name="defect.name"
+                                :preview="
+                                    previews[defectKey(index, defectIndex)] ??
+                                    {}
+                                "
+                                :photo-name="{
+                                    photo: photoName(
+                                        index,
+                                        defectIndex,
+                                        'photo',
+                                    ),
+                                    photo_action_plan: photoName(
+                                        index,
+                                        defectIndex,
+                                        'photo_action_plan',
+                                    ),
+                                }"
+                                :photo-meta="{
+                                    photo: photoMetaLabel(
+                                        index,
+                                        defectIndex,
+                                        'photo',
+                                    ),
+                                    photo_action_plan: photoMetaLabel(
+                                        index,
+                                        defectIndex,
+                                        'photo_action_plan',
+                                    ),
+                                }"
+                                @photo-selected="
+                                    (event, field) =>
                                         onPhoto(
-                                            $event,
+                                            event,
                                             index,
-                                            'photo_action_plan',
+                                            defectIndex,
+                                            field,
                                         )
-                                    "
-                                />
-                                <svg
-                                    class="h-4 w-4 text-slate-400"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="1.8"
-                                    stroke="currentColor"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M12 4.5v15m7.5-7.5h-15"
-                                    />
-                                </svg>
-                                Tambah dokumentasi
-                            </label>
-                        </div>
-
-                        <div>
-                            <label
-                                :for="`rqc-stop-line-${index}`"
-                                class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
-                            >
-                                Stop Line
-                                <span class="font-medium normal-case text-slate-400">
-                                    (durasi)
-                                </span>
-                            </label>
-                            <div class="relative mt-2">
-                                <input
-                                    :id="`rqc-stop-line-${index}`"
-                                    v-model="form.items[index].stop_line_duration"
-                                    type="text"
-                                    placeholder="mis. 10 menit"
-                                    class="h-11 w-full rounded-xl border-slate-200 bg-white pr-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-brand-500"
-                                />
-                                <svg
-                                    class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="1.7"
-                                    stroke="currentColor"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
-                                    />
-                                </svg>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label
-                                :for="`rqc-root-cause-${index}`"
-                                class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
-                            >
-                                Root Cause
-                                <span class="font-medium normal-case text-slate-400">
-                                    (penyebab)
-                                </span>
-                                <span class="text-red-500">*</span>
-                            </label>
-                            <div class="relative mt-2">
-                                <input
-                                    :id="`rqc-root-cause-${index}`"
-                                    v-model="form.items[index].root_cause"
-                                    type="text"
-                                    list="rqc-root-cause-options"
-                                    placeholder="Pilih atau tulis penyebab…"
-                                    class="h-11 w-full rounded-xl border-slate-200 bg-slate-50 pr-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-brand-500"
-                                />
-                                <svg
-                                    class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="1.8"
-                                    stroke="currentColor"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M19.5 8.25l-7.5 7.5-7.5-7.5"
-                                    />
-                                </svg>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label
-                                :for="`rqc-corrective-${index}`"
-                                class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
-                            >
-                                Corrective
-                                <span class="font-medium normal-case text-slate-400">
-                                    (opsional)
-                                </span>
-                            </label>
-                            <input
-                                :id="`rqc-corrective-${index}`"
-                                v-model="form.items[index].corrective"
-                                type="text"
-                                placeholder="Tindakan pencegahan berulang…"
-                                class="mt-2 h-11 w-full rounded-xl border-slate-200 bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-brand-500"
+                                "
+                                @photo-removed="
+                                    (field) =>
+                                        removePhoto(index, defectIndex, field)
+                                "
                             />
-                        </div>
+                        </template>
                     </div>
 
                     <div
@@ -2395,81 +2113,141 @@ onBeforeUnmount(() => {
 
                             <div
                                 v-if="processTotal(index) > 0"
-                                class="mt-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-100"
+                                class="mt-2 space-y-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-100"
                             >
-                                <div class="flex items-start gap-2.5">
+                                <template
+                                    v-for="(defect, defectIndex) in process.defects"
+                                    :key="defect.id"
+                                >
                                     <div
-                                        v-if="previews[index]?.photo"
-                                        class="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-900"
+                                        v-if="
+                                            Number(
+                                                form.items[index].defects[
+                                                    defectIndex
+                                                ].qty,
+                                            ) > 0
+                                        "
+                                        class="flex items-start gap-2.5"
                                     >
-                                        <img
-                                            :src="previews[index].photo"
-                                            alt="Bukti defect"
-                                            class="h-full w-full object-cover"
-                                        />
-                                    </div>
-                                    <div
-                                        v-else
-                                        class="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-slate-400"
-                                    >
-                                        <svg
-                                            class="h-6 w-6"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                            stroke-width="1.5"
-                                            stroke="currentColor"
+                                        <div
+                                            v-if="
+                                                previews[
+                                                    defectKey(
+                                                        index,
+                                                        defectIndex,
+                                                    )
+                                                ]?.photo
+                                            "
+                                            class="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-900"
                                         >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
-                                            />
-                                        </svg>
-                                    </div>
-                                    <div class="min-w-0 flex-1">
-                                        <p
-                                            class="truncate text-xs font-semibold text-slate-800"
-                                        >
-                                            {{ defectSummary(index) }}
-                                        </p>
-                                        <p
-                                            v-if="form.items[index].action_plan"
-                                            class="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-500"
-                                        >
-                                            <span class="font-semibold text-slate-600">
-                                                Action:
-                                            </span>
-                                            {{ form.items[index].action_plan }}
-                                        </p>
-                                        <p
-                                            v-else
-                                            class="mt-1 text-[11px] font-medium text-amber-600"
-                                        >
-                                            Action plan belum diisi.
-                                        </p>
-                                        <div class="mt-1.5 flex flex-wrap gap-1">
-                                            <span
-                                                v-if="form.items[index].root_cause"
-                                                class="max-w-full truncate rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
-                                            >
-                                                Root: {{ form.items[index].root_cause }}
-                                            </span>
-                                            <span
-                                                v-if="
-                                                    form.items[index]
-                                                        .stop_line_duration
+                                            <img
+                                                :src="
+                                                    previews[
+                                                        defectKey(
+                                                            index,
+                                                            defectIndex,
+                                                        )
+                                                    ].photo
                                                 "
-                                                class="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
+                                                alt="Bukti defect"
+                                                class="h-full w-full object-cover"
+                                            />
+                                        </div>
+                                        <div
+                                            v-else
+                                            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-slate-400"
+                                        >
+                                            <svg
+                                                class="h-6 w-6"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                                stroke-width="1.5"
+                                                stroke="currentColor"
                                             >
-                                                Stop line:
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
+                                                />
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p
+                                                class="truncate text-xs font-semibold text-slate-800"
+                                            >
+                                                {{ defect.name }} ×
                                                 {{
-                                                    form.items[index]
-                                                        .stop_line_duration
+                                                    form.items[index].defects[
+                                                        defectIndex
+                                                    ].qty
                                                 }}
-                                            </span>
+                                            </p>
+                                            <p
+                                                v-if="
+                                                    form.items[index].defects[
+                                                        defectIndex
+                                                    ].action_plan
+                                                "
+                                                class="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-500"
+                                            >
+                                                <span
+                                                    class="font-semibold text-slate-600"
+                                                >
+                                                    Action:
+                                                </span>
+                                                {{
+                                                    form.items[index].defects[
+                                                        defectIndex
+                                                    ].action_plan
+                                                }}
+                                            </p>
+                                            <p
+                                                v-else
+                                                class="mt-1 text-[11px] font-medium text-amber-600"
+                                            >
+                                                Action plan belum diisi.
+                                            </p>
+                                            <div
+                                                class="mt-1.5 flex flex-wrap gap-1"
+                                            >
+                                                <span
+                                                    v-if="
+                                                        form.items[index]
+                                                            .defects[
+                                                            defectIndex
+                                                        ].root_cause
+                                                    "
+                                                    class="max-w-full truncate rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
+                                                >
+                                                    Root:
+                                                    {{
+                                                        form.items[index]
+                                                            .defects[
+                                                            defectIndex
+                                                        ].root_cause
+                                                    }}
+                                                </span>
+                                                <span
+                                                    v-if="
+                                                        form.items[index]
+                                                            .defects[
+                                                            defectIndex
+                                                        ].stop_line_duration
+                                                    "
+                                                    class="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
+                                                >
+                                                    Stop line:
+                                                    {{
+                                                        form.items[index]
+                                                            .defects[
+                                                            defectIndex
+                                                        ].stop_line_duration
+                                                    }}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
+                                </template>
                             </div>
 
                             <p

@@ -151,17 +151,15 @@ class ListRqcInspections extends ListRecords
                         $item->qty_defect,
                     ];
 
-                    $tail = [
-                        $item->root_cause,
-                        $item->action_plan,
-                        $item->stop_line_duration,
-                        $item->corrective,
-                        $item->photo,
-                        $item->photo_action_plan,
-                    ];
-
                     if ($item->defects->isEmpty()) {
-                        fputcsv($handle, [...$header, ...$itemRow, '', '', ...$tail], ',', '"', '', "\r\n");
+                        fputcsv(
+                            $handle,
+                            [...$header, ...$itemRow, '', '', '', '', '', '', '', ''],
+                            ',',
+                            '"',
+                            '',
+                            "\r\n",
+                        );
 
                         continue;
                     }
@@ -169,7 +167,18 @@ class ListRqcInspections extends ListRecords
                     foreach ($item->defects as $defect) {
                         fputcsv(
                             $handle,
-                            [...$header, ...$itemRow, $defect->processDefect?->name, $defect->qty, ...$tail],
+                            [
+                                ...$header,
+                                ...$itemRow,
+                                $defect->processDefect?->name,
+                                $defect->qty,
+                                $defect->root_cause,
+                                $defect->action_plan,
+                                $defect->stop_line_duration,
+                                $defect->corrective,
+                                $defect->photo,
+                                $defect->photo_action_plan,
+                            ],
                             ',',
                             '"',
                             '',

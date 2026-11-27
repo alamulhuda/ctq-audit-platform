@@ -7,6 +7,7 @@ use App\Models\Cell;
 use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
+use App\Models\RqcItemDefect;
 use App\Models\User;
 use App\Support\RqcSetup;
 use Carbon\CarbonImmutable;
@@ -337,37 +338,38 @@ class RqcInspectionService
                 ]);
             }
 
-            $item->update([
-                'photo' => $this->submittedPhoto($submittedItem, 'photo', $item->photo),
-                'action_plan' => $this->stringOrNull($submittedItem['action_plan'] ?? null),
-                'photo_action_plan' => $this->submittedPhoto(
-                    $submittedItem,
-                    'photo_action_plan',
-                    $item->photo_action_plan,
-                ),
-                'stop_line_duration' => $this->stringOrNull($submittedItem['stop_line_duration'] ?? null),
-                'root_cause' => $this->stringOrNull($submittedItem['root_cause'] ?? null),
-                'corrective' => $this->stringOrNull($submittedItem['corrective'] ?? null),
-            ]);
+            $firstDetails = null;
 
             foreach ($allowedDefectIds as $defectId) {
-                $qty = (int) ($submittedDefects->get($defectId)['qty'] ?? 0);
+                $submittedDefect = $submittedDefects->get($defectId, []);
+                $qty = (int) ($submittedDefect['qty'] ?? 0);
                 $existing = $item->defects->first(
                     fn ($defect): bool => (int) $defect->process_defect_id === $defectId,
                 );
 
                 if ($qty > 0) {
-                    $existing
-                        ? $existing->update(['qty' => $qty])
-                        : $item->defects()->create([
+                    $details = $this->defectDetails($submittedDefect, $existing);
+                    $processDefect = $item->process?->defects->firstWhere('id', $defectId)
+                        ?? $existing?->processDefect;
+                    $this->assertDefectDetails($processDefect?->name ?? 'defect', $details);
+
+                    if ($existing) {
+                        $existing->update(['qty' => $qty] + $details);
+                    } else {
+                        $item->defects()->create([
                             'process_defect_id' => $defectId,
                             'qty' => $qty,
+                            ...$details,
                         ]);
+                    }
+
+                    $firstDetails ??= $details;
                 } elseif ($existing) {
                     $existing->delete();
                 }
             }
 
+            $item->update($this->mirrorItemDetails($firstDetails));
             $item->recalculateQtyDefect();
         }
     }
@@ -514,7 +516,12 @@ class RqcInspectionService
                 $qtyTotal += $qty;
 
                 if ($qty > 0) {
-                    $defectsToCreate[$defect->getKey()] = $qty;
+                    $details = $this->defectDetails(
+                        $submittedDefects->get($defect->getKey(), []),
+                    );
+                    $this->assertDefectDetails($defect->name, $details);
+
+                    $defectsToCreate[$defect->getKey()] = ['qty' => $qty] + $details;
                 }
             }
 
@@ -525,23 +532,20 @@ class RqcInspectionService
                 ]);
             }
 
+            $firstDetails = collect($defectsToCreate)->first();
+
             $item = $inspection->items()->create([
                 'model_process_id' => $process->getKey(),
                 'ctq_type_id' => $process->ctq_type_id,
                 'qty_check' => $process->qty_check_default,
                 'qty_defect' => $qtyTotal,
-                'photo' => $this->stringOrNull($submittedItem['photo'] ?? null),
-                'action_plan' => $this->stringOrNull($submittedItem['action_plan'] ?? null),
-                'photo_action_plan' => $this->stringOrNull($submittedItem['photo_action_plan'] ?? null),
-                'stop_line_duration' => $this->stringOrNull($submittedItem['stop_line_duration'] ?? null),
-                'root_cause' => $this->stringOrNull($submittedItem['root_cause'] ?? null),
-                'corrective' => $this->stringOrNull($submittedItem['corrective'] ?? null),
+                ...$this->mirrorItemDetails($firstDetails),
             ]);
 
-            foreach ($defectsToCreate as $defectId => $qty) {
+            foreach ($defectsToCreate as $defectId => $defectData) {
                 $item->defects()->create([
                     'process_defect_id' => $defectId,
-                    'qty' => $qty,
+                    ...$defectData,
                 ]);
             }
 
@@ -579,17 +583,56 @@ class RqcInspectionService
     }
 
     /**
-     * Foto yang tidak dikirim sama sekali dipertahankan; foto yang dikirim
-     * sebagai null berarti dihapus.
-     *
-     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $submitted
+     * @return array<string, string|null>
      */
-    protected function submittedPhoto(array $item, string $key, ?string $current): ?string
+    protected function defectDetails(array $submitted, ?RqcItemDefect $existing = null): array
     {
-        if (! array_key_exists($key, $item)) {
-            return $current;
+        $details = [];
+
+        foreach (['photo', 'action_plan', 'photo_action_plan', 'stop_line_duration', 'root_cause', 'corrective'] as $key) {
+            $details[$key] = array_key_exists($key, $submitted)
+                ? $this->stringOrNull($submitted[$key])
+                : $existing?->{$key};
         }
 
-        return $this->stringOrNull($item[$key]);
+        return $details;
+    }
+
+    /**
+     * @param  array<string, string|null>  $details
+     */
+    protected function assertDefectDetails(string $defectName, array $details): void
+    {
+        if (blank($details['action_plan'] ?? null)) {
+            throw ValidationException::withMessages([
+                'items' => "Action plan defect {$defectName} wajib diisi.",
+            ]);
+        }
+
+        if (blank($details['root_cause'] ?? null)) {
+            throw ValidationException::withMessages([
+                'items' => "Root cause defect {$defectName} wajib diisi.",
+            ]);
+        }
+    }
+
+    /**
+     * Kolom detail item-level dipertahankan sebagai cermin defect pertama
+     * supaya dashboard lama tetap punya data sampai perombakan F5.
+     *
+     * @param  array<string, string|null>|null  $details
+     * @return array<string, string|null>
+     */
+    protected function mirrorItemDetails(?array $details): array
+    {
+        return [
+            'photo' => $details['photo'] ?? null,
+            'action_plan' => $details['action_plan'] ?? null,
+            'photo_action_plan' => $details['photo_action_plan'] ?? null,
+            'stop_line_duration' => $details['stop_line_duration'] ?? null,
+            'root_cause' => $details['root_cause'] ?? null,
+            'corrective' => $details['corrective'] ?? null,
+        ];
     }
 }

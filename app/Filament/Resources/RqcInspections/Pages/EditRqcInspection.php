@@ -36,17 +36,17 @@ class EditRqcInspection extends EditRecord
                     'model_process_id' => $item->model_process_id,
                     'ctq_type_id' => $item->ctq_type_id,
                     'qty_check' => $item->qty_check,
-                    'photo' => $item->photo,
-                    'action_plan' => $item->action_plan,
-                    'photo_action_plan' => $item->photo_action_plan,
-                    'stop_line_duration' => $item->stop_line_duration,
-                    'root_cause' => $item->root_cause,
-                    'corrective' => $item->corrective,
                     'defects' => $item->defects
                         ->mapWithKeys(fn ($defect): array => [
                             (string) Str::uuid() => [
                                 'process_defect_id' => $defect->process_defect_id,
                                 'qty' => $defect->qty,
+                                'photo' => $defect->photo,
+                                'action_plan' => $defect->action_plan,
+                                'photo_action_plan' => $defect->photo_action_plan,
+                                'stop_line_duration' => $defect->stop_line_duration,
+                                'root_cause' => $defect->root_cause,
+                                'corrective' => $defect->corrective,
                             ],
                         ])
                         ->all(),

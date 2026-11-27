@@ -43,6 +43,12 @@ class RqcSetup
                 $defects[(string) Str::uuid()] = [
                     'process_defect_id' => $defect->id,
                     'qty' => 0,
+                    'photo' => null,
+                    'action_plan' => null,
+                    'photo_action_plan' => null,
+                    'stop_line_duration' => null,
+                    'root_cause' => null,
+                    'corrective' => null,
                 ];
             }
 

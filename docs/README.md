@@ -11,6 +11,11 @@ Referensi proyek. Dokumen di folder ini adalah acuan; kode mengikuti dokumen ini
 - [Dashboard RQC](decisions/0003-dashboard-rqc.md) — filter, periode, sampel, fokus F3.
 - [Impor TQC](decisions/0004-impor-tqc.md) — pemetaan CSV, idempotensi, hari produksi F4.
 - [Nonaktifkan model](decisions/0005-nonaktifkan-model.md) — model nonaktif hilang dari picker, form input, dan tab riwayat; riwayat tetap.
+- [Pembagian model roving](decisions/0006-pembagian-model-roving.md) — roving hanya membuka model yang ditugaskan admin.
+- [Label sesi checking time](decisions/0007-label-sesi-checking-time.md) — Pagi/Sore sebagai label sesi, bukan shift atau jam.
+- [Target sesi per cell](decisions/0008-target-sesi-per-cell.md) — target 2 sesi per cell per hari; sesi ke-3 diberi peringatan.
+- [Sampel RQC per proses](decisions/0009-sampel-rqc-per-proses.md) — sampel mengikuti qty check tiap proses.
+- [Detail defect per defect](decisions/0010-detail-defect-per-defect.md) — action plan, foto, root cause, corrective, dan stop line disimpan per defect.
 
 ## Stack
 

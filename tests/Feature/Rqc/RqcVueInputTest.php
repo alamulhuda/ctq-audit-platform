@@ -118,7 +118,12 @@ class RqcVueInputTest extends TestCase
         $payload['items'][] = [
             'model_process_id' => $secondProcess->id,
             'defects' => [
-                ['process_defect_id' => $secondDefect->id, 'qty' => 1],
+                [
+                    'process_defect_id' => $secondDefect->id,
+                    'qty' => 1,
+                    'action_plan' => 'Ganti komponen',
+                    'root_cause' => 'Mesin tidak stabil',
+                ],
             ],
         ];
 
@@ -332,7 +337,12 @@ class RqcVueInputTest extends TestCase
             'ctq_type_id' => $secondProcess->ctq_type_id,
             'qty_check' => 30,
             'defects' => [
-                ['process_defect_id' => $secondDefect->id, 'qty' => 1],
+                [
+                    'process_defect_id' => $secondDefect->id,
+                    'qty' => 1,
+                    'action_plan' => 'Ganti komponen',
+                    'root_cause' => 'Mesin tidak stabil',
+                ],
             ],
         ];
 
@@ -355,17 +365,23 @@ class RqcVueInputTest extends TestCase
 
         $roving = User::factory()->assignedToAllModels()->create();
         $payload = $this->payload();
-        $payload['items'][0]['photo_action_plan'] = UploadedFile::fake()->image('action-plan.jpg');
+        $payload['items'][0]['defects'][0]['photo_action_plan'] = UploadedFile::fake()->image('action-plan.jpg');
 
         $this->actingAs($roving)
             ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
             ->assertRedirect(route('rqc.history'));
 
-        $item = RqcInspection::query()->firstOrFail()->items()->firstOrFail();
+        $defect = RqcInspection::query()
+            ->firstOrFail()
+            ->items()
+            ->firstOrFail()
+            ->defects()
+            ->where('process_defect_id', $this->lineUp->id)
+            ->firstOrFail();
 
-        $this->assertNotNull($item->photo_action_plan);
-        $this->assertStringStartsWith('rqc/action-plan-photos/', $item->photo_action_plan);
-        Storage::disk('public')->assertExists($item->photo_action_plan);
+        $this->assertNotNull($defect->photo_action_plan);
+        $this->assertStringStartsWith('rqc/action-plan-photos/', $defect->photo_action_plan);
+        Storage::disk('public')->assertExists($defect->photo_action_plan);
     }
 
     public function test_double_submit_is_rejected(): void
@@ -391,6 +407,110 @@ class RqcVueInputTest extends TestCase
             ->assertSessionHasErrors('items');
 
         $this->assertSame(0, RqcInspection::query()->count());
+    }
+
+    public function test_each_defect_stores_its_own_details(): void
+    {
+        $payload = $this->payload();
+        $payload['items'][0]['defects'][0]['action_plan'] = 'Action LINE UP';
+        $payload['items'][0]['defects'][0]['root_cause'] = 'Root LINE UP';
+        $payload['items'][0]['defects'][1]['action_plan'] = 'Action HEEL HEIGHT';
+        $payload['items'][0]['defects'][1]['root_cause'] = 'Root HEEL HEIGHT';
+
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertRedirect(route('rqc.history'));
+
+        $defects = RqcInspection::query()
+            ->firstOrFail()
+            ->items()
+            ->firstOrFail()
+            ->defects()
+            ->get()
+            ->keyBy('process_defect_id');
+
+        $this->assertSame('Action LINE UP', $defects[$this->lineUp->id]->action_plan);
+        $this->assertSame('Root LINE UP', $defects[$this->lineUp->id]->root_cause);
+        $this->assertSame('Action HEEL HEIGHT', $defects[$this->heelHeight->id]->action_plan);
+        $this->assertSame('Root HEEL HEIGHT', $defects[$this->heelHeight->id]->root_cause);
+    }
+
+    public function test_edit_and_show_payload_expose_per_defect_details(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $payload = $this->payload();
+        $payload['items'][0]['defects'][0]['action_plan'] = 'Action LINE UP';
+        $payload['items'][0]['defects'][0]['root_cause'] = 'Root LINE UP';
+
+        $inspection = app(RqcInspectionService::class)->create($payload, $roving);
+
+        $this->actingAs($roving)
+            ->get("/rqc/riwayat/{$inspection->id}/edit")
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Edit')
+                ->where('session.items.0.defects.0.action_plan', 'Action LINE UP')
+                ->where('session.items.0.defects.0.root_cause', 'Root LINE UP')
+            );
+
+        $this->actingAs($roving)
+            ->get("/rqc/riwayat/{$inspection->id}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Rqc/Show')
+                ->where('session.items.0.defects.0.action_plan', 'Action LINE UP')
+                ->where('session.items.0.defects.0.root_cause', 'Root LINE UP')
+            );
+    }
+
+    public function test_defect_detail_requires_action_plan_and_root_cause(): void
+    {
+        $payload = $this->payload();
+        unset($payload['items'][0]['defects'][0]['action_plan']);
+
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(0, RqcInspection::query()->count());
+    }
+
+    public function test_roving_can_correct_each_defect_details(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        $this->actingAs($roving)
+            ->put("/rqc/riwayat/{$inspection->id}", [
+                'checking_time' => RqcInspection::MORNING,
+                'cell_id' => $this->cell->id,
+                'purchase_order_id' => $this->purchaseOrder->id,
+                'items' => [
+                    [
+                        'model_process_id' => $this->process->id,
+                        'defects' => [
+                            [
+                                'process_defect_id' => $this->lineUp->id,
+                                'qty' => 3,
+                                'action_plan' => 'Koreksi LINE UP',
+                                'root_cause' => 'Root LINE UP',
+                            ],
+                            [
+                                'process_defect_id' => $this->heelHeight->id,
+                                'qty' => 2,
+                                'action_plan' => 'Koreksi HEEL HEIGHT',
+                                'root_cause' => 'Root HEEL HEIGHT',
+                            ],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('rqc.history.show', $inspection));
+
+        $item = $inspection->fresh()->items()->firstOrFail();
+        $defects = $item->defects()->get()->keyBy('process_defect_id');
+
+        $this->assertSame('Koreksi LINE UP', $defects[$this->lineUp->id]->action_plan);
+        $this->assertSame('Koreksi HEEL HEIGHT', $defects[$this->heelHeight->id]->action_plan);
+        $this->assertSame('Koreksi LINE UP', $item->fresh()->action_plan);
     }
 
     public function test_defect_from_another_process_is_rejected(): void
@@ -602,8 +722,18 @@ class RqcVueInputTest extends TestCase
                     [
                         'model_process_id' => $this->process->id,
                         'defects' => [
-                            ['process_defect_id' => $this->lineUp->id, 'qty' => 3],
-                            ['process_defect_id' => $this->heelHeight->id, 'qty' => 2],
+                            [
+                                'process_defect_id' => $this->lineUp->id,
+                                'qty' => 3,
+                                'action_plan' => 'Koreksi catatan',
+                                'root_cause' => 'Mesin tidak stabil',
+                            ],
+                            [
+                                'process_defect_id' => $this->heelHeight->id,
+                                'qty' => 2,
+                                'action_plan' => 'Koreksi catatan',
+                                'root_cause' => 'Mesin tidak stabil',
+                            ],
                         ],
                         'action_plan' => 'Koreksi catatan',
                     ],
@@ -789,8 +919,22 @@ class RqcVueInputTest extends TestCase
                 [
                     'model_process_id' => $this->process->id,
                     'defects' => [
-                        ['process_defect_id' => $this->lineUp->id, 'qty' => 3],
-                        ['process_defect_id' => $this->heelHeight->id, 'qty' => 2],
+                        [
+                            'process_defect_id' => $this->lineUp->id,
+                            'qty' => 3,
+                            'action_plan' => 'Ganti komponen',
+                            'stop_line_duration' => '10 menit',
+                            'root_cause' => 'Mesin tidak stabil',
+                            'corrective' => 'Kalibrasi ulang',
+                        ],
+                        [
+                            'process_defect_id' => $this->heelHeight->id,
+                            'qty' => 2,
+                            'action_plan' => 'Ganti komponen',
+                            'stop_line_duration' => '10 menit',
+                            'root_cause' => 'Mesin tidak stabil',
+                            'corrective' => 'Kalibrasi ulang',
+                        ],
                     ],
                     'action_plan' => 'Ganti komponen',
                     'stop_line_duration' => '10 menit',

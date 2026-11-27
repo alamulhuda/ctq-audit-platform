@@ -189,7 +189,12 @@ class RovingModelAssignmentTest extends TestCase
                 [
                     'model_process_id' => $this->process->id,
                     'defects' => [
-                        ['process_defect_id' => $this->lineUp->id, 'qty' => 1],
+                        [
+                            'process_defect_id' => $this->lineUp->id,
+                            'qty' => 1,
+                            'action_plan' => 'Ganti komponen',
+                            'root_cause' => 'Mesin tidak stabil',
+                        ],
                     ],
                 ],
             ],

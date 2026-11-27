@@ -230,7 +230,12 @@ class RqcInputTest extends TestCase
                 'ctq_type_id' => $process->ctq_type_id,
                 'qty_check' => 30,
                 'defects' => [
-                    ['process_defect_id' => $defect->id, 'qty' => 1],
+                    [
+                        'process_defect_id' => $defect->id,
+                        'qty' => 1,
+                        'action_plan' => 'Ganti komponen',
+                        'root_cause' => 'Mesin tidak stabil',
+                    ],
                 ],
             ];
         }
@@ -382,15 +387,19 @@ class RqcInputTest extends TestCase
         $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()]);
         $state = $component->get('data');
         $itemKey = array_key_first($state['items']);
+        $defectKey = array_key_first($state['items'][$itemKey]['defects']);
+        $defectId = $state['items'][$itemKey]['defects'][$defectKey]['process_defect_id'];
 
         $component
-            ->set("data.items.{$itemKey}.root_cause", 'Diperbaiki setelah model nonaktif')
+            ->set("data.items.{$itemKey}.defects.{$defectKey}.root_cause", 'Diperbaiki setelah model nonaktif')
             ->call('save')
             ->assertHasNoFormErrors();
 
         $this->assertSame(
             'Diperbaiki setelah model nonaktif',
-            $inspection->fresh()->items()->firstOrFail()->root_cause,
+            $inspection->fresh()->items()->firstOrFail()->defects()
+                ->where('process_defect_id', $defectId)
+                ->value('root_cause'),
         );
     }
 
@@ -432,7 +441,7 @@ class RqcInputTest extends TestCase
 
         $component
             ->set("data.items.{$itemKey}.defects.{$defectKey}.qty", 9)
-            ->set("data.items.{$itemKey}.root_cause", 'Bearing aus')
+            ->set("data.items.{$itemKey}.defects.{$defectKey}.root_cause", 'Bearing aus')
             ->call('save')
             ->assertHasNoFormErrors();
 
@@ -440,6 +449,7 @@ class RqcInputTest extends TestCase
         $defect = $item->defects()->where('process_defect_id', $defectId)->firstOrFail();
 
         $this->assertSame(9, $defect->qty);
+        $this->assertSame('Bearing aus', $defect->root_cause);
         $this->assertSame(11, $item->qty_defect);
         $this->assertSame('Bearing aus', $item->root_cause);
         $this->assertSame($snapshotTypeId, $item->ctq_type_id);
@@ -588,7 +598,12 @@ class RqcInputTest extends TestCase
                     'ctq_type_id' => $process->ctq_type_id,
                     'qty_check' => $process->qty_check_default,
                     'defects' => [
-                        ['process_defect_id' => $defect->id, 'qty' => 1],
+                        [
+                            'process_defect_id' => $defect->id,
+                            'qty' => 1,
+                            'action_plan' => 'Ganti komponen',
+                            'root_cause' => 'Mesin tidak stabil',
+                        ],
                     ],
                 ],
             ],
@@ -684,8 +699,22 @@ class RqcInputTest extends TestCase
                     'ctq_type_id' => $this->process->ctq_type_id,
                     'qty_check' => $this->process->qty_check_default,
                     'defects' => [
-                        ['process_defect_id' => $this->lineUp->id, 'qty' => 3],
-                        ['process_defect_id' => $this->heelHeight->id, 'qty' => 2],
+                        [
+                            'process_defect_id' => $this->lineUp->id,
+                            'qty' => 3,
+                            'action_plan' => 'Ganti komponen',
+                            'stop_line_duration' => '10 menit',
+                            'root_cause' => 'Mesin tidak stabil',
+                            'corrective' => 'Kalibrasi ulang',
+                        ],
+                        [
+                            'process_defect_id' => $this->heelHeight->id,
+                            'qty' => 2,
+                            'action_plan' => 'Ganti komponen',
+                            'stop_line_duration' => '10 menit',
+                            'root_cause' => 'Mesin tidak stabil',
+                            'corrective' => 'Kalibrasi ulang',
+                        ],
                     ],
                     'photo' => null,
                     'action_plan' => 'Ganti komponen',
