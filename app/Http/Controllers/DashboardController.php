@@ -8,6 +8,7 @@ use App\Services\TqcDashboardService;
 use App\Support\DashboardFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,7 +38,7 @@ class DashboardController extends Controller
             ->map(fn (ProductionModel $model): array => [
                 'id' => $model->id,
                 'name' => trim($model->name),
-                'image_url' => $this->modelImageUrl($model->name),
+                'image_url' => $this->modelImageUrl($model->name, $model->photo_path, $model->updated_at?->timestamp),
                 'process_count' => $model->processes->count(),
                 'areas' => $model->processes
                     ->pluck('area.name')
@@ -101,7 +102,7 @@ class DashboardController extends Controller
             'selection' => $this->selection($filters, $options),
             'model' => $model ? [
                 ...$model,
-                'image_url' => $this->modelImageUrl($model['name']),
+                'image_url' => $this->modelImageUrl($model['name'], $model['photo_path'] ?? null, $model['updated_at'] ?? null),
             ] : null,
             'rqc' => $rqcSummary,
             'tqc' => $tqcSummary,
@@ -144,7 +145,7 @@ class DashboardController extends Controller
             'selection' => $this->selection($filters, $options),
             'model' => $model ? [
                 ...$model,
-                'image_url' => $this->modelImageUrl($model['name']),
+                'image_url' => $this->modelImageUrl($model['name'], $model['photo_path'] ?? null, $model['updated_at'] ?? null),
             ] : null,
             'areas' => $areas,
             'selectedAreaId' => $selectedAreaId,
@@ -187,7 +188,7 @@ class DashboardController extends Controller
             'selection' => $this->selection($filters, $options),
             'model' => $model ? [
                 ...$model,
-                'image_url' => $this->modelImageUrl($model['name']),
+                'image_url' => $this->modelImageUrl($model['name'], $model['photo_path'] ?? null, $model['updated_at'] ?? null),
             ] : null,
             'tqc' => $this->tqc->summary($dataFilters),
             'dailySeries' => $this->tqc->series($dataFilters, DashboardFilters::DAILY),
@@ -292,11 +293,18 @@ class DashboardController extends Controller
     }
 
     /**
-     * Gambar model opsional. Cukup letakkan file di public/model-images atau
-     * public/images dengan nama slug model (mis. galaxy-8-m.png).
+     * Gambar model memakai foto unggahan admin (`photo_path`). Jika belum ada,
+     * cari file manual di public/model-images atau public/images dengan nama
+     * slug model (mis. galaxy-8-m.png).
      */
-    private function modelImageUrl(string $name): ?string
+    private function modelImageUrl(string $name, ?string $photoPath = null, ?int $version = null): ?string
     {
+        if ($photoPath) {
+            $url = Storage::disk('public')->url($photoPath);
+
+            return $version ? $url.'?v='.$version : $url;
+        }
+
         $slug = Str::slug(trim($name));
 
         foreach (['model-images', 'images'] as $directory) {

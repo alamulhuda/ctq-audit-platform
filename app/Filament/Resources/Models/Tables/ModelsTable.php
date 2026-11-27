@@ -17,6 +17,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\TextSize;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -28,6 +29,11 @@ class ModelsTable
         return $table
             ->defaultSort('name')
             ->columns([
+                ImageColumn::make('photo_path')
+                    ->label('Foto')
+                    ->disk('public')
+                    ->height(36)
+                    ->width(56),
                 TextColumn::make('name')
                     ->label('Nama model')
                     ->size(TextSize::Medium)

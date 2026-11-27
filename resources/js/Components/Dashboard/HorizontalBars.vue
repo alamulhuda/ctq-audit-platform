@@ -37,7 +37,7 @@ const option = computed(() => {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
             formatter: (params) => {
-                const row = [...rows.value].reverse()[params?.[0]?.dataIndex];
+                const row = rows.value[params?.[0]?.dataIndex];
 
                 if (!row) {
                     return '';
@@ -52,6 +52,7 @@ const option = computed(() => {
             type: 'value',
             min: 0,
             max: props.max ?? undefined,
+            minInterval: isCount ? 1 : undefined,
             axisLabel: {
                 color: '#64748b',
                 fontSize: 11,
@@ -61,6 +62,7 @@ const option = computed(() => {
         },
         yAxis: {
             type: 'category',
+            inverse: true,
             data: rows.value.map((row) => row.name),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#e2e8f0' } },
@@ -84,7 +86,7 @@ const option = computed(() => {
                     fontSize: 11,
                     fontWeight: 700,
                     formatter: (params) => {
-                        const row = [...rows.value].reverse()[params.dataIndex];
+                        const row = rows.value[params.dataIndex];
 
                         if (!row) {
                             return '';

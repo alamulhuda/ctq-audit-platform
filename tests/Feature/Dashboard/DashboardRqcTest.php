@@ -5,6 +5,7 @@ namespace Tests\Feature\Dashboard;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\CtqType;
+use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
@@ -14,6 +15,7 @@ use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DashboardRqcTest extends TestCase
@@ -418,6 +420,39 @@ class DashboardRqcTest extends TestCase
                 ->has('filterOptions.ctq_types', 1)
                 ->where('filterOptions.ctq_types.0.name', 'APPEARANCE')
                 ->where('rqc.sample', 20)
+            );
+    }
+
+    public function test_model_photo_path_is_exposed_as_image_url_on_picker_and_dashboard(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('model-images/galaxy.jpg', 'fake-image');
+
+        $model = ProductionModel::query()->where('name', 'GALAXY 8 M')->firstOrFail();
+        $model->update(['photo_path' => 'model-images/galaxy.jpg']);
+
+        $auditor = User::factory()->auditor()->create();
+        $expected = Storage::disk('public')->url('model-images/galaxy.jpg');
+
+        $this->actingAs($auditor)
+            ->get('/')
+            ->assertInertia(fn ($page) => $page
+                ->where('models', fn ($models) => str_starts_with(
+                    collect($models)->firstWhere('id', $model->id)['image_url'],
+                    $expected,
+                ))
+            );
+
+        $this->actingAs($auditor)
+            ->get('/dashboard?model_id='.$model->id)
+            ->assertInertia(fn ($page) => $page
+                ->where('model.image_url', fn ($url) => str_starts_with($url, $expected))
+            );
+
+        $this->actingAs($auditor)
+            ->get('/dashboard/rqc?model_id='.$model->id)
+            ->assertInertia(fn ($page) => $page
+                ->where('model.image_url', fn ($url) => str_starts_with($url, $expected))
             );
     }
 

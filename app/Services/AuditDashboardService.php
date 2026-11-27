@@ -440,7 +440,9 @@ class AuditDashboardService
         if ($filters->modelId) {
             $model = ProductionModel::query()->find($filters->modelId);
 
-            return $model ? ['id' => $model->id, 'name' => $model->name] : null;
+            return $model
+                ? ['id' => $model->id, 'name' => $model->name, 'photo_path' => $model->photo_path, 'updated_at' => $model->updated_at?->timestamp]
+                : null;
         }
 
         $modelId = DB::table('rqc_inspections')
@@ -463,7 +465,9 @@ class AuditDashboardService
 
         $model = ProductionModel::query()->find($modelId);
 
-        return $model ? ['id' => $model->id, 'name' => $model->name] : null;
+        return $model
+            ? ['id' => $model->id, 'name' => $model->name, 'photo_path' => $model->photo_path, 'updated_at' => $model->updated_at?->timestamp]
+            : null;
     }
 
     /**

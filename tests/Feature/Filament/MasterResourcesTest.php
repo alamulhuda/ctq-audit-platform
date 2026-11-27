@@ -4,6 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\ModelProcesses\Pages\EditModelProcess;
 use App\Filament\Resources\ModelProcesses\RelationManagers\DefectsRelationManager;
+use App\Filament\Resources\Models\Pages\CreateModel;
 use App\Filament\Resources\Models\Pages\ListModels;
 use App\Models\Area;
 use App\Models\Cell;
@@ -16,6 +17,8 @@ use App\Models\User;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -92,6 +95,30 @@ class MasterResourcesTest extends TestCase
         Livewire::test(ListModels::class)
             ->assertTableColumnStateSet('processes_count', 2, $model)
             ->assertTableColumnStateSet('purchase_orders_count', 1, $model);
+    }
+
+    public function test_admin_can_upload_model_photo(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin);
+
+        Livewire::test(CreateModel::class)
+            ->fillForm([
+                'name' => 'MODEL FOTO',
+                'photo_path' => UploadedFile::fake()->image('shoe.jpg', 320, 320),
+                'is_active' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $model = Model::query()->where('name', 'MODEL FOTO')->firstOrFail();
+
+        $this->assertNotNull($model->photo_path);
+        Storage::disk('public')->assertExists($model->photo_path);
     }
 
     public function test_model_process_edit_page_renders_defects_relation_manager(): void

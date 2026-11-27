@@ -15,6 +15,7 @@ class Model extends EloquentModel
 
     protected $fillable = [
         'name',
+        'photo_path',
         'is_active',
     ];
 
