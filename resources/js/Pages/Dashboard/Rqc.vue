@@ -76,8 +76,8 @@ function lowerSpan(key) {
     return key === 'process'
         ? 'col-span-12 lg:col-span-5'
         : key === 'detail'
-          ? 'col-span-12 lg:col-span-3'
-          : 'col-span-12 lg:col-span-4';
+          ? 'col-span-12 lg:col-span-4'
+          : 'col-span-12 lg:col-span-3';
 }
 </script>
 
@@ -113,6 +113,12 @@ function lowerSpan(key) {
                     :show-checking-time="true"
                     :show-cell="true"
                 />
+                <Link
+                    :href="route('dashboard', queryFromFilters(filters))"
+                    class="rounded-md bg-[#f2a33c] px-4 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow transition hover:bg-[#e5942b]"
+                >
+                    Back
+                </Link>
                 <Link
                     :href="route('home')"
                     class="rounded-md bg-[#2f7ed8] px-4 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow transition hover:bg-[#256bb8]"
@@ -163,14 +169,14 @@ function lowerSpan(key) {
         >
             <section
                 :class="consistencySpan"
-                class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+                class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-1 shadow-sm"
             >
                 <h2 class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
                     Consistency Audit
                 </h2>
                 <PassRateDonut
                     :value="consistency?.pass_rate ?? null"
-                    diameter="clamp(82px, 14vh, 150px)"
+                    diameter="clamp(110px, 20vh, 210px)"
                 />
                 <p class="flex-none text-center text-[10px] text-slate-500">
                     {{ formatNumber(consistency?.defect ?? 0) }} defect /

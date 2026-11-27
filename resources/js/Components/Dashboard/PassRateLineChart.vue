@@ -8,10 +8,16 @@ const props = defineProps({
     series: { type: Array, required: true },
 });
 
-const hasData = computed(() => props.series.some((row) => row.sample > 0));
+// Hanya tanggal dengan sampel RQC pada area/checking time ini yang tampil.
+// Tanggal tanpa produksi tidak boleh menjadi titik kosong/0% pada tren.
+const visibleRows = computed(() =>
+    props.series.filter((row) => Number(row.sample ?? 0) > 0),
+);
+
+const hasData = computed(() => visibleRows.value.length > 0);
 
 const option = computed(() => {
-    const rows = props.series;
+    const rows = visibleRows.value;
     const values = rows.map((row) =>
         row.pass_rate === null ? null : Number((row.pass_rate * 100).toFixed(2)),
     );
