@@ -54,7 +54,7 @@ onBeforeUnmount(() => {
 <template>
     <Head title="CTQ Audit Dashboard" />
 
-    <div class="flex h-screen w-screen flex-col overflow-hidden bg-[#eef2f7]">
+    <div class="flex h-screen w-screen flex-col overflow-hidden bg-white">
         <AuditTopBar />
 
         <main class="min-h-0 flex-1 px-2 py-2 sm:px-4">

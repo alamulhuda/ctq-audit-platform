@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cell;
+use App\Models\CtqType;
 use App\Models\DashboardSetting;
 use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
@@ -395,9 +396,30 @@ class AuditDashboardService
             ->values()
             ->all();
 
+        $ctqTypeIds = $filters->modelId
+            ? ModelProcess::query()
+                ->active()
+                ->where('model_id', $filters->modelId)
+                ->whereNotNull('ctq_type_id')
+                ->distinct()
+                ->pluck('ctq_type_id')
+                ->all()
+            : [];
+
+        $ctqTypes = $ctqTypeIds === []
+            ? []
+            : CtqType::query()
+                ->whereIn('id', $ctqTypeIds)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (CtqType $type): array => ['id' => $type->id, 'name' => $type->name])
+                ->values()
+                ->all();
+
         return [
             'models' => $models,
             'cells' => $cells,
+            'ctq_types' => $ctqTypes,
             'purchase_orders' => $purchaseOrders,
             'periods' => collect(DashboardFilters::PERIODS)
                 ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
@@ -525,7 +547,8 @@ class AuditDashboardService
             ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.cell_id', $id))
             ->when($filters->purchaseOrderId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.purchase_order_id', $id))
             ->when($filters->areaId, fn (QueryBuilder $query, int $id) => $query->where('model_processes.area_id', $id))
-            ->when($filters->checkingTime, fn (QueryBuilder $query, string $value) => $query->where('rqc_inspections.checking_time', $value));
+            ->when($filters->checkingTime, fn (QueryBuilder $query, string $value) => $query->where('rqc_inspections.checking_time', $value))
+            ->when($filters->ctqTypeId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.ctq_type_id', $id));
 
         if ($period === DashboardFilters::WEEKLY) {
             $query->whereIn(
@@ -540,6 +563,7 @@ class AuditDashboardService
     private function itemQueryEloquent(DashboardFilters $filters): Builder
     {
         return RqcItem::query()
+            ->when($filters->ctqTypeId, fn (Builder $query, int $id) => $query->where('rqc_items.ctq_type_id', $id))
             ->whereHas(
                 'inspection',
                 fn (Builder $query) => $this->applyInspectionFilters($query, $filters),

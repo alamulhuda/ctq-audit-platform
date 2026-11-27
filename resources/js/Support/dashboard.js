@@ -43,6 +43,7 @@ export function queryFromFilters(filters, overrides = {}) {
         defect_id: filters.defect_id,
         area_id: filters.area_id,
         checking_time: filters.checking_time,
+        ctq_type_id: filters.ctq_type_id,
         ...overrides,
     };
 

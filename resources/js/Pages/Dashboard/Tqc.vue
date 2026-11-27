@@ -26,7 +26,7 @@ const daysWithData = computed(
 <template>
     <Head title="TQC EOL" />
 
-    <div class="flex h-screen w-screen flex-col overflow-hidden bg-[#f2f4f7] px-2 py-1.5">
+    <div class="flex h-screen w-screen flex-col overflow-hidden bg-white px-2 py-1.5">
         <div class="flex flex-none flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span class="rounded-md bg-[#c0392b] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
@@ -78,7 +78,7 @@ const daysWithData = computed(
         </nav>
 
         <div class="mt-1.5 grid min-h-0 flex-1 grid-cols-12 gap-2">
-            <section class="col-span-12 flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm lg:col-span-4">
+            <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm lg:col-span-4">
                 <h2 class="flex-none text-center text-sm font-black uppercase tracking-wide text-slate-800">
                     TQC Pass Rate
                 </h2>
@@ -90,7 +90,7 @@ const daysWithData = computed(
                 />
             </section>
 
-            <section class="col-span-12 flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-4 shadow-sm lg:col-span-8">
+            <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-4 shadow-sm lg:col-span-8">
                 <h2 class="text-lg font-black uppercase tracking-wide text-slate-800">
                     TQC EOL segera hadir
                 </h2>

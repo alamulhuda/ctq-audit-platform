@@ -84,7 +84,7 @@ function lowerSpan(key) {
 <template>
     <Head :title="`RQC Inline ${areaLabel}`" />
 
-    <div class="flex h-screen w-screen flex-col overflow-hidden bg-[#f2f4f7] px-2 py-1.5">
+    <div class="flex h-screen w-screen flex-col overflow-hidden bg-white px-2 py-1.5">
         <div class="flex flex-none flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span class="rounded-md bg-[#f2a33c] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
@@ -163,7 +163,7 @@ function lowerSpan(key) {
         >
             <section
                 :class="consistencySpan"
-                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+                class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
                 <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
                     Consistency Audit
@@ -180,7 +180,7 @@ function lowerSpan(key) {
 
             <section
                 :class="passRateSpan"
-                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+                class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
                 <div class="flex flex-none items-center gap-2 text-[10px] font-semibold text-slate-600">
                     <span class="h-0.5 w-5 bg-[#2563eb]" /> PASS RATE
@@ -219,7 +219,7 @@ function lowerSpan(key) {
             <section
                 v-if="hasWidget('area_panels')"
                 :class="lowerSpan('process')"
-                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+                class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
                 <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
                     Percentage Defect {{ areaLabel }}
@@ -237,7 +237,7 @@ function lowerSpan(key) {
             <section
                 v-if="hasWidget('top_defects')"
                 :class="lowerSpan('detail')"
-                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+                class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
                 <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
                     Detail Defect
@@ -261,7 +261,7 @@ function lowerSpan(key) {
 
             <section
                 :class="lowerSpan('qty')"
-                class="flex h-full min-h-0 flex-col rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
+                class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
                 <div class="min-h-0 flex-1">
                     <QtyCheckingChart :items="qtyChecking" />

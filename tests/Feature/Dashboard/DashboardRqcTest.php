@@ -4,6 +4,7 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\Area;
 use App\Models\Cell;
+use App\Models\CtqType;
 use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
@@ -339,6 +340,87 @@ class DashboardRqcTest extends TestCase
             );
     }
 
+    public function test_ctq_type_filter_narrows_rqc_items_and_tqc_defects(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $appearance = $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 3,
+        ]);
+        $function = $this->createSession('2026-11-02', RqcInspection::AFTERNOON, $roving, [
+            'HEEL HEIGHT' => 2,
+        ]);
+
+        DB::table('rqc_items')
+            ->where('rqc_inspection_id', $appearance->id)
+            ->update(['ctq_type_id' => CtqType::query()->where('name', 'APPEARANCE')->value('id')]);
+        DB::table('rqc_items')
+            ->where('rqc_inspection_id', $function->id)
+            ->update(['ctq_type_id' => CtqType::query()->where('name', 'FUNCTION')->value('id')]);
+
+        ModelProcess::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'area_id' => Area::query()->where('name', 'Cutting')->value('id'),
+            'ctq_type_id' => CtqType::query()->where('name', 'FUNCTION')->value('id'),
+            'name' => 'Function check',
+            'qty_check_default' => 20,
+            'sort_order' => 3,
+            'is_active' => true,
+        ]);
+
+        $this->createTqcWithDefects('2026-11-02', [
+            'APPEARANCE' => 96,
+            'FUNCTION' => 14,
+        ], 960);
+
+        $auditor = User::factory()->auditor()->create();
+        $appearanceId = CtqType::query()->where('name', 'APPEARANCE')->value('id');
+        $functionId = CtqType::query()->where('name', 'FUNCTION')->value('id');
+
+        $this->actingAs($auditor)
+            ->get('/dashboard?date_from=2026-11-02&date_to=2026-11-02&period=daily&ctq_type_id='.$appearanceId)
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.ctq_type_id', $appearanceId)
+                ->where('rqc.sample', 20)
+                ->where('rqc.defect', 3)
+                ->where('rqc.pass_rate', 0.85)
+                ->where('tqc.defect', 96)
+                ->where('tqc.sample', 960)
+                ->where('tqc.pass_rate', 0.9)
+                ->where('totalPassRate', 0.875)
+                ->has('filterOptions.ctq_types', 2)
+                ->where('filterOptions.ctq_types', fn ($types) => collect($types)->pluck('name')->all() === ['APPEARANCE', 'FUNCTION'])
+            );
+
+        $this->actingAs($auditor)
+            ->get('/dashboard?date_from=2026-11-02&date_to=2026-11-02&period=daily&ctq_type_id='.$functionId)
+            ->assertInertia(fn ($page) => $page
+                ->where('rqc.sample', 20)
+                ->where('rqc.defect', 2)
+                ->where('rqc.pass_rate', 0.9)
+                ->where('tqc.defect', 14)
+                ->where('tqc.sample', 960)
+            );
+    }
+
+    public function test_ctq_type_buttons_only_show_types_used_by_the_model(): void
+    {
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
+            'LINE UP' => 3,
+        ]);
+
+        $functionId = CtqType::query()->where('name', 'FUNCTION')->value('id');
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?date_from=2026-11-02&date_to=2026-11-02&period=daily&ctq_type_id='.$functionId)
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.ctq_type_id', null)
+                ->has('filterOptions.ctq_types', 1)
+                ->where('filterOptions.ctq_types.0.name', 'APPEARANCE')
+                ->where('rqc.sample', 20)
+            );
+    }
+
     public function test_empty_range_returns_null_rates_without_errors(): void
     {
         $this->actingAs(User::factory()->auditor()->create())
@@ -416,6 +498,58 @@ class DashboardRqcTest extends TestCase
                 ],
             ],
         ], $roving);
+    }
+
+    /**
+     * @param  array<string, int>  $defects
+     */
+    private function createTqcWithDefects(string $date, array $defects, int $sample): void
+    {
+        $importId = DB::table('tqc_imports')->insertGetId([
+            'user_id' => User::factory()->create()->id,
+            'file_name' => 'tqc-'.$date.'.csv',
+            'status' => 'completed',
+            'rows_read' => count($defects),
+            'imported_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $inspectionId = DB::table('tqc_inspections')->insertGetId([
+            'tqc_import_id' => $importId,
+            'inspected_date' => $date,
+            'time_start' => '08:00:00',
+            'cell_id' => $this->cell->id,
+            'purchase_order_id' => $this->purchaseOrder->id,
+            'seq' => 1,
+            'category' => 'Assembly',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ($defects as $type => $qty) {
+            DB::table('tqc_defects')->insert([
+                'tqc_inspection_id' => $inspectionId,
+                'type' => $type,
+                'defect_name' => 'Defect '.$type,
+                'ctq_type_id' => CtqType::query()->where('name', $type)->value('id'),
+                'qty' => $qty,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        DB::table('tqc_daily_checks')->insert([
+            'check_date' => $date,
+            'cell_id' => $this->cell->id,
+            'model_id' => $this->purchaseOrder->model_id,
+            'target_per_hour' => 120,
+            'hours' => 8,
+            'qty_check' => $sample,
+            'origin' => 'file',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function createTqc(string $date, int $defect, int $sample): void

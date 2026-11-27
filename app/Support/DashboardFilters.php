@@ -48,6 +48,7 @@ final class DashboardFilters
         public readonly ?int $defectId = null,
         public readonly ?int $areaId = null,
         public readonly ?string $checkingTime = null,
+        public readonly ?int $ctqTypeId = null,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -85,6 +86,7 @@ final class DashboardFilters
             defectId: self::intOrNull($request->query('defect_id')),
             areaId: self::intOrNull($request->query('area_id')),
             checkingTime: $checkingTime !== '' ? $checkingTime : null,
+            ctqTypeId: self::intOrNull($request->query('ctq_type_id')),
         );
     }
 
@@ -146,6 +148,7 @@ final class DashboardFilters
             defectId: $this->defectId,
             areaId: $areaId,
             checkingTime: $this->checkingTime,
+            ctqTypeId: $this->ctqTypeId,
         );
     }
 
@@ -162,6 +165,24 @@ final class DashboardFilters
             defectId: $this->defectId,
             areaId: $this->areaId,
             checkingTime: $checkingTime,
+            ctqTypeId: $this->ctqTypeId,
+        );
+    }
+
+    public function withCtqType(?int $ctqTypeId): self
+    {
+        return new self(
+            dateFrom: $this->dateFrom,
+            dateTo: $this->dateTo,
+            period: $this->period,
+            modelId: $this->modelId,
+            cellId: $this->cellId,
+            purchaseOrderId: $this->purchaseOrderId,
+            processId: $this->processId,
+            defectId: $this->defectId,
+            areaId: $this->areaId,
+            checkingTime: $this->checkingTime,
+            ctqTypeId: $ctqTypeId,
         );
     }
 
@@ -182,6 +203,7 @@ final class DashboardFilters
             defectId: $this->defectId,
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
+            ctqTypeId: $this->ctqTypeId,
         );
     }
 
@@ -214,6 +236,7 @@ final class DashboardFilters
             defectId: $this->defectId,
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
+            ctqTypeId: $this->ctqTypeId,
         );
     }
 
@@ -252,6 +275,7 @@ final class DashboardFilters
             defectId: $this->defectId,
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
+            ctqTypeId: $this->ctqTypeId,
         );
     }
 
@@ -309,6 +333,7 @@ final class DashboardFilters
             'defect_id' => $this->defectId,
             'area_id' => $this->areaId,
             'checking_time' => $this->checkingTime,
+            'ctq_type_id' => $this->ctqTypeId,
         ];
     }
 

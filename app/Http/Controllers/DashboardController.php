@@ -66,6 +66,8 @@ class DashboardController extends Controller
         $model = $this->rqc->resolveModel($filters);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
         $options = $this->rqc->filterOptions($dataFilters);
+        $filters = $this->sanitizeCtqType($filters, $options);
+        $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
         $rqcSummary = $model ? $this->rqc->summary($dataFilters) : null;
         $tqcSummary = $this->tqc->summary($dataFilters);
 
@@ -122,6 +124,8 @@ class DashboardController extends Controller
         $model = $this->rqc->resolveModel($filters);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
         $options = $this->rqc->filterOptions($dataFilters);
+        $filters = $this->sanitizeCtqType($filters, $options);
+        $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
         $areas = $model ? $this->rqc->areaSummaries($dataFilters, $model['id']) : [];
         $selectedAreaId = $filters->areaId;
 
@@ -174,6 +178,8 @@ class DashboardController extends Controller
         $model = $this->rqc->resolveModel($filters);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
         $options = $this->rqc->filterOptions($dataFilters);
+        $filters = $this->sanitizeCtqType($filters, $options);
+        $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
 
         return Inertia::render('Dashboard/Tqc', [
             'filters' => $filters->toArray(),
@@ -187,6 +193,28 @@ class DashboardController extends Controller
             'dailySeries' => $this->tqc->series($dataFilters, DashboardFilters::DAILY),
             'settings' => $this->rqc->settings(),
         ]);
+    }
+
+    /**
+     * Tipe CTQ di URL harus termasuk tipe yang dipakai model. Tipe lain
+     * diabaikan supaya dashboard tidak kosong karena filter yang tidak relevan.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    private function sanitizeCtqType(DashboardFilters $filters, array $options): DashboardFilters
+    {
+        if ($filters->ctqTypeId === null) {
+            return $filters;
+        }
+
+        $ids = array_map(
+            fn (array $type): int => (int) $type['id'],
+            $options['ctq_types'] ?? [],
+        );
+
+        return in_array($filters->ctqTypeId, $ids, true)
+            ? $filters
+            : $filters->withCtqType(null);
     }
 
     /**

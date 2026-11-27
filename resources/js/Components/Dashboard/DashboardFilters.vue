@@ -94,12 +94,12 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutside));
         <div ref="rangeRef" class="relative">
             <button
                 type="button"
-                class="inline-flex min-w-[200px] items-center justify-between gap-2 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-left text-xs font-semibold text-slate-700 shadow-sm transition hover:border-slate-400"
+                class="inline-flex min-w-[200px] items-center justify-between gap-2 rounded-md border border-[#2f7ed8] bg-[#2f7ed8] px-3 py-1.5 text-left text-xs font-semibold text-white shadow-sm transition hover:bg-[#256bb8]"
                 @click.stop="open = !open"
             >
                 <span>{{ rangeText }}</span>
                 <svg
-                    class="h-4 w-4 text-slate-500"
+                    class="h-4 w-4 text-white/80"
                     viewBox="0 0 20 20"
                     fill="currentColor"
                 >

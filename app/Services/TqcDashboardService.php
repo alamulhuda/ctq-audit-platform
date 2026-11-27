@@ -22,6 +22,8 @@ class TqcDashboardService
      */
     public function summary(DashboardFilters $filters): array
     {
+        // Kalender tidak menyimpan tipe CTQ; filter tipe mempersempit defect,
+        // penyebut tetap total sampel TQC pada tanggal/cell/model yang sama.
         $sample = (int) $this->sampleQuery($filters)->sum('qty_check');
         $defect = (int) $this->defectQuery($filters)->sum('tqc_defects.qty');
 
@@ -136,6 +138,15 @@ class TqcDashboardService
                 $filters->dateTo->toDateString(),
             ])
             ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('tqc_inspections.cell_id', $id))
+            ->when($filters->ctqTypeId, function (QueryBuilder $query, int $id): void {
+                $name = DB::table('ctq_types')->where('id', $id)->select('name');
+
+                $query->where(function (QueryBuilder $query) use ($id, $name): void {
+                    $query
+                        ->where('tqc_defects.ctq_type_id', $id)
+                        ->orWhereIn('tqc_defects.type', $name);
+                });
+            })
             ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->whereIn(
                 'tqc_inspections.purchase_order_id',
                 PurchaseOrder::query()->where('model_id', $id)->select('id'),
