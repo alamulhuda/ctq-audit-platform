@@ -95,7 +95,11 @@ function formatPercent(value) {
                         <p class="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
                             <span class="font-medium">PO {{ session.po_number }}</span>
                             <span class="text-slate-300">•</span>
-                            <span>Line {{ session.cell }} ({{ session.area }})</span>
+                            <span>
+                                Line {{ session.cell }} ({{
+                                    session.areas?.map((area) => area.name).join(', ') || '—'
+                                }})
+                            </span>
                         </p>
                     </div>
                     <span
@@ -174,6 +178,8 @@ function formatPercent(value) {
                                     </span>
                                 </div>
                                 <p class="mt-0.5 text-xs text-slate-500">
+                                    {{ item.area_name }}
+                                    <span class="text-slate-300">·</span>
                                     {{ item.ctq_type ?? 'Tanpa tipe CTQ' }}
                                     <span class="text-slate-300">·</span>
                                     qty check {{ item.qty_check }}

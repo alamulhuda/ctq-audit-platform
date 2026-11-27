@@ -40,9 +40,9 @@ class ListTqcDailyChecks extends ListRecords
     {
         return [
             CreateAction::make()
-            ->icon(Heroicon::OutlinedPlus)
-            ->color('primary')
-            ->label('Tambah satu hari'),
+                ->icon(Heroicon::OutlinedPlus)
+                ->color('primary')
+                ->label('Tambah satu hari'),
             Action::make('addPeriod')
                 ->label('Tambah periode')
                 ->color('warning')

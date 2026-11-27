@@ -64,7 +64,7 @@ class RqcInputTest extends TestCase
         Livewire::test(CreateRqcInspection::class)
             ->set('data.model_id', $this->purchaseOrder->model_id)
             ->set('data.purchase_order_id', $this->purchaseOrder->id)
-            ->set('data.area_id', $this->area->id)
+            ->set('data.area_ids', [$this->area->id])
             ->assertFormSet(function (array $state): void {
                 $this->assertCount(1, $state['items']);
                 $this->assertContains($this->process->id, array_column($state['items'], 'model_process_id'));
@@ -121,7 +121,7 @@ class RqcInputTest extends TestCase
         Livewire::test(CreateRqcInspection::class)
             ->set('data.model_id', $this->purchaseOrder->model_id)
             ->set('data.purchase_order_id', $this->purchaseOrder->id)
-            ->set('data.area_id', $this->area->id)
+            ->set('data.area_ids', [$this->area->id])
             ->assertNotSet('data.items', [])
             ->set('data.model_id', $otherModelId)
             ->assertSet('data.purchase_order_id', null)
@@ -149,17 +149,20 @@ class RqcInputTest extends TestCase
 
         $this->actingAs($admin);
 
-        Livewire::test(CreateRqcInspection::class)
-            ->fillForm($this->payload(['user_id' => $roving->id]))
-            ->call('create')
-            ->assertHasNoFormErrors();
+        $component = Livewire::test(CreateRqcInspection::class)
+            ->fillForm($this->payload(['user_id' => $roving->id]));
+        file_put_contents('/tmp/form-state.log', json_encode($component->get('data')));
+        $component->call('create')->assertHasNoFormErrors();
 
         $inspection = RqcInspection::query()->with('items.defects')->firstOrFail();
 
         $this->assertSame($roving->id, $inspection->user_id);
         $this->assertSame($admin->id, $inspection->created_by);
         $this->assertSame($this->purchaseOrder->model_id, $inspection->model_id);
-        $this->assertSame($this->area->id, $inspection->area_id);
+        $this->assertSame(
+            [$this->area->id],
+            $inspection->areas()->pluck('areas.id')->all(),
+        );
         $this->assertSame($this->cell->id, $inspection->cell_id);
         $this->assertSame('2026-11-02', $inspection->inspected_date->toDateString());
         $this->assertSame(RqcInspection::MORNING, $inspection->checking_time);
@@ -431,8 +434,7 @@ class RqcInputTest extends TestCase
         $this->actingAs($admin);
 
         $component = Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()])
-            ->assertFormFieldDisabled('model_id')
-            ->assertFormFieldDisabled('area_id');
+            ->assertFormFieldDisabled('model_id');
 
         $state = $component->get('data');
         $itemKey = array_key_first($state['items']);
@@ -590,15 +592,15 @@ class RqcInputTest extends TestCase
             'cell_id' => $this->cell->id,
             'model_id' => $purchaseOrder->model_id,
             'purchase_order_id' => $purchaseOrder->id,
-            'area_id' => $this->area->id,
+            'area_ids' => [$this->area->id],
             'note' => null,
             'items' => [
-                [
+                $process->id => [
                     'model_process_id' => $process->id,
                     'ctq_type_id' => $process->ctq_type_id,
                     'qty_check' => $process->qty_check_default,
                     'defects' => [
-                        [
+                        $defect->id => [
                             'process_defect_id' => $defect->id,
                             'qty' => 1,
                             'action_plan' => 'Ganti komponen',
@@ -691,15 +693,15 @@ class RqcInputTest extends TestCase
             'cell_id' => $this->cell->id,
             'model_id' => $this->purchaseOrder->model_id,
             'purchase_order_id' => $this->purchaseOrder->id,
-            'area_id' => $this->area->id,
+            'area_ids' => [$this->area->id],
             'note' => 'Catatan sesi',
             'items' => [
-                [
+                $this->process->id => [
                     'model_process_id' => $this->process->id,
                     'ctq_type_id' => $this->process->ctq_type_id,
                     'qty_check' => $this->process->qty_check_default,
                     'defects' => [
-                        [
+                        $this->lineUp->id => [
                             'process_defect_id' => $this->lineUp->id,
                             'qty' => 3,
                             'action_plan' => 'Ganti komponen',
@@ -707,7 +709,7 @@ class RqcInputTest extends TestCase
                             'root_cause' => 'Mesin tidak stabil',
                             'corrective' => 'Kalibrasi ulang',
                         ],
-                        [
+                        $this->heelHeight->id => [
                             'process_defect_id' => $this->heelHeight->id,
                             'qty' => 2,
                             'action_plan' => 'Ganti komponen',

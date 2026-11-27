@@ -7,7 +7,6 @@ use App\Models\RqcInspection;
 use App\Services\RqcInspectionService;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 class EditRqcInspection extends EditRecord
 {
@@ -28,17 +27,18 @@ class EditRqcInspection extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         /** @var RqcInspection $inspection */
-        $inspection = $this->getRecord()->load('items.defects');
+        $inspection = $this->getRecord()->load(['items.defects', 'areas:id,name']);
 
+        $data['area_ids'] = $inspection->areas->pluck('id')->all();
         $data['items'] = $inspection->items
             ->mapWithKeys(fn ($item): array => [
-                (string) Str::uuid() => [
+                (int) $item->model_process_id => [
                     'model_process_id' => $item->model_process_id,
                     'ctq_type_id' => $item->ctq_type_id,
                     'qty_check' => $item->qty_check,
                     'defects' => $item->defects
                         ->mapWithKeys(fn ($defect): array => [
-                            (string) Str::uuid() => [
+                            (int) $defect->process_defect_id => [
                                 'process_defect_id' => $defect->process_defect_id,
                                 'qty' => $defect->qty,
                                 'photo' => $defect->photo,

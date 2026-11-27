@@ -60,7 +60,9 @@ class RqcInspectionResource extends Resource
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->withSum('items as items_sum_qty_check', 'qty_check');
+        return $query
+            ->with('areas:id,name')
+            ->withSum('items as items_sum_qty_check', 'qty_check');
     }
 
     public static function canViewAny(): bool

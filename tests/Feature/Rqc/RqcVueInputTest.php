@@ -175,7 +175,7 @@ class RqcVueInputTest extends TestCase
             ->assertNotFound();
 
         $this->actingAs($roving)
-            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
+            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_ids[]={$this->area->id}")
             ->assertNotFound();
 
         $this->actingAs($roving)
@@ -203,7 +203,7 @@ class RqcVueInputTest extends TestCase
     public function test_setup_endpoint_returns_processes_and_defects(): void
     {
         $this->actingAs(User::factory()->assignedToAllModels()->create())
-            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
+            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_ids[]={$this->area->id}")
             ->assertOk()
             ->assertJsonCount(1, 'processes')
             ->assertJsonPath('processes.0.id', $this->process->id)
@@ -216,7 +216,7 @@ class RqcVueInputTest extends TestCase
         $this->process->update(['is_usp' => true]);
 
         $this->actingAs(User::factory()->assignedToAllModels()->create())
-            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_id={$this->area->id}")
+            ->getJson("/rqc/input/{$this->purchaseOrder->model_id}/setup?area_ids[]={$this->area->id}")
             ->assertOk()
             ->assertJsonPath('processes.0.is_usp', true);
     }
@@ -230,7 +230,6 @@ class RqcVueInputTest extends TestCase
                 'inspected_date' => '2026-11-02',
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
-                'area_id' => $this->area->id,
             ]))
             ->assertOk()
             ->assertJsonPath('exists', false);
@@ -242,7 +241,6 @@ class RqcVueInputTest extends TestCase
                 'inspected_date' => '2026-11-02',
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
-                'area_id' => $this->area->id,
             ]))
             ->assertOk()
             ->assertJsonPath('exists', true);
@@ -261,7 +259,6 @@ class RqcVueInputTest extends TestCase
                 'inspected_date' => '2026-11-03',
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
-                'area_id' => $this->area->id,
             ]))
             ->assertOk()
             ->assertJsonPath('exists', false);
@@ -284,7 +281,6 @@ class RqcVueInputTest extends TestCase
                 ->component('Rqc/Input')
                 ->has('doneToday', 1)
                 ->where('doneToday.0.inspected_date', today()->toDateString())
-                ->where('doneToday.0.area_id', $this->area->id)
                 ->where('doneToday.0.checking_time', RqcInspection::MORNING)
                 ->where('doneToday.0.cell_id', $this->cell->id)
             );
@@ -304,7 +300,10 @@ class RqcVueInputTest extends TestCase
         $this->assertSame($roving->id, $inspection->user_id);
         $this->assertSame($roving->id, $inspection->created_by);
         $this->assertSame($this->purchaseOrder->model_id, $inspection->model_id);
-        $this->assertSame($this->area->id, $inspection->area_id);
+        $this->assertSame(
+            [$this->area->id],
+            $inspection->areas()->pluck('areas.id')->all(),
+        );
         $this->assertSame(5, $inspection->total_defect);
 
         $item = $inspection->items->firstOrFail();
@@ -483,6 +482,7 @@ class RqcVueInputTest extends TestCase
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
                 'purchase_order_id' => $this->purchaseOrder->id,
+                'area_ids' => [$this->area->id],
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -718,6 +718,7 @@ class RqcVueInputTest extends TestCase
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
                 'purchase_order_id' => $this->purchaseOrder->id,
+                'area_ids' => [$this->area->id],
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -751,11 +752,16 @@ class RqcVueInputTest extends TestCase
         $this->assertSame('Koreksi catatan', $item->action_plan);
     }
 
-    public function test_roving_can_correct_time_cell_and_po_but_not_date_model_or_area(): void
+    public function test_roving_can_correct_time_cell_po_and_area_but_not_date_model(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
         $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
 
+        $otherArea = Area::query()->where('name', 'Stitching')->firstOrFail();
+        $otherProcess = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', $otherArea->id)
+            ->firstOrFail();
         $otherCell = Cell::query()->where('name', 'F1-2')->firstOrFail();
         $otherPo = PurchaseOrder::query()->create([
             'po_number' => 'TEST-PO-002',
@@ -768,11 +774,16 @@ class RqcVueInputTest extends TestCase
             ->put("/rqc/riwayat/{$inspection->id}", [
                 'inspected_date' => '2030-01-01',
                 'model_id' => 999999,
-                'area_id' => 999999,
+                'area_ids' => [$otherArea->id],
                 'checking_time' => RqcInspection::AFTERNOON,
                 'cell_id' => $otherCell->id,
                 'purchase_order_id' => $otherPo->id,
-                'items' => $this->payload()['items'],
+                'items' => [
+                    [
+                        'model_process_id' => $otherProcess->id,
+                        'defects' => [],
+                    ],
+                ],
             ])
             ->assertRedirect(route('rqc.history.show', $inspection));
 
@@ -783,7 +794,10 @@ class RqcVueInputTest extends TestCase
         $this->assertSame($otherCell->id, $inspection->cell_id);
         $this->assertSame($otherPo->id, $inspection->purchase_order_id);
         $this->assertSame($this->purchaseOrder->model_id, $inspection->model_id);
-        $this->assertSame($this->area->id, $inspection->area_id);
+        $this->assertSame(
+            [$otherArea->id],
+            $inspection->areas()->pluck('areas.id')->all(),
+        );
     }
 
     public function test_roving_cannot_move_a_session_into_a_duplicate_time_and_cell(): void
@@ -802,6 +816,7 @@ class RqcVueInputTest extends TestCase
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
                 'purchase_order_id' => $this->purchaseOrder->id,
+                'area_ids' => [$this->area->id],
                 'items' => $this->payload()['items'],
             ])
             ->assertSessionHasErrors('checking_time');
@@ -819,6 +834,7 @@ class RqcVueInputTest extends TestCase
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
                 'purchase_order_id' => $this->purchaseOrder->id,
+                'area_ids' => [$this->area->id],
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -852,6 +868,7 @@ class RqcVueInputTest extends TestCase
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
                 'purchase_order_id' => $this->purchaseOrder->id,
+                'area_ids' => [$this->area->id],
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -874,6 +891,7 @@ class RqcVueInputTest extends TestCase
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $this->cell->id,
                 'purchase_order_id' => $this->purchaseOrder->id,
+                'area_ids' => [$this->area->id],
                 'items' => [
                     [
                         'model_process_id' => $this->process->id,
@@ -912,7 +930,7 @@ class RqcVueInputTest extends TestCase
             'inspected_date' => '2026-11-02',
             'checking_time' => RqcInspection::MORNING,
             'cell_id' => $this->cell->id,
-            'area_id' => $this->area->id,
+            'area_ids' => [$this->area->id],
             'purchase_order_id' => $this->purchaseOrder->id,
             'note' => 'Catatan sesi',
             'items' => [

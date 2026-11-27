@@ -18,10 +18,18 @@ const form = useForm({
     checking_time: props.session.checking_time,
     cell_id: props.session.cell_id,
     purchase_order_id: props.session.purchase_order_id,
+    area_ids: [...props.session.area_ids],
     items: props.session.items.map((item) => ({
         model_process_id: item.model_process_id,
+        process_name: item.process,
+        area_id: item.area_id,
+        area_name: item.area_name,
+        is_usp: Boolean(item.is_usp),
+        ctq_type: item.ctq_type,
+        qty_check: item.qty_check,
         defects: item.defects.map((defect) => ({
             process_defect_id: defect.process_defect_id,
+            name: defect.name,
             qty: Number(defect.qty) || 0,
             photo: null,
             photo_removed: false,
@@ -45,6 +53,22 @@ props.session.items.forEach((item, index) => {
         };
     });
 });
+
+const availableAreas = computed(() => props.session.available_areas ?? []);
+
+const selectedAreaNames = computed(() =>
+    availableAreas.value
+        .filter((area) => form.area_ids.includes(Number(area.id)))
+        .map((area) => area.name)
+        .join(', '),
+);
+
+const totalSample = computed(() =>
+    form.items.reduce(
+        (sum, item) => sum + (Number(item.qty_check) || 0),
+        0,
+    ),
+);
 
 const objectUrls = new Set();
 
@@ -75,7 +99,7 @@ const totalDefect = computed(() =>
 );
 
 const totalDefectRate = computed(
-    () => totalDefect.value / Math.max(1, props.session.sample_size),
+    () => totalDefect.value / Math.max(1, totalSample.value),
 );
 
 const passRate = computed(() => Math.max(0, 1 - totalDefectRate.value));
@@ -113,7 +137,100 @@ function adjust(index, defectIndex, delta) {
 }
 
 function defectKey(index, defectIndex) {
-    return `${index}-${defectIndex}`;
+    const item = form.items[index];
+    const defect = item?.defects?.[defectIndex];
+
+    return `${item?.model_process_id ?? index}-${defect?.process_defect_id ?? defectIndex}`;
+}
+
+function defaultDefectForProcess(processDefect) {
+    return {
+        process_defect_id: processDefect.id,
+        name: processDefect.name,
+        qty: 0,
+        photo: null,
+        photo_removed: false,
+        photo_action_plan: null,
+        photo_action_plan_removed: false,
+        action_plan: '',
+        stop_line_duration: '',
+        root_cause: '',
+        corrective: '',
+    };
+}
+
+function defaultItemForProcess(process) {
+    return {
+        model_process_id: process.id,
+        process_name: process.name,
+        area_id: process.area_id,
+        area_name: process.area_name,
+        is_usp: Boolean(process.is_usp),
+        ctq_type: process.ctq_type,
+        qty_check: process.qty_check,
+        defects: process.defects.map(defaultDefectForProcess),
+    };
+}
+
+function itemHasInput(item) {
+    return item.defects.some(
+        (defect) =>
+            Number(defect.qty) > 0 ||
+            String(defect.action_plan ?? '').trim() ||
+            String(defect.root_cause ?? '').trim() ||
+            String(defect.corrective ?? '').trim() ||
+            String(defect.stop_line_duration ?? '').trim() ||
+            Boolean(defect.photo) ||
+            Boolean(defect.photo_action_plan),
+    );
+}
+
+function toggleArea(areaId) {
+    const id = Number(areaId);
+    const selected = form.area_ids.includes(id);
+
+    if (selected) {
+        if (form.area_ids.length === 1) {
+            window.alert('Sesi harus memiliki minimal satu area.');
+
+            return;
+        }
+
+        const area = availableAreas.value.find(
+            (row) => Number(row.id) === id,
+        );
+
+        if (
+            !window.confirm(
+                `Hapus area ${area?.name ?? 'ini'}? Item dan defect area ini akan dihapus saat sesi disimpan.`,
+            )
+        ) {
+            return;
+        }
+
+        form.area_ids = form.area_ids.filter((row) => row !== id);
+        form.items = form.items.filter(
+            (item) => Number(item.area_id) !== id,
+        );
+
+        return;
+    }
+
+    const area = availableAreas.value.find((row) => Number(row.id) === id);
+
+    if (!area) {
+        return;
+    }
+
+    const existingProcessIds = new Set(
+        form.items.map((item) => Number(item.model_process_id)),
+    );
+    const newItems = (area.processes ?? [])
+        .filter((process) => !existingProcessIds.has(Number(process.id)))
+        .map(defaultItemForProcess);
+
+    form.area_ids = [...form.area_ids, id];
+    form.items = [...form.items, ...newItems];
 }
 
 function onPhoto(event, index, defectIndex, field) {
@@ -305,7 +422,7 @@ onBeforeUnmount(() => {
                             <span class="text-slate-300">•</span>
                             <span>
                                 Line {{ selectedCell?.name ?? session.cell }} ({{
-                                    session.area
+                                    selectedAreaNames || '—'
                                 }})
                             </span>
                         </p>
@@ -504,49 +621,50 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
                     <div>
-                        <label
+                        <span
                             class="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-slate-600"
                         >
                             Area
                             <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative mt-2">
-                            <select
-                                disabled
-                                class="h-12 w-full appearance-none rounded-xl border-slate-200 bg-slate-50 pl-3 pr-10 text-[15px] font-semibold text-slate-500"
+                        </span>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            <label
+                                v-for="area in availableAreas"
+                                :key="area.id"
+                                class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition"
+                                :class="
+                                    form.area_ids.includes(Number(area.id))
+                                        ? 'border-brand-500 bg-brand-50/70 text-brand-800'
+                                        : 'border-slate-200 bg-white text-slate-700'
+                                "
                             >
-                                <option :value="session.area">{{ session.area }}</option>
-                            </select>
-                            <svg
-                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.7"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
-                                    />
-                                </svg>
-                        </div>
-                        <p class="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-slate-500">
-                            <svg
-                                class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.7"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"
+                                <input
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                                    :checked="
+                                        form.area_ids.includes(Number(area.id))
+                                    "
+                                    @change="toggleArea(area.id)"
                                 />
-                            </svg>
-                            Hanya area yang punya setup untuk model ini. Area terkunci karena
-                            menentukan snapshot proses.
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate font-semibold">
+                                        {{ area.name }}
+                                    </span>
+                                    <span class="block text-[10px] text-slate-500">
+                                        {{ area.processes_count }} proses
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+                        <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+                            Area bisa ditambah atau dihapus saat koreksi. Menghapus area
+                            akan menghapus item dan defect area itu saat sesi disimpan.
+                        </p>
+                        <p
+                            v-if="form.errors.area_ids"
+                            class="mt-1.5 text-xs font-medium text-red-600"
+                        >
+                            {{ form.errors.area_ids }}
                         </p>
                     </div>
 
@@ -609,10 +727,10 @@ onBeforeUnmount(() => {
                             Total Sampel (pcs)
                         </p>
                         <p class="mt-1 text-xl font-extrabold leading-none text-slate-900">
-                            {{ session.sample_size }}
+                            {{ totalSample }}
                         </p>
                         <p class="mt-1 text-[10px] text-slate-400">
-                            {{ session.items.length }} proses · total sesi
+                            {{ form.items.length }} proses · total sesi
                         </p>
                     </div>
                     <div class="rounded-xl bg-slate-50 px-3 py-2.5">
@@ -641,7 +759,7 @@ onBeforeUnmount(() => {
                                 />
                             </svg>
                         </div>
-                        <p class="mt-1 text-[10px] text-slate-400">Dari {{ session.sample_size }} sampel</p>
+                        <p class="mt-1 text-[10px] text-slate-400">Dari {{ totalSample }} sampel</p>
                     </div>
                 </div>
             </section>
@@ -654,7 +772,7 @@ onBeforeUnmount(() => {
                     <span
                         class="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"
                     >
-                        {{ session.items.length }} Titik Kritis
+                        {{ form.items.length }} Titik Kritis
                     </span>
                 </div>
                 <span
@@ -667,8 +785,8 @@ onBeforeUnmount(() => {
 
             <ul class="space-y-3">
                 <li
-                    v-for="(item, index) in session.items"
-                    :key="item.id"
+                    v-for="(item, index) in form.items"
+                    :key="item.model_process_id"
                     class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/60"
                 >
                     <div
@@ -693,8 +811,13 @@ onBeforeUnmount(() => {
                                 </span>
                                 <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                                     <p class="min-w-0 text-base font-bold text-slate-900">
-                                        {{ item.process }}
+                                        {{ item.process_name }}
                                     </p>
+                                    <span
+                                        class="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400"
+                                    >
+                                        {{ item.area_name }}
+                                    </span>
                                     <span
                                         v-if="item.is_usp"
                                         class="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700"
@@ -790,7 +913,7 @@ onBeforeUnmount(() => {
                                         class="flex items-center justify-between gap-2 px-3 py-2"
                                     >
                                         <span class="min-w-0 text-sm text-slate-700">
-                                            {{ item.defects[defectIndex].name }}
+                                            {{ defect.name }}
                                         </span>
                                         <div class="flex shrink-0 items-center gap-1.5">
                                             <button
@@ -825,7 +948,7 @@ onBeforeUnmount(() => {
                                 <DefectDetails
                                     v-if="Number(defect.qty) > 0"
                                     :defect="defect"
-                                    :name="item.defects[defectIndex].name"
+                                    :name="defect.name"
                                     :preview="
                                         previews[
                                             defectKey(index, defectIndex)

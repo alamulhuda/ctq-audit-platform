@@ -304,7 +304,7 @@ function passRateClass(value) {
                             <span class="text-slate-300">·</span>
                             {{ session.cell }}
                             <span class="text-slate-300">·</span>
-                            {{ session.area }}
+                            {{ session.areas?.join(', ') || '—' }}
                         </p>
                         <p class="mt-1 text-sm text-slate-500">
                             # PO {{ session.po_number }}

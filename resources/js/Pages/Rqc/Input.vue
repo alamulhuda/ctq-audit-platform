@@ -23,6 +23,7 @@ const processes = ref([]);
 const loadingSetup = ref(false);
 const sessionExists = ref(false);
 const sessionMessage = ref('');
+const existingInspectionId = ref(null);
 const clientError = ref('');
 const expanded = ref({});
 const previews = ref({});
@@ -54,7 +55,7 @@ const form = useForm({
     inspected_date: props.today,
     checking_time: '',
     cell_id: '',
-    area_id: '',
+    area_ids: [],
     purchase_order_id: '',
     note: '',
     items: [],
@@ -90,8 +91,14 @@ const selectedCell = computed(() =>
     props.cells.find((cell) => Number(cell.id) === Number(form.cell_id)),
 );
 
-const selectedArea = computed(() =>
-    props.areas.find((area) => Number(area.id) === Number(form.area_id)),
+const selectedAreas = computed(() =>
+    props.areas.filter((area) =>
+        form.area_ids.includes(Number(area.id)),
+    ),
+);
+
+const selectedAreaNames = computed(() =>
+    selectedAreas.value.map((area) => area.name).join(', '),
 );
 
 const selectedPo = computed(() =>
@@ -105,21 +112,16 @@ const doneCombos = computed(
         new Set(
             props.doneToday.map(
                 (row) =>
-                    `${row.inspected_date}|${row.area_id}|${row.checking_time}|${row.cell_id}`,
+                    `${row.inspected_date}|${row.checking_time}|${row.cell_id}`,
             ),
         ),
 );
 
 const isDoneCombo = computed(
     () =>
-        Boolean(
-            form.inspected_date &&
-                form.area_id &&
-                form.checking_time &&
-                form.cell_id,
-        ) &&
+        Boolean(form.inspected_date && form.checking_time && form.cell_id) &&
         doneCombos.value.has(
-            `${form.inspected_date}|${form.area_id}|${form.checking_time}|${form.cell_id}`,
+            `${form.inspected_date}|${form.checking_time}|${form.cell_id}`,
         ),
 );
 
@@ -136,7 +138,7 @@ const totalSample = computed(() =>
 
 const sampleHint = computed(() =>
     processes.value.length
-        ? 'Sesuai setup'
+        ? `${selectedAreas.value.length} area · ${processes.value.length} proses`
         : `Bawaan ${props.defaultSamplePerProcess} pcs`,
 );
 
@@ -151,7 +153,7 @@ const sessionReady = computed(
         Boolean(form.inspected_date) &&
         Boolean(form.checking_time) &&
         Boolean(form.cell_id) &&
-        Boolean(form.area_id) &&
+        form.area_ids.length > 0 &&
         Boolean(form.purchase_order_id),
 );
 
@@ -294,16 +296,21 @@ function adjust(index, defectIndex, delta) {
     maybeExpand(index);
 }
 
+function processKey(index) {
+    return form.items[index]?.model_process_id ?? index;
+}
+
 function maybeExpand(index) {
     if (
         form.items[index]?.defects?.some((defect) => Number(defect.qty) > 0)
     ) {
-        expanded.value[index] = true;
+        expanded.value[processKey(index)] = true;
     }
 }
 
 function toggle(index) {
-    expanded.value[index] = !expanded.value[index];
+    const key = processKey(index);
+    expanded.value[key] = !expanded.value[key];
 }
 
 function setToday() {
@@ -368,7 +375,10 @@ function formatFileSize(bytes) {
 }
 
 function defectKey(index, defectIndex) {
-    return `${index}-${defectIndex}`;
+    const item = form.items[index];
+    const defect = item?.defects?.[defectIndex];
+
+    return `${item?.model_process_id ?? index}-${defect?.process_defect_id ?? defectIndex}`;
 }
 
 function photoName(index, defectIndex, field = 'photo') {
@@ -445,8 +455,70 @@ function scrollToProcess(index) {
     }, 60);
 }
 
+function areaHasInput(areaId) {
+    const processIds = new Set(
+        processes.value
+            .filter((process) => Number(process.area_id) === Number(areaId))
+            .map((process) => Number(process.id)),
+    );
+
+    return form.items.some(
+        (item) =>
+            processIds.has(Number(item.model_process_id)) &&
+            item.defects.some(
+                (defect) =>
+                    Number(defect.qty) > 0 ||
+                    String(defect.action_plan ?? '').trim() ||
+                    String(defect.root_cause ?? '').trim() ||
+                    String(defect.corrective ?? '').trim() ||
+                    String(defect.stop_line_duration ?? '').trim() ||
+                    Boolean(defect.photo) ||
+                    Boolean(defect.photo_action_plan),
+            ),
+    );
+}
+
+function toggleArea(areaId) {
+    const id = Number(areaId);
+    const selected = form.area_ids.includes(id);
+
+    if (selected && areaHasInput(id)) {
+        const area = props.areas.find(
+            (row) => Number(row.id) === id,
+        );
+
+        if (
+            !window.confirm(
+                `Hapus area ${area?.name ?? 'ini'}? Semua isian proses di area ini akan dibuang dari form.`,
+            )
+        ) {
+            return;
+        }
+    }
+
+    form.area_ids = selected
+        ? form.area_ids.filter((row) => row !== id)
+        : [...form.area_ids, id];
+}
+
+function defaultItemForProcess(process) {
+    return {
+        model_process_id: process.id,
+        defects: process.defects.map((defect) => ({
+            process_defect_id: defect.id,
+            qty: 0,
+            photo: null,
+            photo_action_plan: null,
+            action_plan: '',
+            stop_line_duration: '',
+            root_cause: '',
+            corrective: '',
+        })),
+    };
+}
+
 async function loadSetup() {
-    if (!form.area_id) {
+    if (form.area_ids.length === 0) {
         processes.value = [];
         form.items = [];
 
@@ -459,40 +531,33 @@ async function loadSetup() {
     try {
         const { data } = await axios.get(
             route('rqc.input.setup', props.model.id),
-            { params: { area_id: form.area_id } },
+            { params: { area_ids: form.area_ids } },
+        );
+
+        const existingByProcess = new Map(
+            form.items.map((item) => [Number(item.model_process_id), item]),
         );
 
         processes.value = data.processes;
-        form.items = data.processes.map((process) => ({
-            model_process_id: process.id,
-            defects: process.defects.map((defect) => ({
-                process_defect_id: defect.id,
-                qty: 0,
-                photo: null,
-                photo_action_plan: null,
-                action_plan: '',
-                stop_line_duration: '',
-                root_cause: '',
-                corrective: '',
-            })),
-        }));
-        expanded.value = {};
-        previews.value = {};
-        photoMeta.value = {};
+        form.items = data.processes.map(
+            (process) =>
+                existingByProcess.get(Number(process.id)) ??
+                defaultItemForProcess(process),
+        );
 
         if (pendingDraft.value) {
             applyDraftItems(pendingDraft.value);
             pendingDraft.value = null;
         }
     } catch {
-        clientError.value = 'Gagal memuat setup proses. Coba pilih area lagi.';
+        clientError.value = 'Gagal memuat setup proses. Coba pilih area lain.';
     } finally {
         loadingSetup.value = false;
     }
 }
 
 watch(
-    () => form.area_id,
+    () => [...form.area_ids],
     () => loadSetup(),
 );
 
@@ -507,7 +572,6 @@ async function checkSession() {
                 inspected_date: form.inspected_date,
                 checking_time: form.checking_time,
                 cell_id: form.cell_id,
-                area_id: form.area_id,
             },
         });
 
@@ -516,6 +580,7 @@ async function checkSession() {
         }
 
         sessionExists.value = Boolean(data.exists);
+        existingInspectionId.value = data.inspection_id ?? null;
         sessionMessage.value = data.message ?? '';
 
         return sessionExists.value;
@@ -531,19 +596,15 @@ async function checkSession() {
 }
 
 watch(
-    () => [form.inspected_date, form.checking_time, form.cell_id, form.area_id],
+    () => [form.inspected_date, form.checking_time, form.cell_id],
     () => {
         window.clearTimeout(sessionTimer);
         sessionExists.value = false;
         sessionMessage.value = '';
+        existingInspectionId.value = null;
         sessionRequest += 1;
 
-        if (
-            !form.inspected_date ||
-            !form.checking_time ||
-            !form.cell_id ||
-            !form.area_id
-        ) {
+        if (!form.inspected_date || !form.checking_time || !form.cell_id) {
             return;
         }
 
@@ -558,7 +619,7 @@ function hasDraftContent() {
     if (
         form.checking_time ||
         form.cell_id ||
-        form.area_id ||
+        form.area_ids.length > 0 ||
         form.purchase_order_id ||
         String(form.note ?? '').trim()
     ) {
@@ -610,7 +671,7 @@ function saveDraft() {
                     inspected_date: form.inspected_date,
                     checking_time: form.checking_time,
                     cell_id: form.cell_id,
-                    area_id: form.area_id,
+                    area_ids: [...form.area_ids],
                     purchase_order_id: form.purchase_order_id,
                     note: form.note,
                 },
@@ -688,7 +749,7 @@ function applyDraftItems(draft) {
         });
 
         if (processTotal(index) > 0) {
-            expanded.value[index] = true;
+            expanded.value[processKey(index)] = true;
         }
     });
 
@@ -734,14 +795,25 @@ function restoreDraft(draft) {
         draftNotice.value = `Draft dari tanggal ${formatSessionDate(draftDate)} dipulihkan untuk tanggal hari ini (${formatSessionDate(props.today)}). Tanggal, waktu, cell, area, dan PO sudah dimuat ulang — periksa kembali sebelum menyimpan.`;
     }
 
-    if (!session.area_id) {
+    const draftAreaIds = Array.isArray(session.area_ids)
+        ? session.area_ids
+        : session.area_id
+          ? [session.area_id]
+          : [];
+    const validAreaIds = draftAreaIds
+        .map((id) => Number(id))
+        .filter((id) =>
+            props.areas.some((area) => Number(area.id) === id),
+        );
+
+    if (validAreaIds.length === 0) {
         applyDraftItems(draft);
 
         return;
     }
 
     pendingDraft.value = draft;
-    form.area_id = session.area_id;
+    form.area_ids = validAreaIds;
 }
 
 function handleBeforeUnload(event) {
@@ -761,6 +833,7 @@ function isDraftSession(draft) {
     return Boolean(
         session.checking_time ||
             session.cell_id ||
+            (Array.isArray(session.area_ids) && session.area_ids.length > 0) ||
             session.area_id ||
             session.purchase_order_id ||
             String(session.note ?? '').trim(),
@@ -772,7 +845,7 @@ watch(
         form.inspected_date,
         form.checking_time,
         form.cell_id,
-        form.area_id,
+        form.area_ids,
         form.purchase_order_id,
         form.note,
         form.items,
@@ -835,15 +908,18 @@ async function nextStep() {
             return;
         }
 
-        if (isDoneCombo.value || (await checkSession())) {
+        const exists = await checkSession();
+
+        if (exists || isDoneCombo.value) {
             clientError.value =
-                'Sesi ini sudah diinput untuk tanggal, waktu, cell, dan area yang sama.';
+                sessionMessage.value ||
+                'Sesi ini sudah diinput untuk tanggal, waktu, dan cell yang sama. Buka sesi tersebut untuk menambah area.';
 
             return;
         }
 
         if (processes.value.length === 0) {
-            clientError.value = 'Belum ada proses untuk area ini.';
+            clientError.value = 'Belum ada proses untuk area yang dipilih.';
 
             return;
         }
@@ -866,7 +942,7 @@ async function nextStep() {
         );
 
         if (incomplete >= 0) {
-            expanded.value[incomplete] = true;
+            expanded.value[processKey(incomplete)] = true;
             const defectIndex = firstIncompleteDefect(incomplete);
             const defectName =
                 processes.value[incomplete].defects[defectIndex]?.name ??
@@ -917,8 +993,12 @@ function submit() {
     );
 
     if (incomplete >= 0) {
-        expanded.value[incomplete] = true;
-        clientError.value = `Lengkapi Action Plan dan Root Cause untuk proses ${processes.value[incomplete].name}.`;
+        expanded.value[processKey(incomplete)] = true;
+        const defectIndex = firstIncompleteDefect(incomplete);
+        const defectName =
+            processes.value[incomplete].defects[defectIndex]?.name ??
+            'defect';
+        clientError.value = `Lengkapi Action Plan dan Root Cause untuk defect ${defectName} pada proses ${processes.value[incomplete].name}.`;
         scrollToProcess(incomplete);
 
         return;
@@ -949,12 +1029,16 @@ function submit() {
                 'inspected_date',
                 'checking_time',
                 'cell_id',
-                'area_id',
+                'area_ids',
                 'purchase_order_id',
                 'note',
             ];
+            const hasAreaError = Object.keys(errors).some(
+                (key) => key === 'area_ids' || key.startsWith('area_ids.'),
+            );
 
-            step.value = sessionKeys.some((key) => errors[key]) ? 1 : 2;
+            step.value =
+                hasAreaError || sessionKeys.some((key) => errors[key]) ? 1 : 2;
         },
         onFinish: () => {
             submitting.value = false;
@@ -1118,6 +1202,18 @@ onBeforeUnmount(() => {
                 class="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-red-100"
             >
                 {{ clientError }}
+                <button
+                    v-if="existingInspectionId"
+                    type="button"
+                    class="ml-1 font-semibold underline"
+                    @click="
+                        router.visit(
+                            route('rqc.history.edit', existingInspectionId),
+                        )
+                    "
+                >
+                    Buka sesi
+                </button>
             </div>
 
             <div
@@ -1307,41 +1403,40 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div>
-                        <label
-                            for="rqc-area"
+                        <span
                             class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
                         >
                             Area Kerja
                             <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative mt-2">
-                            <select
-                                id="rqc-area"
-                                v-model="form.area_id"
-                                class="h-12 w-full appearance-none rounded-xl border-slate-200 bg-white pl-3 pr-10 text-base font-medium text-slate-900 focus:border-brand-500 focus:ring-brand-500"
+                        </span>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            <label
+                                v-for="area in areas"
+                                :key="area.id"
+                                class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition"
+                                :class="
+                                    form.area_ids.includes(Number(area.id))
+                                        ? 'border-brand-500 bg-brand-50/70 text-brand-800'
+                                        : 'border-slate-200 bg-white text-slate-700'
+                                "
                             >
-                                <option value="">Pilih area</option>
-                                <option
-                                    v-for="area in areas"
-                                    :key="area.id"
-                                    :value="area.id"
-                                >
-                                    {{ area.name }}
-                                </option>
-                            </select>
-                            <svg
-                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.8"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+                                <input
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                                    :checked="
+                                        form.area_ids.includes(Number(area.id))
+                                    "
+                                    @change="toggleArea(area.id)"
                                 />
-                            </svg>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate font-semibold">
+                                        {{ area.name }}
+                                    </span>
+                                    <span class="block text-[10px] text-slate-500">
+                                        {{ area.processes_count }} proses
+                                    </span>
+                                </span>
+                            </label>
                         </div>
                         <p
                             class="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-slate-500"
@@ -1359,13 +1454,14 @@ onBeforeUnmount(() => {
                                     d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"
                                 />
                             </svg>
-                            Hanya area yang punya setup untuk model ini.
+                            Pilih satu atau beberapa area yang sedang berjalan.
+                            Proses dari semua area terpilih akan dimuat.
                         </p>
                         <p
-                            v-if="form.errors.area_id"
+                            v-if="form.errors.area_ids"
                             class="mt-1.5 text-xs font-medium text-red-600"
                         >
-                            {{ form.errors.area_id }}
+                            {{ form.errors.area_ids }}
                         </p>
                     </div>
 
@@ -1550,6 +1646,12 @@ onBeforeUnmount(() => {
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-1.5">
+                                <span
+                                    class="text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                                >
+                                    {{ process.area_name }}
+                                </span>
+                                <span class="text-slate-300">·</span>
                                 <span
                                     class="text-[10px] font-bold uppercase tracking-wider text-slate-400"
                                 >
@@ -1745,7 +1847,7 @@ onBeforeUnmount(() => {
                             </span>
                             <svg
                                 class="h-4 w-4 text-slate-400 transition"
-                                :class="expanded[index] ? 'rotate-180' : ''"
+                                :class="expanded[process.id] ? 'rotate-180' : ''"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke-width="1.8"
@@ -1761,7 +1863,7 @@ onBeforeUnmount(() => {
                     </button>
 
                     <div
-                        v-if="processTotal(index) > 0 && expanded[index]"
+                        v-if="processTotal(index) > 0 && expanded[process.id]"
                         class="mt-3 space-y-4"
                     >
                         <p
@@ -1979,7 +2081,7 @@ onBeforeUnmount(() => {
                                 Area Produksi
                             </dt>
                             <dd class="mt-1 truncate text-sm font-bold text-slate-900">
-                                {{ selectedArea?.name ?? '—' }}
+                                {{ selectedAreaNames || '—' }}
                             </dd>
                         </div>
                     </dl>
@@ -2094,6 +2196,7 @@ onBeforeUnmount(() => {
                                         </span>
                                     </p>
                                     <p class="mt-0.5 pl-3.5 text-[11px] text-slate-500">
+                                        {{ process.area_name }} ·
                                         {{ process.ctq_type ?? 'CTQ' }} · Qty
                                         check {{ process.qty_check }}
                                     </p>

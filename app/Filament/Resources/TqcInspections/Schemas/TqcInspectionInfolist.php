@@ -52,24 +52,24 @@ class TqcInspectionInfolist
                             ->placeholder('-'),
                     ]),
 
-                    Section::make('Ringkasan')
-                        ->icon('heroicon-o-chart-bar')
-                        ->iconColor('warning')
-                        ->description('Ringkasan defect dan sumber data')
-                        ->columns(1)
-                        ->columnSpan(2)
-                        ->components([
-                            TextEntry::make('defects_count')
-                                ->label('Baris defect')
-                                ->state(fn (TqcInspection $record): int => $record->defects()->count()),
-                            TextEntry::make('defects_qty')
-                                ->label('Total qty defect')
-                                ->badge()
-                                ->color('danger')
-                                ->state(fn (TqcInspection $record): int => (int) $record->defects()->sum('qty')),
-                            TextEntry::make('import.file_name')
-                                ->label('File impor'),
-                        ]),
+                Section::make('Ringkasan')
+                    ->icon('heroicon-o-chart-bar')
+                    ->iconColor('warning')
+                    ->description('Ringkasan defect dan sumber data')
+                    ->columns(1)
+                    ->columnSpan(2)
+                    ->components([
+                        TextEntry::make('defects_count')
+                            ->label('Baris defect')
+                            ->state(fn (TqcInspection $record): int => $record->defects()->count()),
+                        TextEntry::make('defects_qty')
+                            ->label('Total qty defect')
+                            ->badge()
+                            ->color('danger')
+                            ->state(fn (TqcInspection $record): int => (int) $record->defects()->sum('qty')),
+                        TextEntry::make('import.file_name')
+                            ->label('File impor'),
+                    ]),
                 Section::make('Defect')
                     ->icon('heroicon-o-exclamation-triangle')
                     ->description('Informasi defect yang ditemukan pada pemeriksaan')

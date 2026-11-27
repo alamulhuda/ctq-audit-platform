@@ -6,6 +6,7 @@ use App\Models\Model as ProductionModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RqcInspection extends Model
@@ -28,7 +29,6 @@ class RqcInspection extends Model
         'cell_id',
         'model_id',
         'purchase_order_id',
-        'area_id',
         'note',
     ];
 
@@ -79,14 +79,30 @@ class RqcInspection extends Model
         return $this->belongsTo(PurchaseOrder::class);
     }
 
-    public function area(): BelongsTo
+    public function areas(): BelongsToMany
     {
-        return $this->belongsTo(Area::class);
+        return $this->belongsToMany(Area::class, 'rqc_inspection_areas')
+            ->withTimestamps()
+            ->orderBy('areas.name');
     }
 
     public function items(): HasMany
     {
         return $this->hasMany(RqcItem::class);
+    }
+
+    public function scopeForSlot(
+        Builder $query,
+        int $userId,
+        string $inspectedDate,
+        string $checkingTime,
+        int $cellId,
+    ): void {
+        $query
+            ->where('user_id', $userId)
+            ->whereDate('inspected_date', $inspectedDate)
+            ->where('checking_time', $checkingTime)
+            ->where('cell_id', $cellId);
     }
 
     public function scopeForUser(Builder $query, User|int $user): void

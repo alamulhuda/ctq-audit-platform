@@ -14,7 +14,7 @@ class ListModels extends ListRecords
     {
         return [
             CreateAction::make()
-            ->label('Tambah model')
+                ->label('Tambah model')
                 ->icon('heroicon-o-plus'),
         ];
     }

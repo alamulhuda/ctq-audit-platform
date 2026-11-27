@@ -33,7 +33,7 @@ final class MasterDeletion
         ],
         Area::class => [
             'proses model' => ['model_processes', 'area_id'],
-            'sesi RQC' => ['rqc_inspections', 'area_id'],
+            'sesi RQC' => ['rqc_inspection_areas', 'area_id'],
         ],
         Cell::class => [
             'sesi RQC' => ['rqc_inspections', 'cell_id'],

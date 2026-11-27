@@ -14,6 +14,7 @@ use App\Models\RqcInspection;
 use App\Models\RqcItem;
 use App\Models\RqcItemDefect;
 use App\Services\RqcInspectionService;
+use App\Support\RqcSetup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -97,9 +98,18 @@ class RqcInputController extends Controller
 
         $areas = Area::query()
             ->whereIn('id', $processes->pluck('area_id')->unique())
+            ->withCount([
+                'processes' => fn ($query) => $query
+                    ->active()
+                    ->where('model_id', $model->id),
+            ])
             ->orderBy('name')
             ->get(['id', 'name'])
-            ->map(fn (Area $area): array => ['id' => $area->id, 'name' => $area->name]);
+            ->map(fn (Area $area): array => [
+                'id' => $area->id,
+                'name' => $area->name,
+                'processes_count' => (int) $area->processes_count,
+            ]);
 
         $cells = Cell::query()
             ->orderBy('factory')
@@ -126,10 +136,10 @@ class RqcInputController extends Controller
         $doneToday = RqcInspection::query()
             ->forUser($request->user())
             ->whereDate('inspected_date', today())
-            ->get(['inspected_date', 'area_id', 'checking_time', 'cell_id'])
+            ->get(['id', 'inspected_date', 'checking_time', 'cell_id'])
             ->map(fn (RqcInspection $inspection): array => [
+                'id' => $inspection->id,
                 'inspected_date' => $inspection->inspected_date->toDateString(),
-                'area_id' => $inspection->area_id,
                 'checking_time' => $inspection->checking_time,
                 'cell_id' => $inspection->cell_id,
             ]);
@@ -148,26 +158,47 @@ class RqcInputController extends Controller
     }
 
     /**
-     * Proses + defect untuk satu area, dipakai wizard setelah area dipilih.
+     * Proses + defect untuk area yang dipilih, dipakai wizard multi-area.
      */
     public function setup(Request $request, ProductionModel $model): JsonResponse
     {
         abort_if(! $model->is_active, 404, 'Model ini sudah dinonaktifkan.');
         $this->ensureModelIsAssigned($request, $model);
 
-        $areaId = (int) $request->integer('area_id');
+        $validated = $request->validate([
+            'area_ids' => ['required', 'array', 'min:1'],
+            'area_ids.*' => ['integer', 'distinct', 'exists:areas,id'],
+        ]);
 
-        $processes = ModelProcess::query()
+        $areaIds = RqcSetup::normalizeAreaIds($validated['area_ids']);
+        $setupAreaIds = ModelProcess::query()
             ->active()
             ->where('model_id', $model->id)
-            ->where('area_id', $areaId)
-            ->with(['defects' => fn ($query) => $query->active(), 'ctqType'])
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get()
+            ->whereIn('area_id', $areaIds)
+            ->distinct()
+            ->pluck('area_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+        $withoutSetup = array_values(array_diff($areaIds, $setupAreaIds));
+
+        if ($withoutSetup !== []) {
+            $names = Area::query()
+                ->whereIn('id', $withoutSetup)
+                ->orderBy('name')
+                ->pluck('name')
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'area_ids' => "Area berikut belum punya proses aktif: {$names}.",
+            ]);
+        }
+
+        $processes = RqcSetup::processes((int) $model->id, $areaIds)
             ->map(fn (ModelProcess $process): array => [
                 'id' => $process->id,
                 'name' => $process->name,
+                'area_id' => (int) $process->area_id,
+                'area_name' => $process->area?->name,
                 'ctq_type' => $process->ctqType?->name,
                 'qty_check' => (int) $process->qty_check_default,
                 'is_usp' => (bool) $process->is_usp,
@@ -175,7 +206,8 @@ class RqcInputController extends Controller
                     'id' => $defect->id,
                     'name' => $defect->name,
                 ])->values(),
-            ]);
+            ])
+            ->values();
 
         return response()->json(['processes' => $processes]);
     }
@@ -189,21 +221,33 @@ class RqcInputController extends Controller
             'inspected_date' => ['required', 'date'],
             'checking_time' => ['required', 'string'],
             'cell_id' => ['required', 'integer'],
-            'area_id' => ['required', 'integer'],
         ]);
 
-        $exists = RqcInspection::query()
+        $inspection = RqcInspection::query()
             ->forUser($request->user())
-            ->whereDate('inspected_date', $validated['inspected_date'])
-            ->where('checking_time', $validated['checking_time'])
-            ->where('cell_id', $validated['cell_id'])
-            ->where('area_id', $validated['area_id'])
-            ->exists();
+            ->forSlot(
+                (int) $request->user()->getKey(),
+                (string) $validated['inspected_date'],
+                (string) $validated['checking_time'],
+                (int) $validated['cell_id'],
+            )
+            ->with('areas:id,name')
+            ->first();
 
         return response()->json([
-            'exists' => $exists,
-            'message' => $exists
-                ? 'Sesi ini sudah diinput. Pilih waktu, cell, atau area lain.'
+            'exists' => $inspection !== null,
+            'inspection_id' => $inspection?->id,
+            'areas' => $inspection
+                ? $inspection->areas
+                    ->map(fn (Area $area): array => [
+                        'id' => $area->id,
+                        'name' => $area->name,
+                    ])
+                    ->values()
+                    ->all()
+                : [],
+            'message' => $inspection
+                ? 'Sesi ini sudah diinput untuk tanggal, waktu, dan cell yang sama. Buka sesi tersebut untuk menambah area.'
                 : null,
         ]);
     }
@@ -299,7 +343,7 @@ class RqcInputController extends Controller
             ->when($period === 'date', fn ($query) => $query->whereDate('inspected_date', $date))
             ->with([
                 'model:id,name',
-                'area:id,name',
+                'areas:id,name',
                 'cell:id,name',
                 'purchaseOrder:id,po_number,article',
                 'items:id,rqc_inspection_id,qty_check,qty_defect',
@@ -314,7 +358,7 @@ class RqcInputController extends Controller
                 'inspected_date' => $inspection->inspected_date->toDateString(),
                 'checking_time' => $inspection->checking_time,
                 'model' => $inspection->model?->name,
-                'area' => $inspection->area?->name,
+                'areas' => $inspection->areas->pluck('name')->values()->all(),
                 'cell' => $inspection->cell?->name,
                 'po_number' => $inspection->purchaseOrder?->po_number,
                 'article' => $inspection->purchaseOrder?->article,
@@ -342,12 +386,13 @@ class RqcInputController extends Controller
 
         $inspection->load([
             'model:id,name',
-            'area:id,name',
+            'areas:id,name',
             'cell:id,name',
             'purchaseOrder:id,po_number,article',
             'items' => fn ($query) => $query
                 ->with([
-                    'process:id,name,is_usp',
+                    'process:id,name,is_usp,area_id',
+                    'process.area:id,name',
                     'ctqType:id,name',
                     'defects.processDefect:id,name',
                 ])
@@ -360,7 +405,10 @@ class RqcInputController extends Controller
                 'inspected_date' => $inspection->inspected_date->toDateString(),
                 'checking_time' => $inspection->checking_time,
                 'model' => $inspection->model?->name,
-                'area' => $inspection->area?->name,
+                'areas' => $inspection->areas
+                    ->map(fn (Area $area): array => ['id' => $area->id, 'name' => $area->name])
+                    ->values()
+                    ->all(),
                 'cell' => $inspection->cell?->name,
                 'po_number' => $inspection->purchaseOrder?->po_number,
                 'article' => $inspection->purchaseOrder?->article,
@@ -371,6 +419,8 @@ class RqcInputController extends Controller
                 'items' => $inspection->items->map(fn ($item): array => [
                     'id' => $item->id,
                     'process' => $item->process?->name,
+                    'area_id' => (int) $item->process?->area_id,
+                    'area_name' => $item->process?->area?->name,
                     'is_usp' => (bool) $item->process?->is_usp,
                     'ctq_type' => $item->ctqType?->name,
                     'qty_check' => (int) $item->qty_check,
@@ -402,8 +452,8 @@ class RqcInputController extends Controller
     }
 
     /**
-     * Form koreksi sesi milik roving. Header sesi dikunci, hanya item
-     * (defect, foto, tindakan) yang bisa diubah.
+     * Form koreksi sesi milik roving. Tanggal dan model dikunci; checking
+     * time, cell, PO, area, dan item bisa diubah.
      */
     public function edit(Request $request, RqcInspection $inspection): Response
     {
@@ -411,18 +461,29 @@ class RqcInputController extends Controller
 
         $inspection->load([
             'model:id,name',
-            'area:id,name',
+            'areas:id,name',
             'cell:id,name',
             'purchaseOrder:id,po_number,article',
             'items' => fn ($query) => $query
                 ->with([
-                    'process:id,name,is_usp',
+                    'process:id,name,is_usp,area_id',
+                    'process.area:id,name',
                     'process.defects',
                     'ctqType:id,name',
                     'defects.processDefect:id,name',
                 ])
                 ->orderBy('id'),
         ]);
+
+        $selectedAreaIds = $inspection->areas
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+        $availableAreas = RqcSetup::areas((int) $inspection->model_id, $selectedAreaIds);
+        $availableProcesses = RqcSetup::processes(
+            (int) $inspection->model_id,
+            $availableAreas->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(),
+        )->groupBy('area_id');
 
         $cells = Cell::query()
             ->orderBy('factory')
@@ -457,7 +518,40 @@ class RqcInputController extends Controller
                 'cell_id' => $inspection->cell_id,
                 'purchase_order_id' => $inspection->purchase_order_id,
                 'model' => $inspection->model?->name,
-                'area' => $inspection->area?->name,
+                'area_ids' => $selectedAreaIds,
+                'areas' => $inspection->areas
+                    ->map(fn (Area $area): array => ['id' => $area->id, 'name' => $area->name])
+                    ->values()
+                    ->all(),
+                'available_areas' => $availableAreas
+                    ->map(fn (Area $area): array => [
+                        'id' => $area->id,
+                        'name' => $area->name,
+                        'processes_count' => $availableProcesses->get($area->id, collect())->count(),
+                        'selected' => in_array((int) $area->id, $selectedAreaIds, true),
+                        'processes' => $availableProcesses
+                            ->get($area->id, collect())
+                            ->map(fn (ModelProcess $process): array => [
+                                'id' => $process->id,
+                                'name' => $process->name,
+                                'area_id' => (int) $process->area_id,
+                                'area_name' => $process->area?->name,
+                                'ctq_type' => $process->ctqType?->name,
+                                'qty_check' => (int) $process->qty_check_default,
+                                'is_usp' => (bool) $process->is_usp,
+                                'defects' => $process->defects
+                                    ->map(fn ($defect): array => [
+                                        'id' => $defect->id,
+                                        'name' => $defect->name,
+                                    ])
+                                    ->values()
+                                    ->all(),
+                            ])
+                            ->values()
+                            ->all(),
+                    ])
+                    ->values()
+                    ->all(),
                 'cell' => $inspection->cell?->name,
                 'po_number' => $inspection->purchaseOrder?->po_number,
                 'article' => $inspection->purchaseOrder?->article,
@@ -470,6 +564,8 @@ class RqcInputController extends Controller
                     'id' => $item->id,
                     'model_process_id' => $item->model_process_id,
                     'process' => $item->process?->name,
+                    'area_id' => (int) $item->process?->area_id,
+                    'area_name' => $item->process?->area?->name,
                     'is_usp' => (bool) $item->process?->is_usp,
                     'ctq_type' => $item->ctqType?->name,
                     'qty_check' => (int) $item->qty_check,
@@ -492,23 +588,10 @@ class RqcInputController extends Controller
     ): RedirectResponse {
         $this->ensureOwnInspection($request, $inspection);
 
-        $inspection->load('items.defects');
-
         $data = $request->validated();
 
         $data['items'] = collect($data['items'])
-            ->map(function (array $item) use ($inspection): array {
-                $current = $inspection->items->firstWhere(
-                    'model_process_id',
-                    (int) $item['model_process_id'],
-                );
-
-                if (! $current) {
-                    throw ValidationException::withMessages([
-                        'items' => 'Proses tidak berasal dari sesi ini.',
-                    ]);
-                }
-
+            ->map(function (array $item): array {
                 $item['defects'] = collect($item['defects'] ?? [])
                     ->map(function (array $defect): array {
                         foreach ([

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\RqcInspections\Tables;
 
 use App\Enums\UserRole;
 use App\Filament\Resources\RqcInspections\RqcInspectionResource;
+use App\Models\Area;
 use App\Models\RqcInspection;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -40,10 +41,12 @@ class RqcInspectionsTable
                     ->tooltip(fn (RqcInspection $record): string => $record->model?->name ?? '')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('area.name')
+                TextColumn::make('areas.name')
                     ->label('Area')
-                    ->searchable()
-                    ->sortable(),
+                    ->state(fn (RqcInspection $record): string => $record->areas->pluck('name')->implode(', '))
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->whereHas('areas', fn (Builder $query): Builder => $query->where('name', 'like', "%{$search}%")))
+                    ->toggleable(),
                 TextColumn::make('purchaseOrder.po_number')
                     ->label('PO')
                     ->searchable()
@@ -97,11 +100,16 @@ class RqcInspectionsTable
                     ->relationship('model', 'name')
                     ->searchable()
                     ->preload(),
-                SelectFilter::make('area_id')
+                SelectFilter::make('area_ids')
                     ->label('Area')
-                    ->relationship('area', 'name')
-                    ->searchable()
-                    ->preload(),
+                    ->options(fn (): array => Area::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->multiple()
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when(
+                            $data['values'] ?? [],
+                            fn (Builder $query, array $areaIds): Builder => $query
+                                ->whereHas('areas', fn (Builder $query): Builder => $query->whereIn('areas.id', $areaIds)),
+                        )),
                 SelectFilter::make('user_id')
                     ->label('Roving')
                     ->relationship(

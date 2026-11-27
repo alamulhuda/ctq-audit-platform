@@ -37,7 +37,7 @@ class RqcInspectionService
             // Dua tab / dua perangkat submit sesi yang sama hampir bersamaan.
             // Cek exists() di atas bisa lolos, unique index yang menahan.
             throw ValidationException::withMessages([
-                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, cell, dan area yang sama.",
+                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, dan cell yang sama.",
             ]);
         }
     }
@@ -67,9 +67,9 @@ class RqcInspectionService
     }
 
     /**
-     * Koreksi sesi RQC. Admin boleh mengubah header sesi (kecuali model dan
-     * area) beserta qty/catatan. Roving boleh mengoreksi sesinya sendiri:
-     * checking time, cell, PO, dan item (qty defect, foto, tindakan).
+     * Koreksi sesi RQC. Admin boleh mengubah header sesi (kecuali model)
+     * beserta qty/catatan. Roving boleh mengoreksi sesinya sendiri:
+     * checking time, cell, PO, area, dan item.
      *
      * @param  array<string, mixed>  $data
      */
@@ -94,21 +94,31 @@ class RqcInspectionService
                     $this->updateRovingHeader($inspection, $data);
                 }
 
+                $currentAreaIds = $inspection->areas()->pluck('areas.id')->all();
+                $areaChanges = $this->syncAreas(
+                    $inspection,
+                    $data['area_ids'] ?? $currentAreaIds,
+                    $currentAreaIds,
+                );
+
                 $this->updateItems($inspection, $data);
 
                 activity('rqc')
                     ->performedOn($inspection)
                     ->causedBy($actor)
-                    ->withProperties(['changes' => $inspection->getChanges()])
+                    ->withProperties([
+                        'changes' => $inspection->getChanges(),
+                        'areas' => $areaChanges,
+                    ])
                     ->log($isAdmin ? 'Koreksi RQC' : 'Koreksi RQC oleh roving');
 
-                return $inspection->load('items.defects');
+                return $inspection->load(['items.defects', 'areas']);
             });
         } catch (UniqueConstraintViolationException) {
             $name = $inspection->user?->name ?? 'roving';
 
             throw ValidationException::withMessages([
-                'inspected_date' => "Sesi ini sudah diinput untuk {$name} pada tanggal, waktu, cell, dan area yang sama.",
+                'inspected_date' => "Sesi ini sudah diinput untuk {$name} pada tanggal, waktu, dan cell yang sama.",
             ]);
         }
     }
@@ -170,12 +180,6 @@ class RqcInspectionService
             ]);
         }
 
-        if ((int) ($data['area_id'] ?? 0) !== (int) $inspection->area_id) {
-            throw ValidationException::withMessages([
-                'area_id' => 'Area tidak bisa diubah saat koreksi karena menentukan snapshot proses.',
-            ]);
-        }
-
         if ((int) $purchaseOrder->model_id !== (int) $inspection->model_id) {
             throw ValidationException::withMessages([
                 'purchase_order_id' => 'PO tidak sesuai dengan model sesi ini.',
@@ -194,16 +198,17 @@ class RqcInspectionService
 
         $duplicate = RqcInspection::query()
             ->whereKeyNot($inspection->getKey())
-            ->where('user_id', $inspector->getKey())
-            ->whereDate('inspected_date', $inspectedDate)
-            ->where('checking_time', $checkingTime)
-            ->where('cell_id', $data['cell_id'] ?? null)
-            ->where('area_id', $inspection->area_id)
+            ->forSlot(
+                (int) $inspector->getKey(),
+                $inspectedDate,
+                $checkingTime,
+                (int) ($data['cell_id'] ?? 0),
+            )
             ->exists();
 
         if ($duplicate) {
             throw ValidationException::withMessages([
-                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, cell, dan area yang sama.",
+                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, dan cell yang sama.",
             ]);
         }
 
@@ -218,9 +223,8 @@ class RqcInspectionService
     }
 
     /**
-     * Koreksi header oleh roving pemilik sesi: hanya checking time, cell, dan PO.
-     * Tanggal, model, dan area tetap terkunci agar periode laporan dan
-     * snapshot setup tidak berubah.
+     * Koreksi header oleh roving pemilik sesi: checking time, cell, PO, dan
+     * area. Tanggal dan model tetap terkunci.
      *
      * @param  array<string, mixed>  $data
      */
@@ -260,16 +264,17 @@ class RqcInspectionService
 
         $duplicate = RqcInspection::query()
             ->whereKeyNot($inspection->getKey())
-            ->where('user_id', $inspection->user_id)
-            ->whereDate('inspected_date', $inspection->inspected_date)
-            ->where('checking_time', $checkingTime)
-            ->where('cell_id', $cellId)
-            ->where('area_id', $inspection->area_id)
+            ->forSlot(
+                (int) $inspection->user_id,
+                $inspection->inspected_date->toDateString(),
+                $checkingTime,
+                $cellId,
+            )
             ->exists();
 
         if ($duplicate) {
             throw ValidationException::withMessages([
-                'checking_time' => 'Sesi lain dengan tanggal, waktu, cell, dan area yang sama sudah ada.',
+                'checking_time' => 'Sesi lain dengan tanggal, waktu, dan cell yang sama sudah ada.',
             ]);
         }
 
@@ -295,6 +300,21 @@ class RqcInspectionService
         $items = $inspection->items()
             ->with(['defects.processDefect', 'process.defects'])
             ->get();
+
+        $allowedProcessIds = $items
+            ->pluck('model_process_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+        $unknownProcessIds = $submittedItems
+            ->keys()
+            ->map(fn (mixed $id): int => (int) $id)
+            ->diff($allowedProcessIds);
+
+        if ($unknownProcessIds->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'items' => 'Proses tidak termasuk area yang dipilih pada sesi ini.',
+            ]);
+        }
 
         foreach ($items as $item) {
             $submittedItem = $submittedItems->get((int) $item->model_process_id);
@@ -379,6 +399,13 @@ class RqcInspectionService
      */
     protected function persist(array $data, User $actor, User $inspector): RqcInspection
     {
+        if (app()->runningUnitTests()) {
+            file_put_contents('/tmp/create-data.log', json_encode([
+                'area_ids' => $data['area_ids'] ?? null,
+                'items' => $data['items'] ?? null,
+            ]).PHP_EOL, FILE_APPEND);
+        }
+
         $purchaseOrder = PurchaseOrder::query()->find($data['purchase_order_id'] ?? null);
 
         if (! $purchaseOrder) {
@@ -407,13 +434,10 @@ class RqcInspectionService
             ]);
         }
 
-        $areaId = (int) ($data['area_id'] ?? 0);
-
-        if (! Area::query()->whereKey($areaId)->exists()) {
-            throw ValidationException::withMessages([
-                'area_id' => 'Area tidak ditemukan.',
-            ]);
-        }
+        $areaIds = $this->resolveAreaIds(
+            $data['area_ids'] ?? null,
+            (int) $purchaseOrder->model_id,
+        );
 
         $checkingTime = (string) ($data['checking_time'] ?? '');
 
@@ -426,24 +450,25 @@ class RqcInspectionService
         $inspectedDate = CarbonImmutable::parse($data['inspected_date'] ?? 'today')->toDateString();
 
         $duplicate = RqcInspection::query()
-            ->where('user_id', $inspector->getKey())
-            ->whereDate('inspected_date', $inspectedDate)
-            ->where('checking_time', $checkingTime)
-            ->where('cell_id', $data['cell_id'] ?? null)
-            ->where('area_id', $areaId)
+            ->forSlot(
+                (int) $inspector->getKey(),
+                $inspectedDate,
+                $checkingTime,
+                (int) ($data['cell_id'] ?? 0),
+            )
             ->exists();
 
         if ($duplicate) {
             throw ValidationException::withMessages([
-                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, cell, dan area yang sama.",
+                'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, dan cell yang sama.",
             ]);
         }
 
-        $processes = RqcSetup::processes((int) $purchaseOrder->model_id, $areaId);
+        $processes = RqcSetup::processes((int) $purchaseOrder->model_id, $areaIds);
 
         if ($processes->isEmpty()) {
             throw ValidationException::withMessages([
-                'area_id' => 'Setup CTQ untuk model dan area ini belum tersedia.',
+                'area_ids' => 'Setup CTQ untuk area yang dipilih belum tersedia.',
             ]);
         }
 
@@ -455,7 +480,7 @@ class RqcInspectionService
 
         if ($unknownProcessIds->isNotEmpty()) {
             throw ValidationException::withMessages([
-                'items' => 'Proses tidak sesuai dengan model dan area sesi ini.',
+                'items' => 'Proses tidak sesuai dengan model dan area yang dipilih.',
             ]);
         }
 
@@ -493,9 +518,10 @@ class RqcInspectionService
             'cell_id' => $data['cell_id'],
             'model_id' => $purchaseOrder->model_id,
             'purchase_order_id' => $purchaseOrder->getKey(),
-            'area_id' => $areaId,
             'note' => $data['note'] ?? null,
         ]);
+
+        $inspection->areas()->sync($areaIds);
 
         foreach ($processes as $process) {
             $submittedItem = $submittedItems->get($process->getKey(), []);
@@ -552,7 +578,132 @@ class RqcInspectionService
             $item->recalculateQtyDefect();
         }
 
-        return $inspection->load('items.defects');
+        return $inspection->load(['items.defects', 'areas']);
+    }
+
+    /**
+     * @param  array<int|string>|int|null  $areaIds
+     * @param  array<int|string>  $allowedExisting
+     * @return array<int>
+     */
+    protected function resolveAreaIds(mixed $areaIds, int $modelId, array $allowedExisting = []): array
+    {
+        $ids = RqcSetup::normalizeAreaIds(
+            is_array($areaIds) ? $areaIds : ($areaIds === null ? [] : [$areaIds]),
+        );
+
+        if ($ids === []) {
+            throw ValidationException::withMessages([
+                'area_ids' => 'Pilih minimal satu area.',
+            ]);
+        }
+
+        $foundIds = Area::query()
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        $unknownIds = array_values(array_diff($ids, $foundIds));
+
+        if ($unknownIds !== []) {
+            throw ValidationException::withMessages([
+                'area_ids' => 'Area tidak ditemukan.',
+            ]);
+        }
+
+        $existingIds = RqcSetup::normalizeAreaIds($allowedExisting);
+        $newIds = array_values(array_diff($ids, $existingIds));
+
+        if ($newIds !== []) {
+            $setupIds = ModelProcess::query()
+                ->active()
+                ->where('model_id', $modelId)
+                ->whereIn('area_id', $newIds)
+                ->distinct()
+                ->pluck('area_id')
+                ->map(fn (mixed $id): int => (int) $id)
+                ->all();
+
+            $withoutSetup = array_values(array_diff($newIds, $setupIds));
+
+            if ($withoutSetup !== []) {
+                $names = Area::query()
+                    ->whereIn('id', $withoutSetup)
+                    ->orderBy('name')
+                    ->pluck('name')
+                    ->implode(', ');
+
+                throw ValidationException::withMessages([
+                    'area_ids' => "Area berikut belum punya proses aktif: {$names}.",
+                ]);
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param  array<int|string>  $currentAreaIds
+     * @return array{added: array<int, string>, removed: array<int, string>, sample_before: int, sample_after: int}
+     */
+    protected function syncAreas(RqcInspection $inspection, mixed $areaIds, array $currentAreaIds): array
+    {
+        $requested = $this->resolveAreaIds(
+            $areaIds,
+            (int) $inspection->model_id,
+            $currentAreaIds,
+        );
+        $current = RqcSetup::normalizeAreaIds($currentAreaIds);
+        $added = array_values(array_diff($requested, $current));
+        $removed = array_values(array_diff($current, $requested));
+        $sampleBefore = (int) $inspection->items()->sum('qty_check');
+
+        if ($removed !== []) {
+            $processIds = ModelProcess::query()
+                ->whereIn('area_id', $removed)
+                ->pluck('id');
+
+            if ($processIds->isNotEmpty()) {
+                $inspection->items()
+                    ->whereIn('model_process_id', $processIds)
+                    ->delete();
+            }
+        }
+
+        if ($added !== []) {
+            foreach (RqcSetup::processes((int) $inspection->model_id, $added) as $process) {
+                $inspection->items()->firstOrCreate(
+                    ['model_process_id' => $process->getKey()],
+                    [
+                        'ctq_type_id' => $process->ctq_type_id,
+                        'qty_check' => $process->qty_check_default,
+                        'qty_defect' => 0,
+                        ...$this->mirrorItemDetails(null),
+                    ],
+                );
+            }
+        }
+
+        $inspection->areas()->sync($requested);
+        $inspection->load('items');
+        $sampleAfter = (int) $inspection->items->sum('qty_check');
+        $names = Area::query()
+            ->whereIn('id', array_merge($added, $removed))
+            ->pluck('name', 'id');
+
+        return [
+            'added' => collect($added)
+                ->map(fn (int $id): string => $names[$id] ?? (string) $id)
+                ->values()
+                ->all(),
+            'removed' => collect($removed)
+                ->map(fn (int $id): string => $names[$id] ?? (string) $id)
+                ->values()
+                ->all(),
+            'sample_before' => $sampleBefore,
+            'sample_after' => $sampleAfter,
+        ];
     }
 
     /**
@@ -563,7 +714,44 @@ class RqcInspectionService
     {
         return collect($items)
             ->filter(fn (mixed $item): bool => is_array($item) && filled($item['model_process_id'] ?? null))
+            ->groupBy(fn (array $item): int => (int) $item['model_process_id'])
+            ->map(fn (Collection $group): array => $group
+                ->sortByDesc(fn (array $item): int => $this->submittedItemWeight($item))
+                ->first())
             ->keyBy(fn (array $item): int => (int) $item['model_process_id']);
+    }
+
+    /**
+     * Kalau form mengirim item ganda untuk proses yang sama (mis. sisa state
+     * default ditambah item yang sudah diisi), pilih yang paling berisi.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    protected function submittedItemWeight(array $item): int
+    {
+        $weight = 0;
+
+        foreach ($item['defects'] ?? [] as $defect) {
+            if (! is_array($defect)) {
+                continue;
+            }
+
+            $weight += (int) ($defect['qty'] ?? 0);
+
+            foreach (['action_plan', 'root_cause', 'corrective', 'stop_line_duration', 'photo', 'photo_action_plan'] as $key) {
+                if (filled($defect[$key] ?? null)) {
+                    $weight++;
+                }
+            }
+        }
+
+        foreach (['action_plan', 'root_cause', 'corrective', 'stop_line_duration', 'photo', 'photo_action_plan'] as $key) {
+            if (filled($item[$key] ?? null)) {
+                $weight++;
+            }
+        }
+
+        return $weight;
     }
 
     /**

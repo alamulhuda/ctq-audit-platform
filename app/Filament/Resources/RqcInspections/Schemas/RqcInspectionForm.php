@@ -124,8 +124,9 @@ class RqcInspectionForm
                             ->dehydrated()
                             ->helperText(fn (Get $get): string => blank($get('user_id'))
                                 ? 'Pilih roving terlebih dahulu. Hanya model yang ditugaskan ke roving itu yang muncul.'
-                                : 'Hanya model yang ditugaskan ke roving ini. Model dan area dikunci saat koreksi.')
+                                : 'Hanya model yang ditugaskan ke roving ini. Model dikunci saat koreksi.')
                             ->afterStateUpdated(function (Set $set): void {
+                                $set('area_ids', []);
                                 $set('purchase_order_id', null);
                                 $set('items', []);
                             }),
@@ -157,9 +158,10 @@ class RqcInspectionForm
                                     return;
                                 }
 
-                                $set('items', RqcSetup::formItems(
+                                $set('items', RqcSetup::mergeFormItems(
+                                    $get('items') ?? [],
                                     $get('model_id') ? (int) $get('model_id') : null,
-                                    $get('area_id') ? (int) $get('area_id') : null,
+                                    $get('area_ids') ?? [],
                                 ));
                             }),
                         Placeholder::make('article')
@@ -172,28 +174,36 @@ class RqcInspectionForm
                             ->content(fn (Get $get): string => (string) (PurchaseOrder::query()
                                 ->find($get('purchase_order_id'))
                                 ?->qty_order ?? '-')),
-                        Select::make('area_id')
+                        Select::make('area_ids')
                             ->label('Area')
-                            ->relationship('area', 'name')
+                            ->multiple()
+                            ->options(fn (Get $get, ?RqcInspection $record): array => self::areaOptions(
+                                $get('model_id') ? (int) $get('model_id') : null,
+                                $record,
+                            ))
                             ->searchable()
                             ->preload()
                             ->required()
                             ->live()
-                            ->disabledOn('edit')
-                            ->dehydrated()
-                            ->afterStateUpdated(fn (Get $get, Set $set, ?RqcInspection $record) => $record === null
-                                ? $set('items', RqcSetup::formItems(
-                                    $get('model_id') ? (int) $get('model_id') : null,
-                                    $get('area_id') ? (int) $get('area_id') : null,
-                                ))
-                                : null),
+                            ->helperText('Satu sesi boleh mencakup beberapa area. Area bisa ditambah atau dihapus saat koreksi.')
+                            ->afterStateUpdated(function (Get $get, Set $set, ?RqcInspection $record): void {
+                                if ($record !== null && blank($get('items'))) {
+                                    return;
+                                }
+
+                                $set('items', RqcSetup::mergeFormItems(
+                                    $get('items') ?? [],
+                                    $get('model_id') ? (int) $get('model_id') : $record?->model_id,
+                                    $get('area_ids') ?? [],
+                                ));
+                            }),
                         Textarea::make('note')
                             ->label('Catatan')
                             ->rows(2)
                             ->columnSpanFull(),
                     ]),
                 Section::make('Proses dan defect')
-                    ->description('Pilih PO dan area untuk memuat proses dari setup CTQ. Setiap proses memakai qty check dari setup; total sampel sesi mengikuti jumlah qty check seluruh proses.')
+                    ->description('Pilih PO dan satu atau beberapa area untuk memuat proses dari setup CTQ. Setiap proses memakai qty check dari setup; total sampel sesi mengikuti jumlah qty check seluruh proses dari area yang dipilih.')
                     ->columnSpanFull()
                     ->components([
                         Placeholder::make('session_sample')
@@ -209,9 +219,14 @@ class RqcInspectionForm
                             ->reorderable(false)
                             ->collapsible()
                             ->itemLabel(function (Get $get): string {
-                                $process = ModelProcess::query()->find($get('model_process_id'));
+                                $process = ModelProcess::query()
+                                    ->with('area:id,name')
+                                    ->find($get('model_process_id'));
+                                $name = ($process?->name ?? 'Proses').($process?->is_usp ? ' · USP' : '');
 
-                                return ($process?->name ?? 'Proses').($process?->is_usp ? ' · USP' : '');
+                                return $process?->area?->name
+                                    ? "{$process->area->name} · {$name}"
+                                    : $name;
                             })
                             ->schema([
                                 Hidden::make('model_process_id'),
@@ -316,6 +331,26 @@ class RqcInspectionForm
                             ->visible(fn (Get $get): bool => blank($get('model_id')) || blank($get('area_id'))),
                     ]),
             ]);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected static function areaOptions(?int $modelId, ?RqcInspection $record = null): array
+    {
+        $modelId ??= $record?->model_id;
+
+        if (! $modelId) {
+            return [];
+        }
+
+        $selectedIds = $record
+            ? $record->areas()->pluck('areas.id')->all()
+            : [];
+
+        return RqcSetup::areas((int) $modelId, $selectedIds)
+            ->mapWithKeys(fn ($area): array => [$area->id => $area->name])
+            ->all();
     }
 
     /**

@@ -38,7 +38,9 @@ class RqcInspectionInfolist
                             ->formatStateUsing(fn (?string $state): string => RqcInspection::checkingTimeOptions()[$state] ?? '-'),
                         TextEntry::make('cell.name')->label('Cell'),
                         TextEntry::make('model.name')->label('Model'),
-                        TextEntry::make('area.name')->label('Area'),
+                        TextEntry::make('areas.name')
+                            ->label('Area')
+                            ->state(fn (RqcInspection $record): string => $record->areas->pluck('name')->implode(', ')),
                         TextEntry::make('purchaseOrder.po_number')->label('PO'),
                         TextEntry::make('purchaseOrder.article')->label('Article'),
                         TextEntry::make('purchaseOrder.qty_order')->label('Qty order'),

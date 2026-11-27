@@ -44,6 +44,6 @@ class TqcImportInfolist
                             ->placeholder('Tidak ada baris gagal.'),
                     ]),
             ]);
-            
+
     }
 }
