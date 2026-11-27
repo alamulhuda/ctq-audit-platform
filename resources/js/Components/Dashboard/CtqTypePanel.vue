@@ -25,7 +25,7 @@ function select(typeId) {
             v-for="type in types"
             :key="type.id"
             type="button"
-            class="w-full break-words rounded-md px-1.5 py-2 text-center text-[9px] font-black uppercase leading-tight tracking-wide shadow-sm transition"
+            class="w-full break-words rounded-md px-1.5 py-2 text-center text-[14px] font-black uppercase leading-tight tracking-wide shadow-sm transition"
             :class="
                 Number(filters.ctq_type_id) === type.id
                     ? 'bg-[#22c55e] text-white'

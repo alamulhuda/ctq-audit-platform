@@ -65,7 +65,7 @@ const option = computed(() => {
             max: Math.ceil(max * 1.15 * 10) / 10,
             axisLabel: {
                 color: '#475569',
-                fontSize: 10,
+                fontSize: 11,
                 formatter: '{value}%',
             },
             splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -83,7 +83,7 @@ const option = computed(() => {
                     show: true,
                     position: 'top',
                     color: '#7f1d1d',
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: 700,
                     formatter: (params) =>
                         params.value === null
@@ -96,7 +96,7 @@ const option = computed(() => {
                     lineStyle: { color: '#dc2626', type: 'dashed', width: 1.5 },
                     label: {
                         color: '#dc2626',
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 700,
                         formatter: `WEEKLY DEFECT LIMIT >${thresholdPercent}%`,
                         position: 'insideEndTop',

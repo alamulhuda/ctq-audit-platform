@@ -9,7 +9,7 @@
                 class="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"
             />
             <h1
-                class="flex-1 text-center text-2xl font-black uppercase tracking-wide text-white drop-shadow sm:text-3xl lg:text-4xl"
+                class="flex-1 text-center text-2xl font-black uppercase tracking-wide text-white drop-shadow sm:text-4xl lg:text-5xl"
             >
                 CTQ Audit Dashboard
             </h1>

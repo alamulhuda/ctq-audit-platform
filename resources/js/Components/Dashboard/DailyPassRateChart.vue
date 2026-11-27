@@ -9,10 +9,16 @@ const props = defineProps({
     threshold: { type: Number, default: 0.2 },
 });
 
-const hasData = computed(() => props.series.some((row) => row.combined_sample > 0));
+// Hanya tanggal yang punya sampel RQC atau TQC yang ditampilkan. Tanggal
+// tanpa produksi tidak boleh menjadi titik 0% karena mengubah tren.
+const visibleRows = computed(() =>
+    props.series.filter((row) => Number(row.combined_sample ?? 0) > 0),
+);
+
+const hasData = computed(() => visibleRows.value.length > 0);
 
 const option = computed(() => {
-    const rows = props.series;
+    const rows = visibleRows.value;
     const labels = rows.map((row) => `${row.label}\n${row.year}`);
     const passRate = rows.map((row) =>
         row.combined_pass_rate === null
@@ -69,7 +75,7 @@ const option = computed(() => {
             axisLine: { lineStyle: { color: '#cbd5e1' } },
             axisLabel: {
                 color: '#475569',
-                fontSize: 10,
+                fontSize: 11,
                 interval: 'auto',
                 rotate: rows.length > 15 ? 45 : 0,
             },
@@ -78,12 +84,12 @@ const option = computed(() => {
             {
                 type: 'value',
                 name: 'PASS RATE',
-                nameTextStyle: { color: '#475569', fontSize: 10, align: 'left' },
+                nameTextStyle: { color: '#475569', fontSize: 11, align: 'left' },
                 min: 0,
                 max: 100,
                 axisLabel: {
                     color: '#475569',
-                    fontSize: 10,
+                    fontSize: 11,
                     formatter: '{value}%',
                 },
                 splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -91,12 +97,12 @@ const option = computed(() => {
             {
                 type: 'value',
                 name: 'AVG DEFECT R..',
-                nameTextStyle: { color: '#475569', fontSize: 10, align: 'right' },
+                nameTextStyle: { color: '#475569', fontSize: 11, align: 'right' },
                 min: 0,
                 max: rightMax,
                 axisLabel: {
                     color: '#475569',
-                    fontSize: 10,
+                    fontSize: 11,
                     formatter: '{value}%',
                 },
                 splitLine: { show: false },
@@ -117,7 +123,7 @@ const option = computed(() => {
                     show: rows.length <= 20,
                     position: 'top',
                     color: '#1d4ed8',
-                    fontSize: 9,
+                    fontSize: 11,
                     formatter: (params) =>
                         params.value === null
                             ? ''
@@ -138,7 +144,7 @@ const option = computed(() => {
                     show: rows.length <= 20,
                     position: 'top',
                     color: '#b45309',
-                    fontSize: 9,
+                    fontSize: 11,
                     formatter: (params) =>
                         params.value === null
                             ? ''
@@ -159,7 +165,7 @@ const option = computed(() => {
                     show: rows.length <= 20,
                     position: 'top',
                     color: '#991b1b',
-                    fontSize: 9,
+                    fontSize: 11,
                     formatter: (params) =>
                         params.value === null
                             ? ''
@@ -171,7 +177,7 @@ const option = computed(() => {
                     lineStyle: { color: '#dc2626', type: 'dashed', width: 1.5 },
                     label: {
                         color: '#dc2626',
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 700,
                         formatter: `DAILY DEFECT LIMIT >${thresholdPercent}%`,
                         position: 'insideEndTop',

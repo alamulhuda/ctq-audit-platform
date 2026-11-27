@@ -29,10 +29,10 @@ const daysWithData = computed(
     <div class="flex h-screen w-screen flex-col overflow-hidden bg-white px-2 py-1.5">
         <div class="flex flex-none flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span class="rounded-md bg-[#c0392b] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
+                <span class="rounded-md bg-[#c0392b] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow-sm">
                     TQC EOL
                 </span>
-                <span class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
+                <span class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow-sm">
                     {{ selection.cell_name ?? 'Semua cell' }}
                 </span>
                 <span v-if="model" class="ml-1 flex min-w-0 items-center gap-1.5">
@@ -65,13 +65,13 @@ const daysWithData = computed(
         <nav class="mt-1.5 flex flex-none flex-wrap gap-1.5">
             <Link
                 :href="href('dashboard')"
-                class="rounded-md bg-[#d94a4a] px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white shadow-sm"
+                class="rounded-md bg-[#d94a4a] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm"
             >
                 CTQ
             </Link>
             <Link
                 :href="href('dashboard.rqc')"
-                class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white shadow-sm"
+                class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm"
             >
                 RQC Inline
             </Link>
@@ -79,7 +79,7 @@ const daysWithData = computed(
 
         <div class="mt-1.5 grid min-h-0 flex-1 grid-cols-12 gap-2">
             <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm lg:col-span-4">
-                <h2 class="flex-none text-center text-sm font-black uppercase tracking-wide text-slate-800">
+                <h2 class="flex-none text-center text-base font-black uppercase tracking-wide text-slate-800">
                     TQC Pass Rate
                 </h2>
                 <PassRateDonut

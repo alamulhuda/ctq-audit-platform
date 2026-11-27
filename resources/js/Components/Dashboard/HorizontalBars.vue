@@ -54,7 +54,7 @@ const option = computed(() => {
             max: props.max ?? undefined,
             axisLabel: {
                 color: '#64748b',
-                fontSize: 9,
+                fontSize: 11,
                 formatter: isCount ? '{value}' : '{value}%',
             },
             splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -66,7 +66,7 @@ const option = computed(() => {
             axisLine: { lineStyle: { color: '#e2e8f0' } },
             axisLabel: {
                 color: '#334155',
-                fontSize: 10,
+                fontSize: 11,
                 width: 150,
                 overflow: 'truncate',
             },
@@ -81,7 +81,7 @@ const option = computed(() => {
                     show: true,
                     position: 'right',
                     color: '#334155',
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: 700,
                     formatter: (params) => {
                         const row = [...rows.value].reverse()[params.dataIndex];

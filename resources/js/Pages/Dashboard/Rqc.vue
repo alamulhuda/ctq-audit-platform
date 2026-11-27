@@ -87,10 +87,10 @@ function lowerSpan(key) {
     <div class="flex h-screen w-screen flex-col overflow-hidden bg-white px-2 py-1.5">
         <div class="flex flex-none flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span class="rounded-md bg-[#f2a33c] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
+                <span class="rounded-md bg-[#f2a33c] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow-sm">
                     RQC Inline
                 </span>
-                <span class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm">
+                <span class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow-sm">
                     {{ selection.cell_name ?? 'Semua cell' }}
                 </span>
                 <span v-if="model" class="ml-1 flex min-w-0 items-center gap-1.5">
@@ -115,7 +115,7 @@ function lowerSpan(key) {
                 />
                 <Link
                     :href="route('home')"
-                    class="rounded-md bg-[#2f7ed8] px-4 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow transition hover:bg-[#256bb8]"
+                    class="rounded-md bg-[#2f7ed8] px-4 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow transition hover:bg-[#256bb8]"
                 >
                     Home
                 </Link>
@@ -127,7 +127,7 @@ function lowerSpan(key) {
                 v-for="area in areas"
                 :key="area.id"
                 type="button"
-                class="rounded-md px-4 py-1.5 text-[11px] font-black uppercase tracking-wide shadow-sm transition"
+                class="rounded-md px-4 py-1.5 text-xs font-black uppercase tracking-wide shadow-sm transition"
                 :class="
                     area.id === selectedAreaId
                         ? 'bg-[#2f7ed8] text-white'
@@ -165,7 +165,7 @@ function lowerSpan(key) {
                 :class="consistencySpan"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
-                <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
+                <h2 class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
                     Consistency Audit
                 </h2>
                 <PassRateDonut
@@ -193,13 +193,13 @@ function lowerSpan(key) {
             <section class="col-span-12 flex flex-none items-center rounded-lg border border-slate-300 bg-[#e8ebef] px-3 py-1.5 shadow-sm">
                 <div class="flex w-full flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-baseline gap-3">
-                        <p class="text-sm font-black uppercase tracking-wide text-[#5aa35a] sm:text-base">
+                        <p class="text-base font-black uppercase tracking-wide text-[#5aa35a] sm:text-lg">
                             {{ areaLabel }} Defect Rate
                         </p>
-                        <p class="text-xl font-black tracking-tight text-[#f2a33c] sm:text-2xl">
+                        <p class="text-2xl font-black tracking-tight text-[#f2a33c] sm:text-3xl">
                             {{ formatPercent(consistency?.defect_rate, 2) }}
                         </p>
-                        <p class="text-[10px] font-semibold text-slate-500">
+                        <p class="text-xs font-semibold text-slate-500">
                             {{ formatNumber(consistency?.defect ?? 0) }} defect /
                             {{ formatNumber(consistency?.sample ?? 0) }} sampel
                         </p>
@@ -221,7 +221,7 @@ function lowerSpan(key) {
                 :class="lowerSpan('process')"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
-                <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
+                <h2 class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
                     Percentage Defect {{ areaLabel }}
                 </h2>
                 <div class="min-h-0 flex-1">
@@ -239,7 +239,7 @@ function lowerSpan(key) {
                 :class="lowerSpan('detail')"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
-                <h2 class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800 sm:text-xs">
+                <h2 class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
                     Detail Defect
                 </h2>
                 <div class="min-h-0 flex-1">

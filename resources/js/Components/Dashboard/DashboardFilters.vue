@@ -124,7 +124,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutside));
                         v-for="days in [7, 14, 30, 60]"
                         :key="days"
                         type="button"
-                        class="rounded-md bg-slate-100 px-2 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                        class="rounded-md bg-slate-100 px-2 py-1 text-sm font-semibold text-slate-700 transition hover:bg-slate-200"
                         @click="applyPreset(days)"
                     >
                         {{ days }} hari
@@ -161,7 +161,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutside));
         <select
             v-if="showCell"
             :value="filters.cell_id ?? ''"
-            class="min-w-[150px] rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 shadow-sm"
+            class="min-w-[150px] rounded-md border border-slate-300 bg-white px-2 py-1 text-sm font-semibold text-slate-700 shadow-sm"
             @change="applyCell"
         >
             <option value="">FACTORY / CELL</option>
@@ -179,7 +179,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutside));
         <select
             v-if="showCheckingTime"
             :value="filters.checking_time ?? ''"
-            class="min-w-[150px] rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 shadow-sm"
+            class="min-w-[150px] rounded-md border border-slate-300 bg-white px-2 py-1 text-sm font-semibold text-slate-700 shadow-sm"
             @change="applyCheckingTime"
         >
             <option value="">CHECKING TIME</option>

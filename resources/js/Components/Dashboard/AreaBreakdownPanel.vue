@@ -17,7 +17,7 @@ const headerClass = computed(() =>
 <template>
     <section class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
         <div
-            class="flex-none px-3 py-1 text-center text-base font-black uppercase tracking-wide text-white sm:text-lg"
+            class="flex-none px-3 py-1 text-center text-lg font-black uppercase tracking-wide text-white sm:text-xl"
             :class="headerClass"
         >
             {{ title }}
@@ -41,7 +41,7 @@ const headerClass = computed(() =>
                 class="flex min-h-0 flex-col rounded-md border border-slate-200 p-1.5"
             >
                 <h4
-                    class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-800"
+                    class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800"
                 >
                     {{ area.name }}
                 </h4>

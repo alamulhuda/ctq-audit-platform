@@ -51,7 +51,7 @@ const option = computed(() => {
             max: Math.ceil(max * 2) / 2,
             axisLabel: {
                 color: '#64748b',
-                fontSize: 9,
+                fontSize: 11,
                 formatter: '{value}%',
             },
             splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -63,7 +63,7 @@ const option = computed(() => {
             axisLine: { lineStyle: { color: '#e2e8f0' } },
             axisLabel: {
                 color: '#334155',
-                fontSize: 10,
+                fontSize: 11,
                 width: 170,
                 overflow: 'truncate',
             },
@@ -78,7 +78,7 @@ const option = computed(() => {
                     show: true,
                     position: 'right',
                     color: '#334155',
-                    fontSize: 9,
+                    fontSize: 11,
                     formatter: (params) =>
                         `${Number(params.value).toFixed(2)}%`,
                 },
@@ -91,7 +91,7 @@ const option = computed(() => {
                             lineStyle: { color: '#16a34a', type: 'dashed', width: 1.5 },
                             label: {
                                 color: '#15803d',
-                                fontSize: 9,
+                                fontSize: 11,
                                 fontWeight: 700,
                                 formatter: `WEEKLY LIMIT ${weeklyPercent}%`,
                                 position: 'insideEndTop',
@@ -103,7 +103,7 @@ const option = computed(() => {
                             lineStyle: { color: '#0ea5e9', type: 'dashed', width: 1.5 },
                             label: {
                                 color: '#0369a1',
-                                fontSize: 9,
+                                fontSize: 11,
                                 fontWeight: 700,
                                 formatter: `DAILY LIMIT ${dailyPercent}%`,
                                 position: 'insideEndTop',

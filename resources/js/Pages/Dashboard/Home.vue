@@ -90,14 +90,14 @@ onBeforeUnmount(() => {
                         />
                     </div>
                     <div class="flex-none bg-[#cfe3fb] px-1.5 py-1 text-center">
-                        <p class="truncate text-xs font-black uppercase leading-tight tracking-wide text-slate-900">
+                        <p class="truncate text-sm font-black uppercase leading-tight tracking-wide text-slate-900">
                             {{ model.name }}
                         </p>
-                        <p class="truncate text-[9px] font-medium leading-tight text-slate-600">
+                        <p class="truncate text-[10px] font-medium leading-tight text-slate-600">
                             {{ model.process_count }} proses
                             <span v-if="model.areas.length">· {{ model.areas.join(', ') }}</span>
                         </p>
-                        <p class="truncate text-[8px] leading-tight text-slate-500">
+                        <p class="truncate text-[9px] leading-tight text-slate-500">
                             {{ model.last_inspected_date ? `RQC ${formatDateShort(model.last_inspected_date)}` : 'Belum ada RQC' }}
                         </p>
                     </div>

@@ -48,7 +48,7 @@ const option = computed(() => {
             axisLine: { lineStyle: { color: '#cbd5e1' } },
             axisLabel: {
                 color: '#475569',
-                fontSize: 10,
+                fontSize: 11,
                 interval: 'auto',
                 rotate: rows.length > 15 ? 45 : 0,
             },
@@ -61,7 +61,7 @@ const option = computed(() => {
             max: 100,
             axisLabel: {
                 color: '#475569',
-                fontSize: 10,
+                fontSize: 11,
                 formatter: '{value}%',
             },
             splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -80,7 +80,7 @@ const option = computed(() => {
                     show: true,
                     position: 'top',
                     color: '#1d4ed8',
-                    fontSize: 10,
+                    fontSize: 11,
                     formatter: (params) =>
                         params.value === null
                             ? ''
