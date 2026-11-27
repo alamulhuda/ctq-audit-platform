@@ -351,7 +351,8 @@ function badgeClass(model) {
                         />
                     </div>
                     <p class="mt-1.5 text-[10px] text-slate-500">
-                        Target cell: 2 sesi (40 pcs) per hari
+                        Target cell: 2 sesi per hari. Sampel tiap sesi mengikuti
+                        jumlah qty check seluruh proses.
                     </p>
                 </div>
             </section>

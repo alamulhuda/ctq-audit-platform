@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Area;
 use App\Models\Cell;
+use App\Models\ModelProcess;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
 use App\Models\User;
@@ -445,6 +446,42 @@ class RqcInspectionService
         }
 
         $submittedItems = $this->submittedItems($data['items'] ?? []);
+        $processesById = $processes->keyBy(fn (ModelProcess $process): int => (int) $process->getKey());
+        $unknownProcessIds = $submittedItems->keys()
+            ->map(fn (mixed $id): int => (int) $id)
+            ->diff($processesById->keys());
+
+        if ($unknownProcessIds->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'items' => 'Proses tidak sesuai dengan model dan area sesi ini.',
+            ]);
+        }
+
+        foreach ($submittedItems as $processId => $submittedItem) {
+            $process = $processesById->get((int) $processId);
+
+            if (! $process) {
+                continue;
+            }
+
+            $allowedDefectIds = $process->defects
+                ->pluck('id')
+                ->map(fn (mixed $id): int => (int) $id);
+
+            foreach ($this->submittedDefects($submittedItem['defects'] ?? []) as $defectId => $submittedDefect) {
+                if (! $allowedDefectIds->contains((int) $defectId)) {
+                    throw ValidationException::withMessages([
+                        'items' => "Defect bukan bagian dari proses {$process->name}.",
+                    ]);
+                }
+
+                if ((int) ($submittedDefect['qty'] ?? 0) < 0) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Qty defect tidak boleh negatif.',
+                    ]);
+                }
+            }
+        }
 
         $inspection = RqcInspection::query()->create([
             'user_id' => $inspector->getKey(),

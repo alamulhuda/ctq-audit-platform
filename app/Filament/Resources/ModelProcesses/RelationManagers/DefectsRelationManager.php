@@ -54,6 +54,9 @@ class DefectsRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('name')
             ->defaultSort('sort_order')
+            ->checkIfRecordIsSelectableUsing(
+                fn (Model $record): bool => MasterDeletion::allowed($record),
+            )
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama defect')
@@ -83,7 +86,8 @@ class DefectsRelationManager extends RelationManager
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords(fn (Model $record): bool => MasterDeletion::allowed($record)),
                 ]),
             ]);
     }

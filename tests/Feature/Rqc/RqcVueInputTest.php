@@ -393,6 +393,58 @@ class RqcVueInputTest extends TestCase
         $this->assertSame(0, RqcInspection::query()->count());
     }
 
+    public function test_defect_from_another_process_is_rejected(): void
+    {
+        $otherProcess = ModelProcess::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'area_id' => $this->area->id,
+            'name' => 'Proses lain',
+            'ctq_type_id' => $this->process->ctq_type_id,
+            'qty_check_default' => 20,
+            'sort_order' => 99,
+            'is_active' => true,
+        ]);
+
+        $otherDefect = ProcessDefect::query()->create([
+            'model_process_id' => $otherProcess->id,
+            'name' => 'Defect proses lain',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $payload = $this->payload();
+        $payload['items'][0]['defects'][] = [
+            'process_defect_id' => $otherDefect->id,
+            'qty' => 1,
+        ];
+
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(0, RqcInspection::query()->count());
+    }
+
+    public function test_item_from_process_outside_the_selected_area_is_rejected(): void
+    {
+        $otherProcess = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', '!=', $this->area->id)
+            ->firstOrFail();
+
+        $payload = $this->payload();
+        $payload['items'][] = [
+            'model_process_id' => $otherProcess->id,
+            'defects' => [],
+        ];
+
+        $this->actingAs(User::factory()->assignedToAllModels()->create())
+            ->post("/rqc/input/{$this->purchaseOrder->model_id}", $payload)
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(0, RqcInspection::query()->count());
+    }
+
     public function test_purchase_order_must_belong_to_the_model_in_the_url(): void
     {
         $duramoPo = PurchaseOrder::query()->where('po_number', 'MTF-0046039874')->firstOrFail();

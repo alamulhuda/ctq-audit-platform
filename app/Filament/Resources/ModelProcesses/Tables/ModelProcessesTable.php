@@ -93,7 +93,8 @@ class ModelProcessesTable
                         ->icon(Heroicon::OutlinedXCircle)
                         ->action(fn ($records) => $records->each->update(['is_active' => false]))
                         ->deselectRecordsAfterCompletion(),
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords(fn (Model $record): bool => MasterDeletion::allowed($record)),
                 ]),
             ]);
     }

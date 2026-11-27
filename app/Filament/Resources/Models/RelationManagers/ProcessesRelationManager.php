@@ -156,7 +156,8 @@ class ProcessesRelationManager extends RelationManager
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords(fn (Model $record): bool => MasterDeletion::allowed($record)),
                 ]),
             ]);
     }

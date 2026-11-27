@@ -4,6 +4,9 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\Areas\AreaResource;
 use App\Filament\Resources\ModelProcesses\ModelProcessResource;
+use App\Filament\Resources\ModelProcesses\Pages\EditModelProcess;
+use App\Filament\Resources\ModelProcesses\Pages\ListModelProcesses;
+use App\Filament\Resources\ModelProcesses\RelationManagers\DefectsRelationManager;
 use App\Filament\Resources\Models\ModelResource;
 use App\Filament\Resources\Models\Pages\ListModels;
 use App\Models\Area;
@@ -133,6 +136,66 @@ class ModelSetupTest extends TestCase
         $this->actingAs($admin);
 
         $process = ModelProcess::query()->firstOrFail();
+        $this->createUsedRqcItem($process);
+
+        $this->assertFalse(ModelProcessResource::canDelete($process));
+    }
+
+    public function test_used_process_can_not_be_bulk_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $process = ModelProcess::query()->firstOrFail();
+        $this->createUsedRqcItem($process);
+
+        Livewire::test(ListModelProcesses::class)
+            ->callTableBulkAction('delete', [$process]);
+
+        $this->assertDatabaseHas('model_processes', ['id' => $process->id]);
+    }
+
+    public function test_used_process_can_still_be_bulk_deactivated(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $process = ModelProcess::query()->firstOrFail();
+        $this->createUsedRqcItem($process);
+
+        Livewire::test(ListModelProcesses::class)
+            ->callTableBulkAction('deactivate', [$process]);
+
+        $this->assertFalse($process->fresh()->is_active);
+    }
+
+    public function test_used_defect_can_not_be_bulk_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $process = ModelProcess::query()->firstOrFail();
+        $defect = $process->defects()->firstOrFail();
+        $itemId = $this->createUsedRqcItem($process);
+
+        DB::table('rqc_item_defects')->insert([
+            'rqc_item_id' => $itemId,
+            'process_defect_id' => $defect->id,
+            'qty' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Livewire::test(DefectsRelationManager::class, [
+            'ownerRecord' => $process,
+            'pageClass' => EditModelProcess::class,
+        ])->callTableBulkAction('delete', [$defect]);
+
+        $this->assertDatabaseHas('process_defects', ['id' => $defect->id]);
+    }
+
+    private function createUsedRqcItem(ModelProcess $process): int
+    {
         $model = $process->model;
         $inspection = RqcInspection::query()->create([
             'user_id' => User::factory()->create()->id,
@@ -144,7 +207,7 @@ class ModelSetupTest extends TestCase
             'area_id' => $process->area_id,
         ]);
 
-        DB::table('rqc_items')->insert([
+        return DB::table('rqc_items')->insertGetId([
             'rqc_inspection_id' => $inspection->id,
             'model_process_id' => $process->id,
             'ctq_type_id' => $process->ctq_type_id,
@@ -153,8 +216,6 @@ class ModelSetupTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-
-        $this->assertFalse(ModelProcessResource::canDelete($process));
     }
 
     public function test_model_table_can_activate_and_deactivate_selected_models(): void
