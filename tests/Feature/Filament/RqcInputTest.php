@@ -149,10 +149,10 @@ class RqcInputTest extends TestCase
 
         $this->actingAs($admin);
 
-        $component = Livewire::test(CreateRqcInspection::class)
-            ->fillForm($this->payload(['user_id' => $roving->id]));
-        file_put_contents('/tmp/form-state.log', json_encode($component->get('data')));
-        $component->call('create')->assertHasNoFormErrors();
+        Livewire::test(CreateRqcInspection::class)
+            ->fillForm($this->payload(['user_id' => $roving->id]))
+            ->call('create')
+            ->assertHasNoFormErrors();
 
         $inspection = RqcInspection::query()->with('items.defects')->firstOrFail();
 
@@ -213,7 +213,7 @@ class RqcInputTest extends TestCase
     {
         $roving = User::factory()->assignedToAllModels()->create();
         $payload = $this->payload();
-        $payload['items'][0]['defects'][0]['qty'] = 21;
+        $payload['items'][$this->process->id]['defects'][$this->lineUp->id]['qty'] = 21;
 
         $this->expectException(ValidationException::class);
 
@@ -256,7 +256,7 @@ class RqcInputTest extends TestCase
         $this->process->update(['qty_check_default' => 10]);
 
         $payload = $this->payload();
-        $payload['items'][0]['defects'][0]['qty'] = 11;
+        $payload['items'][$this->process->id]['defects'][$this->lineUp->id]['qty'] = 11;
 
         $this->expectException(ValidationException::class);
 
@@ -541,6 +541,165 @@ class RqcInputTest extends TestCase
             ->assertCanNotSeeTableRecords([$galaxyInspection]);
     }
 
+    public function test_form_builds_rows_from_multiple_areas(): void
+    {
+        $stitching = Area::query()->where('name', 'Stitching')->firstOrFail();
+        $stitchingProcess = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', $stitching->id)
+            ->firstOrFail();
+
+        $this->actingAs(User::factory()->admin()->create());
+
+        Livewire::test(CreateRqcInspection::class)
+            ->set('data.model_id', $this->purchaseOrder->model_id)
+            ->set('data.purchase_order_id', $this->purchaseOrder->id)
+            ->set('data.area_ids', [$this->area->id, $stitching->id])
+            ->assertFormSet(function (array $state) use ($stitchingProcess): void {
+                $this->assertCount(2, $state['items']);
+                $this->assertContains(
+                    $stitchingProcess->id,
+                    array_column($state['items'], 'model_process_id'),
+                );
+            });
+    }
+
+    public function test_admin_can_submit_a_multi_area_session(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $stitching = Area::query()->where('name', 'Stitching')->firstOrFail();
+        $stitchingProcess = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', $stitching->id)
+            ->firstOrFail();
+        $payload = $this->payload([
+            'user_id' => $roving->id,
+            'area_ids' => [$this->area->id, $stitching->id],
+        ]);
+        $payload['items'][$stitchingProcess->id] = [
+            'model_process_id' => $stitchingProcess->id,
+            'ctq_type_id' => $stitchingProcess->ctq_type_id,
+            'qty_check' => $stitchingProcess->qty_check_default,
+            'defects' => [],
+        ];
+
+        $this->actingAs(User::factory()->admin()->create());
+
+        Livewire::test(CreateRqcInspection::class)
+            ->fillForm($payload)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $inspection = RqcInspection::query()->firstOrFail();
+
+        $this->assertSame(
+            [$this->area->id, $stitching->id],
+            $inspection->areas()->orderBy('areas.id')->pluck('areas.id')->all(),
+        );
+        $this->assertSame(40, $inspection->sample_size);
+        $this->assertCount(2, $inspection->items);
+    }
+
+    public function test_admin_can_add_an_area_on_correction(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $stitching = Area::query()->where('name', 'Stitching')->firstOrFail();
+        $stitchingProcess = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', $stitching->id)
+            ->firstOrFail();
+        $inspection = app(RqcInspectionService::class)->create($this->payload(), $roving);
+
+        $this->actingAs(User::factory()->admin()->create());
+
+        Livewire::test(EditRqcInspection::class, ['record' => $inspection->getKey()])
+            ->set('data.area_ids', [$this->area->id, $stitching->id])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $inspection->refresh();
+
+        $this->assertSame(
+            [$this->area->id, $stitching->id],
+            $inspection->areas()->orderBy('areas.id')->pluck('areas.id')->all(),
+        );
+        $this->assertSame(40, $inspection->sample_size);
+        $this->assertTrue(
+            $inspection->items()->where('model_process_id', $stitchingProcess->id)->exists(),
+        );
+    }
+
+    public function test_view_and_export_show_all_areas(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $stitching = Area::query()->where('name', 'Stitching')->firstOrFail();
+        $stitchingProcess = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', $stitching->id)
+            ->firstOrFail();
+        $payload = $this->payload([
+            'area_ids' => [$this->area->id, $stitching->id],
+        ]);
+        $payload['items'][$stitchingProcess->id] = [
+            'model_process_id' => $stitchingProcess->id,
+            'ctq_type_id' => $stitchingProcess->ctq_type_id,
+            'qty_check' => $stitchingProcess->qty_check_default,
+            'defects' => [],
+        ];
+        $inspection = app(RqcInspectionService::class)->create(
+            $payload,
+            User::factory()->assignedToAllModels()->create(),
+        );
+
+        $this->actingAs($admin);
+
+        $this->get("/admin/rqc-inspections/{$inspection->id}")
+            ->assertOk()
+            ->assertSee('Assembly')
+            ->assertSee('Stitching');
+
+        $component = Livewire::test(ListRqcInspections::class)
+            ->callAction('exportCsv')
+            ->assertFileDownloaded();
+
+        $csv = base64_decode(data_get($component->effects, 'download.content'));
+
+        $this->assertStringContainsString('Assembly, Stitching', $csv);
+    }
+
+    public function test_area_filter_matches_sessions_containing_that_area(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $roving = User::factory()->assignedToAllModels()->create();
+        $stitching = Area::query()->where('name', 'Stitching')->firstOrFail();
+        $stitchingProcess = ModelProcess::query()
+            ->where('model_id', $this->purchaseOrder->model_id)
+            ->where('area_id', $stitching->id)
+            ->firstOrFail();
+        $assemblyOnly = app(RqcInspectionService::class)->create(
+            $this->payload(['inspected_date' => '2026-11-02']),
+            $roving,
+        );
+        $multiPayload = $this->payload([
+            'inspected_date' => '2026-11-03',
+            'area_ids' => [$this->area->id, $stitching->id],
+        ]);
+        $multiPayload['items'][$stitchingProcess->id] = [
+            'model_process_id' => $stitchingProcess->id,
+            'ctq_type_id' => $stitchingProcess->ctq_type_id,
+            'qty_check' => $stitchingProcess->qty_check_default,
+            'defects' => [],
+        ];
+        $multi = app(RqcInspectionService::class)->create($multiPayload, $roving);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListRqcInspections::class)
+            ->filterTable('area_ids', [$stitching->id])
+            ->assertCanSeeTableRecords([$multi])
+            ->assertCanNotSeeTableRecords([$assemblyOnly]);
+    }
+
     public function test_export_action_downloads_the_filtered_sessions_as_csv(): void
     {
         $admin = User::factory()->admin()->create();
@@ -558,6 +717,7 @@ class RqcInputTest extends TestCase
         $this->assertStringContainsString('902069753', $csv);
         $this->assertStringContainsString('LINE UP', $csv);
         $this->assertStringContainsString('Back height/ Quarter', $csv);
+        $this->assertStringContainsString('Assembly', $csv);
     }
 
     /**

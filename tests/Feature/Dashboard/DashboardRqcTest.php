@@ -379,7 +379,7 @@ class DashboardRqcTest extends TestCase
             'inspected_date' => $date,
             'checking_time' => $checkingTime,
             'cell_id' => ($cell ?? $this->cell)->id,
-            'area_id' => $area->id,
+            'area_ids' => [$area->id],
             'purchase_order_id' => $this->purchaseOrder->id,
             'items' => [
                 [

@@ -210,7 +210,7 @@ class DashboardSettingsTest extends TestCase
             'inspected_date' => $date,
             'checking_time' => 'MORNING',
             'cell_id' => $cell->id,
-            'area_id' => $area->id,
+            'area_ids' => [$area->id],
             'purchase_order_id' => $purchaseOrder->id,
             'items' => [
                 [

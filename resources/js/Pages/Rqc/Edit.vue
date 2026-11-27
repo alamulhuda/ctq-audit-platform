@@ -172,19 +172,6 @@ function defaultItemForProcess(process) {
     };
 }
 
-function itemHasInput(item) {
-    return item.defects.some(
-        (defect) =>
-            Number(defect.qty) > 0 ||
-            String(defect.action_plan ?? '').trim() ||
-            String(defect.root_cause ?? '').trim() ||
-            String(defect.corrective ?? '').trim() ||
-            String(defect.stop_line_duration ?? '').trim() ||
-            Boolean(defect.photo) ||
-            Boolean(defect.photo_action_plan),
-    );
-}
-
 function toggleArea(areaId) {
     const id = Number(areaId);
     const selected = form.area_ids.includes(id);

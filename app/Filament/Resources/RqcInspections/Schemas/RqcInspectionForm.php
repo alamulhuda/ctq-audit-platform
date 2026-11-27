@@ -325,10 +325,10 @@ class RqcInspectionForm
                             ])
                             ->columns(2)
                             ->columnSpanFull()
-                            ->visible(fn (Get $get): bool => filled($get('model_id')) && filled($get('area_id'))),
+                            ->visible(fn (Get $get): bool => filled($get('model_id')) && count($get('area_ids') ?? []) > 0),
                         Placeholder::make('setup_hint')
                             ->content('Belum ada proses. Pilih PO dan area yang sudah punya setup CTQ.')
-                            ->visible(fn (Get $get): bool => blank($get('model_id')) || blank($get('area_id'))),
+                            ->visible(fn (Get $get): bool => blank($get('model_id')) || count($get('area_ids') ?? []) === 0),
                     ]),
             ]);
     }

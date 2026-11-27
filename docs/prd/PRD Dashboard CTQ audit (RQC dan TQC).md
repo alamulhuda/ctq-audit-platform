@@ -76,10 +76,10 @@ Setup dan master (Filament):
 Input RQC (Vue `/rqc` untuk roving, Filament untuk admin):
 
 - FR-06a Roving memilih model lebih dulu. Hanya model dengan setup CTQ aktif yang tampil. Area yang ditawarkan diambil dari setup model itu.
-- FR-07 Header sesi: roving (pengguna yang login; admin memilih roving), tanggal, pagi atau sore, cell, PO (model, art, dan qty order terisi dari PO), dan area. Satu pengecekan untuk satu area (asumsi).
-- FR-08 Bagian per proses dibangun dari setup model dan area: tipe CTQ, qty check, jumlah per defect, foto defect, action plan, foto action plan, durasi stop line, root cause, dan corrective.
-- FR-09 Hitungan otomatis: qty defect, defect rate per proses, dan total defect rate per area.
-- FR-10 Validasi (usulan): jumlah defect tidak melebihi qty check, dan sesi yang sama (roving, tanggal, pagi atau sore, cell, area) tidak bisa diinput dua kali.
+- FR-07 Header sesi: roving (pengguna yang login; admin memilih roving), tanggal, pagi atau sore, cell, PO (model, art, dan qty order terisi dari PO), dan satu atau beberapa area yang sedang berjalan.
+- FR-08 Bagian per proses dibangun dari setup model dan area yang dipilih: tipe CTQ, qty check, jumlah per defect, foto defect, action plan, foto action plan, durasi stop line, root cause, dan corrective.
+- FR-09 Hitungan otomatis: qty defect, defect rate per proses, dan total defect rate sesi.
+- FR-10 Validasi (usulan): jumlah defect tidak melebihi qty check, dan sesi yang sama (roving, tanggal, pagi atau sore, cell) tidak bisa diinput dua kali; area tidak lagi menjadi pembeda sesi.
 - FR-11 Roving hanya melihat inputnya sendiri. Aturan edit dan hapus ditentukan kemudian.
 - FR-12 Hasil input menyimpan salinan tipe CTQ dan merujuk ke setup, sehingga perubahan setup tidak mengubah arti riwayat.
 
@@ -104,7 +104,7 @@ Dashboard (Vue dan Inertia):
 ## 7. Aturan perhitungan
 
 - Pass rate = 1 dikurangi (jumlah defect dibagi jumlah sampel). Persentase tidak dirata-ratakan.
-- RQC: sampel per proses mengikuti qty check setup CTQ (bawaan 20 pcs); sampel sesi = jumlah qty check seluruh proses aktif pada area terpilih. Contoh 5 proses × 20 pcs = 100 pcs untuk sesi Pagi dan 100 pcs untuk sesi Sore. Area hanya lokasi sesi dan bukan dimensi laporan; area tidak menambah sampel.
+- RQC: sampel per proses mengikuti qty check setup CTQ (bawaan 20 pcs); sampel sesi = jumlah qty check seluruh proses aktif dari area yang dipilih (bisa lebih dari satu area). Contoh 5 proses × 20 pcs = 100 pcs untuk sesi Pagi dan 100 pcs untuk sesi Sore. Area hanya lokasi sesi dan bukan dimensi laporan; area tidak menambah sampel.
 - TQC: 120 pcs per jam kali 8 jam sama dengan 960 per hari, sebagai penyebut harian.
 - Pass rate master = rata-rata pass rate RQC dan pass rate TQC (bobot 50:50, perlu dikonfirmasi). Bila satu sisi tidak punya data, hasilnya ditandai belum lengkap.
 - Angka mingguan dan bulanan dihitung dari jumlah defect dan jumlah sampel pada periode itu, bukan dari rata-rata angka harian.
@@ -169,7 +169,7 @@ Catatan desain: data PO disimpan sekali di purchase\_orders. Agregasi harian mem
 ## 14. Asumsi dan pertanyaan terbuka
 
 - Perangkat roving dan kestabilan sinyal belum diketahui.
-- Satu pengecekan diasumsikan untuk satu area.
+- Satu sesi dapat mencakup beberapa area yang sedang berjalan (lihat `docs/decisions/0011`).
 - Satu PO diasumsikan punya satu PWI no.
 - Angka 960 diasumsikan berlaku sekali per cell per hari.
 - Bobot 50:50 untuk pass rate master belum dikonfirmasi.

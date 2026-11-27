@@ -72,7 +72,7 @@ class RovingModelAssignmentTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($roving)
-            ->getJson("/rqc/input/{$modelId}/setup?area_id={$this->area->id}")
+            ->getJson("/rqc/input/{$modelId}/setup?area_ids[]={$this->area->id}")
             ->assertForbidden();
 
         $this->actingAs($roving)
@@ -183,7 +183,7 @@ class RovingModelAssignmentTest extends TestCase
             'inspected_date' => '2026-11-02',
             'checking_time' => RqcInspection::MORNING,
             'cell_id' => $this->cell->id,
-            'area_id' => $this->area->id,
+            'area_ids' => [$this->area->id],
             'purchase_order_id' => $this->purchaseOrder->id,
             'items' => [
                 [

@@ -399,13 +399,6 @@ class RqcInspectionService
      */
     protected function persist(array $data, User $actor, User $inspector): RqcInspection
     {
-        if (app()->runningUnitTests()) {
-            file_put_contents('/tmp/create-data.log', json_encode([
-                'area_ids' => $data['area_ids'] ?? null,
-                'items' => $data['items'] ?? null,
-            ]).PHP_EOL, FILE_APPEND);
-        }
-
         $purchaseOrder = PurchaseOrder::query()->find($data['purchase_order_id'] ?? null);
 
         if (! $purchaseOrder) {

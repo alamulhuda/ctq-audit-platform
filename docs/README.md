@@ -16,6 +16,7 @@ Referensi proyek. Dokumen di folder ini adalah acuan; kode mengikuti dokumen ini
 - [Target sesi per cell](decisions/0008-target-sesi-per-cell.md) — target 2 sesi per cell per hari; sesi ke-3 diberi peringatan.
 - [Sampel RQC per proses](decisions/0009-sampel-rqc-per-proses.md) — sampel mengikuti qty check tiap proses.
 - [Detail defect per defect](decisions/0010-detail-defect-per-defect.md) — action plan, foto, root cause, corrective, dan stop line disimpan per defect.
+- [Sesi RQC multi-area](decisions/0011-sesi-rqc-multi-area.md) — satu sesi dapat mencakup beberapa area; unique slot tanpa area; area bebas diubah saat koreksi.
 
 ## Stack
 
