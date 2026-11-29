@@ -78,11 +78,8 @@ class TqcInspectionInfolist
                     ->components([
                         RepeatableEntry::make('defects')
                             ->hiddenLabel()
-                            ->columns(4)
+                            ->columns(3)
                             ->schema([
-                                TextEntry::make('type')
-                                    ->label('Tipe')
-                                    ->placeholder('-'),
                                 TextEntry::make('defect_name')
                                     ->badge('danger')
                                     ->label('Nama defect'),

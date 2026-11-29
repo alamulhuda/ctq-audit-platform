@@ -44,16 +44,27 @@ export function queryFromFilters(filters, overrides = {}) {
         area_id: filters.area_id,
         checking_time: filters.checking_time,
         ctq_type_id: filters.ctq_type_id,
+        range: filters.range,
         ...overrides,
     };
 
     Object.keys(query).forEach((key) => {
         const value = query[key];
+        // 'all' berarti tanpa filter untuk pilihan seperti model/cell,
+        // tetapi `range=all` justru filter aktif "Semua tanggal".
+        const isAllPlaceholder = value === 'all' && key !== 'range';
 
-        if (value === null || value === undefined || value === '' || value === 'all') {
+        if (value === null || value === undefined || value === '' || isAllPlaceholder) {
             delete query[key];
         }
     });
+
+    // Rentang "semua tanggal" ditentukan server (tanggal data paling awal),
+    // jadi tanggal eksplisit tidak perlu ikut supaya labelnya tetap konsisten.
+    if (query.range === 'all') {
+        delete query.date_from;
+        delete query.date_to;
+    }
 
     return query;
 }
@@ -118,4 +129,18 @@ export function formatDateRange(from, to) {
 
 export function shiftDays(value, days) {
     return shiftDate(value, days);
+}
+
+/**
+ * Jumlah hari inklusif antara dua tanggal (YYYY-MM-DD).
+ */
+export function countDays(from, to) {
+    if (!from || !to) {
+        return 0;
+    }
+
+    const start = new Date(`${from}T00:00:00`);
+    const end = new Date(`${to}T00:00:00`);
+
+    return Math.round((end - start) / 86400000) + 1;
 }

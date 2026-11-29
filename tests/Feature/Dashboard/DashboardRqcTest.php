@@ -53,6 +53,7 @@ class DashboardRqcTest extends TestCase
         $this->get('/dashboard')->assertRedirect(route('login'));
         $this->get('/dashboard/rqc')->assertRedirect(route('login'));
         $this->get('/dashboard/tqc')->assertRedirect(route('login'));
+        $this->get('/dashboard/ctq/1')->assertRedirect(route('login'));
     }
 
     public function test_roving_is_redirected_to_the_rqc_input_page(): void
@@ -87,7 +88,7 @@ class DashboardRqcTest extends TestCase
             );
     }
 
-    public function test_default_range_uses_the_setting_and_today(): void
+    public function test_default_range_uses_the_setting_when_no_data_exists(): void
     {
         $this->travelTo(Carbon::parse('2026-11-15 10:00:00'));
 
@@ -96,8 +97,33 @@ class DashboardRqcTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('filters.date_from', '2026-10-17')
                 ->where('filters.date_to', '2026-11-15')
+                ->where('filters.range', 'all')
+                ->where('selection.range_label', 'Semua tanggal')
                 ->where('filters.period', 'auto')
                 ->where('filters.resolved_period', 'daily')
+            );
+    }
+
+    public function test_default_range_covers_every_available_date(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-15 10:00:00'));
+
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->createSession('2026-10-01', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 2,
+        ]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?model_id='.$this->purchaseOrder->model_id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.date_from', '2026-10-01')
+                ->where('filters.date_to', '2026-11-15')
+                ->where('filters.range', 'all')
+                ->where('selection.range_label', 'Semua tanggal')
+                ->where('rqc.sample', 20)
+                ->where('rqc.defect', 2)
             );
     }
 
@@ -111,6 +137,7 @@ class DashboardRqcTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('filters.date_from', '2026-10-17')
                 ->where('filters.date_to', '2026-11-15')
+                ->where('filters.range', 'all')
                 ->where('filters.period', 'auto')
                 ->where('filters.model_id', null)
                 ->where('filters.cell_id', null)
@@ -342,7 +369,7 @@ class DashboardRqcTest extends TestCase
             );
     }
 
-    public function test_ctq_type_filter_narrows_rqc_items_and_tqc_defects(): void
+    public function test_ctq_type_filter_narrows_rqc_items_only(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
 
@@ -386,10 +413,10 @@ class DashboardRqcTest extends TestCase
                 ->where('rqc.sample', 20)
                 ->where('rqc.defect', 3)
                 ->where('rqc.pass_rate', 0.85)
-                ->where('tqc.defect', 96)
+                ->where('tqc.defect', 110)
                 ->where('tqc.sample', 960)
-                ->where('tqc.pass_rate', 0.9)
-                ->where('totalPassRate', 0.875)
+                ->where('tqc.pass_rate', fn ($value) => abs($value - (1 - 110 / 960)) < 0.0000001)
+                ->where('totalPassRate', fn ($value) => abs($value - ((0.85 + (1 - 110 / 960)) / 2)) < 0.0000001)
                 ->has('filterOptions.ctq_types', 2)
                 ->where('filterOptions.ctq_types', fn ($types) => collect($types)->pluck('name')->all() === ['APPEARANCE', 'FUNCTION'])
             );
@@ -400,9 +427,159 @@ class DashboardRqcTest extends TestCase
                 ->where('rqc.sample', 20)
                 ->where('rqc.defect', 2)
                 ->where('rqc.pass_rate', 0.9)
-                ->where('tqc.defect', 14)
+                // TQC tidak punya dimensi tipe CTQ, jadi tetap utuh.
+                ->where('tqc.defect', 110)
                 ->where('tqc.sample', 960)
+                ->where('totalPassRate', fn ($value) => abs($value - ((0.9 + (1 - 110 / 960)) / 2)) < 0.0000001)
+                ->where('tqcAreas.0.top_defects.0.qty', 96)
             );
+    }
+
+    public function test_tqc_ignores_the_ctq_type_filter_on_the_tqc_page(): void
+    {
+        $this->createTqcWithDefects('2026-11-02', [
+            'APPEARANCE' => 96,
+            'FUNCTION' => 14,
+        ], 960);
+
+        $appearanceId = CtqType::query()->where('name', 'APPEARANCE')->value('id');
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard/tqc?date_from=2026-11-02&date_to=2026-11-02&period=daily&ctq_type_id='.$appearanceId)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('tqc.defect', 110)
+                ->where('tqc.sample', 960)
+                ->where('tqc.pass_rate', fn ($value) => abs($value - (1 - 110 / 960)) < 0.0000001)
+            );
+    }
+
+    public function test_ctq_type_page_lists_processes_per_area_with_rates(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 3,
+        ]);
+
+        $this->createSession('2026-11-02', RqcInspection::AFTERNOON, $roving, [
+            'Jahitan terputus/jahitan tidak di kunci' => 1,
+        ], area: $this->stitching);
+
+        ModelProcess::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'area_id' => Area::query()->where('name', 'Cutting')->value('id'),
+            'ctq_type_id' => CtqType::query()->where('name', 'FUNCTION')->value('id'),
+            'name' => 'Function check',
+            'qty_check_default' => 20,
+            'sort_order' => 3,
+            'is_active' => true,
+        ]);
+
+        $appearanceId = CtqType::query()->where('name', 'APPEARANCE')->value('id');
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard/ctq/'.$appearanceId.'?date_from=2026-11-02&date_to=2026-11-02&period=daily&model_id='.$this->purchaseOrder->model_id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard/CtqType')
+                ->where('ctqType.name', 'APPEARANCE')
+                ->where('ctqType.sample', 40)
+                ->where('ctqType.defect', 4)
+                ->where('ctqType.pass_rate', 0.9)
+                ->where('ctqType.defect_rate', 0.1)
+                ->has('ctqType.areas', 2)
+                ->where('ctqType.areas.0.name', 'Assembly')
+                ->where('ctqType.areas.0.processes.0.name', 'Back height/ Quarter')
+                ->where('ctqType.areas.0.processes.0.sample', 20)
+                ->where('ctqType.areas.0.processes.0.defect', 3)
+                ->where('ctqType.areas.0.processes.0.pass_rate', 0.85)
+                ->where('ctqType.areas.0.processes.0.defect_rate', 0.15)
+                ->where('ctqType.areas.1.name', 'Stitching')
+                ->where('ctqType.areas.1.processes.0.name', 'Stitching')
+                ->where('ctqType.areas.1.processes.0.pass_rate', 0.95)
+                ->where('ctqType.areas.1.processes.0.defect_rate', 0.05)
+            );
+    }
+
+    public function test_all_dates_range_spans_the_earliest_data_until_today(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 3,
+        ]);
+        $this->createSession('2026-11-03', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 1,
+        ]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?range=all&period=daily&model_id='.$this->purchaseOrder->model_id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.range', 'all')
+                ->where('filters.date_from', '2026-11-02')
+                ->where('selection.range_label', 'Semua tanggal')
+                ->where('rqc.sample', 40)
+                ->where('rqc.defect', 4)
+            );
+    }
+
+    public function test_ctq_type_page_all_dates_range_counts_every_session(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $appearanceId = CtqType::query()->where('name', 'APPEARANCE')->value('id');
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 3,
+        ]);
+        $this->createSession('2026-11-03', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 1,
+        ]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard/ctq/'.$appearanceId.'?range=all&model_id='.$this->purchaseOrder->model_id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard/CtqType')
+                ->where('filters.range', 'all')
+                ->where('ctqType.sample', 40)
+                ->where('ctqType.defect', 4)
+            );
+    }
+
+    public function test_ctq_type_page_respects_the_date_range_filter(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $appearanceId = CtqType::query()->where('name', 'APPEARANCE')->value('id');
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 3,
+        ]);
+        $this->createSession('2026-11-03', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 1,
+        ]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard/ctq/'.$appearanceId.'?date_from=2026-11-03&date_to=2026-11-03&period=daily&model_id='.$this->purchaseOrder->model_id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard/CtqType')
+                ->where('filters.date_from', '2026-11-03')
+                ->where('filters.date_to', '2026-11-03')
+                ->where('ctqType.sample', 20)
+                ->where('ctqType.defect', 1)
+                ->where('ctqType.areas.0.processes.0.defect', 1)
+            );
+    }
+
+    public function test_ctq_type_page_rejects_a_type_outside_the_model_setup(): void
+    {
+        $otherType = CtqType::query()->create(['name' => 'PACKAGING', 'is_active' => true]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard/ctq/'.$otherType->id.'?model_id='.$this->purchaseOrder->model_id)
+            ->assertNotFound();
     }
 
     public function test_ctq_type_buttons_only_show_types_used_by_the_model(): void

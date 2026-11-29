@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', EnsureDashboardAccess::class])->group(function () {
     Route::get('/', [DashboardController::class, 'home'])->name('home');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/ctq/{ctqType}', [DashboardController::class, 'ctqType'])
+        ->whereNumber('ctqType')
+        ->name('dashboard.ctq');
     Route::get('/dashboard/rqc', [DashboardController::class, 'rqc'])->name('dashboard.rqc');
     Route::get('/dashboard/tqc', [DashboardController::class, 'tqc'])->name('dashboard.tqc');
 });

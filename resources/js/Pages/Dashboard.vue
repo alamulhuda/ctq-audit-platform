@@ -236,7 +236,7 @@ const navButtonClass = {
                     />
                 </div>
                 <div v-if="ctqVisible" class="min-h-0 flex-1">
-                    <CtqTypePanel :filters="filters" :types="ctqTypes" />
+                    <CtqTypePanel :types="ctqTypes" :filters="filters" />
                 </div>
             </div>
 

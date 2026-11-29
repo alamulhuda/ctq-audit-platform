@@ -30,10 +30,6 @@ class TqcDefectsRelationManager extends RelationManager
                 TextColumn::make('inspection.seq')
                     ->label('Seq')
                     ->alignCenter(),
-                TextColumn::make('type')
-                    ->label('Tipe')
-                    ->placeholder('-')
-                    ->toggleable(),
                 TextColumn::make('defect_name')
                     ->label('Nama defect')
                     ->searchable(),

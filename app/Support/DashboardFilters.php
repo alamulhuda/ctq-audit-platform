@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\DashboardSetting;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Filter bersama dashboard RQC/TQC. Nilai disimpan di URL supaya tautan
@@ -19,6 +20,11 @@ final class DashboardFilters
     public const WEEKLY = 'weekly';
 
     public const MONTHLY = 'monthly';
+
+    /**
+     * Nilai `range` di URL untuk memakai seluruh tanggal yang tersedia.
+     */
+    public const RANGE_ALL = 'all';
 
     /**
      * @var array<string, string>
@@ -49,6 +55,7 @@ final class DashboardFilters
         public readonly ?int $areaId = null,
         public readonly ?string $checkingTime = null,
         public readonly ?int $ctqTypeId = null,
+        public readonly bool $allDates = false,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -56,8 +63,17 @@ final class DashboardFilters
         $dashboard = DashboardSetting::current();
         $defaultDays = max(1, $dashboard->default_range_days);
 
-        $dateTo = self::parseDate($request->query('date_to')) ?? CarbonImmutable::today();
-        $dateFrom = self::parseDate($request->query('date_from')) ?? $dateTo->subDays($defaultDays - 1);
+        $explicitFrom = self::parseDate($request->query('date_from'));
+        $explicitTo = self::parseDate($request->query('date_to'));
+        $rangeParam = $request->query('range') === self::RANGE_ALL ? self::RANGE_ALL : null;
+
+        // Dashboard auditor dibuka dengan seluruh data yang tersedia. Rentang
+        // eksplisit di URL (atau preset hari) tetap menang.
+        $allDates = $rangeParam === self::RANGE_ALL
+            || ($rangeParam === null && $explicitFrom === null && $explicitTo === null);
+
+        $dateTo = $explicitTo ?? CarbonImmutable::today();
+        $dateFrom = $explicitFrom ?? self::earliestDate() ?? $dateTo->subDays($defaultDays - 1);
 
         if ($dateFrom->greaterThan($dateTo)) {
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
@@ -87,7 +103,24 @@ final class DashboardFilters
             areaId: self::intOrNull($request->query('area_id')),
             checkingTime: $checkingTime !== '' ? $checkingTime : null,
             ctqTypeId: self::intOrNull($request->query('ctq_type_id')),
+            allDates: $allDates,
         );
+    }
+
+    /**
+     * Tanggal paling awal yang punya data RQC atau TQC. Dipakai preset
+     * "Semua tanggal" supaya rentang tidak menebak mundur dari hari ini.
+     */
+    private static function earliestDate(): ?CarbonImmutable
+    {
+        $dates = collect([
+            DB::table('rqc_inspections')->min('inspected_date'),
+            DB::table('tqc_daily_checks')->min('check_date'),
+        ])->filter()->map(fn (mixed $date): string => substr((string) $date, 0, 10));
+
+        return $dates->isEmpty()
+            ? null
+            : self::parseDate($dates->min());
     }
 
     /**
@@ -149,6 +182,7 @@ final class DashboardFilters
             areaId: $areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            allDates: $this->allDates,
         );
     }
 
@@ -166,6 +200,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            allDates: $this->allDates,
         );
     }
 
@@ -183,6 +218,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $ctqTypeId,
+            allDates: $this->allDates,
         );
     }
 
@@ -204,6 +240,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            allDates: $this->allDates,
         );
     }
 
@@ -212,6 +249,10 @@ final class DashboardFilters
      */
     public function rangeLabel(): string
     {
+        if ($this->allDates) {
+            return 'Semua tanggal';
+        }
+
         if ($this->dateFrom->isSameDay($this->dateTo)) {
             return $this->dateFrom->format('d M Y');
         }
@@ -237,6 +278,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            allDates: $this->allDates,
         );
     }
 
@@ -276,6 +318,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            allDates: false,
         );
     }
 
@@ -334,6 +377,7 @@ final class DashboardFilters
             'area_id' => $this->areaId,
             'checking_time' => $this->checkingTime,
             'ctq_type_id' => $this->ctqTypeId,
+            'range' => $this->allDates ? self::RANGE_ALL : null,
         ];
     }
 

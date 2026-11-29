@@ -97,15 +97,15 @@ class ManageDashboardSettings extends Page
             ->components([
                 Section::make('Rentang dan periode')
                     ->icon(Heroicon::OutlinedCalendarDays)
-                    ->description('Nilai awal saat dashboard dibuka tanpa filter di URL.')
+                    ->description('Periode bawaan dashboard auditor. Rentang tanggalnya otomatis memakai seluruh data yang tersedia.')
                     ->schema([
                         TextInput::make('default_range_days')
-                            ->label('Rentang bawaan (hari)')
+                            ->label('Rentang cadangan (hari)')
                             ->integer()
                             ->minValue(1)
                             ->maxValue(3650)
                             ->required()
-                            ->helperText('Contoh 30: dari hari ini sampai 29 hari ke belakang.'),
+                            ->helperText('Hanya dipakai bila belum ada data RQC/TQC sama sekali. Contoh 30: dari hari ini sampai 29 hari ke belakang.'),
                         Select::make('default_period')
                             ->label('Tampilan bawaan')
                             ->options(DashboardFilters::PERIODS)

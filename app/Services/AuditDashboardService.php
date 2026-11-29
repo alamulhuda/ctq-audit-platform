@@ -182,6 +182,105 @@ class AuditDashboardService
     }
 
     /**
+     * Detail per tipe CTQ untuk modal dashboard: proses aktif model
+     * dikelompokkan per area beserta sampel, defect, pass rate, dan defect
+     * rate. Filter area dan tipe CTQ diabaikan karena keduanya justru
+     * dimensi yang ditampilkan.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function ctqTypeBreakdown(DashboardFilters $filters, int $modelId): array
+    {
+        $filters = $filters
+            ->withModel($modelId)
+            ->withCtqType(null)
+            ->withArea(null);
+
+        $rows = $this->itemQuery($filters, $filters->resolvedPeriod())
+            ->selectRaw('model_processes.id as process_id')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_check), 0) as sample')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
+            ->groupBy('model_processes.id')
+            ->get()
+            ->keyBy('process_id');
+
+        $processes = ModelProcess::query()
+            ->active()
+            ->where('model_id', $modelId)
+            ->with(['area:id,name', 'ctqType:id,name'])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        return $processes
+            ->filter(fn (ModelProcess $process): bool => $process->ctq_type_id !== null && $process->ctqType !== null)
+            ->groupBy(fn (ModelProcess $process): int => (int) $process->ctq_type_id)
+            ->map(function ($group, int $ctqTypeId) use ($rows): array {
+                $areas = $group
+                    ->groupBy(fn (ModelProcess $process): int => (int) $process->area_id)
+                    ->map(function ($areaProcesses, int $areaId) use ($rows): array {
+                        $processes = $areaProcesses
+                            ->map(fn (ModelProcess $process): array => $this->processRatePayload(
+                                $process,
+                                $rows->get($process->id),
+                            ))
+                            ->values()
+                            ->all();
+
+                        $sample = (int) array_sum(array_column($processes, 'sample'));
+                        $defect = (int) array_sum(array_column($processes, 'defect'));
+
+                        return [
+                            'id' => $areaId,
+                            'name' => $areaProcesses->first()->area?->name ?? 'Area',
+                            'sample' => $sample,
+                            'defect' => $defect,
+                            'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+                            'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                            'processes' => $processes,
+                        ];
+                    })
+                    ->sortBy('name')
+                    ->values()
+                    ->all();
+
+                $sample = (int) array_sum(array_column($areas, 'sample'));
+                $defect = (int) array_sum(array_column($areas, 'defect'));
+
+                return [
+                    'id' => $ctqTypeId,
+                    'name' => $group->first()->ctqType?->name ?? 'CTQ',
+                    'sample' => $sample,
+                    'defect' => $defect,
+                    'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                    'areas' => $areas,
+                ];
+            })
+            ->sortBy('name')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function processRatePayload(ModelProcess $process, ?object $row): array
+    {
+        $sample = (int) ($row->sample ?? 0);
+        $defect = (int) ($row->defect ?? 0);
+
+        return [
+            'id' => $process->id,
+            'name' => $process->name,
+            'sample' => $sample,
+            'defect' => $defect,
+            'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+            'defect_rate' => $sample > 0 ? $defect / $sample : null,
+        ];
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function defectRates(DashboardFilters $filters, int $modelId, int $areaId, ?int $limit = null): array

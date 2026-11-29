@@ -116,6 +116,41 @@ class DashboardController extends Controller
     }
 
     /**
+     * Halaman detail satu tipe CTQ: proses per area beserta sampel, defect,
+     * pass rate, dan defect rate. Halaman terpisah (bukan modal) supaya
+     * rentang tanggal bisa difilter.
+     */
+    public function ctqType(Request $request, int $ctqType): Response
+    {
+        $filters = DashboardFilters::fromRequest($request);
+        $model = $this->rqc->resolveModel($filters);
+        $options = $this->rqc->filterOptions($model ? $filters->withModel($model['id']) : $filters);
+        $filters = $this->sanitizeCtqType($filters, $options);
+
+        $detail = null;
+        $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
+
+        if ($model) {
+            $detail = collect($this->rqc->ctqTypeBreakdown($dataFilters, $model['id']))
+                ->firstWhere('id', $ctqType);
+
+            abort_if($detail === null, 404);
+        }
+
+        return Inertia::render('Dashboard/CtqType', [
+            'filters' => $filters->toArray(),
+            'filterOptions' => $options,
+            'selection' => $this->selection($filters, $options),
+            'model' => $model ? [
+                ...$model,
+                'image_url' => $this->modelImageUrl($model['name'], $model['photo_path'] ?? null, $model['updated_at'] ?? null),
+            ] : null,
+            'ctqType' => $detail,
+            'settings' => $this->rqc->settings(),
+        ]);
+    }
+
+    /**
      * RQC Inline: konsistensi audit, pass rate harian, defect per proses,
      * detail defect, dan qty checking Pagi/Sore untuk satu area.
      */

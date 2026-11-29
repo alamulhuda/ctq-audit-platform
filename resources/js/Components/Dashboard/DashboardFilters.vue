@@ -1,5 +1,11 @@
 <script setup>
-import { formatDateRange, queryFromFilters, shiftDays, todayString } from '@/Support/dashboard';
+import {
+    countDays,
+    formatDateRange,
+    queryFromFilters,
+    shiftDays,
+    todayString,
+} from '@/Support/dashboard';
 import { router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -7,6 +13,7 @@ const props = defineProps({
     filters: { type: Object, required: true },
     options: { type: Object, required: true },
     routeName: { type: String, required: true },
+    routeParams: { type: Object, default: () => ({}) },
     showCheckingTime: { type: Boolean, default: false },
     showCell: { type: Boolean, default: true },
 });
@@ -24,8 +31,30 @@ watch(
     },
 );
 
+const allDates = computed(() => props.filters.range === 'all');
+
+const presetDays = [7, 14, 30, 60];
+
+const activePreset = computed(() => {
+    if (allDates.value) {
+        return null;
+    }
+
+    const { date_from, date_to } = props.filters;
+
+    if (!date_from || date_to !== todayString()) {
+        return null;
+    }
+
+    const days = countDays(date_from, date_to);
+
+    return presetDays.includes(days) ? days : null;
+});
+
 const rangeText = computed(() =>
-    formatDateRange(props.filters.date_from, props.filters.date_to),
+    allDates.value
+        ? 'Semua tanggal'
+        : formatDateRange(props.filters.date_from, props.filters.date_to),
 );
 
 const factories = computed(() => {
@@ -43,8 +72,11 @@ const checkingTimes = computed(() => props.options.checking_times ?? []);
 
 function navigate(overrides = {}) {
     router.get(
-        route(props.routeName),
-        queryFromFilters(props.filters, overrides),
+        route(props.routeName, {
+            ...props.routeParams,
+            ...queryFromFilters(props.filters, overrides),
+        }),
+        {},
         { preserveScroll: true, preserveState: true, replace: true },
     );
 }
@@ -56,7 +88,7 @@ function applyRange() {
         return;
     }
 
-    navigate({ date_from: from.value, date_to: to.value });
+    navigate({ date_from: from.value, date_to: to.value, range: null });
 }
 
 function applyPreset(days) {
@@ -65,6 +97,12 @@ function applyPreset(days) {
     from.value = shiftDays(end, -(days - 1));
     to.value = end;
     applyRange();
+}
+
+function applyAllDates() {
+    open.value = false;
+
+    navigate({ date_from: null, date_to: null, range: 'all' });
 }
 
 function applyCell(event) {
@@ -119,15 +157,34 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutside));
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Pilih rentang tanggal
                 </p>
-                <div class="mt-2 grid grid-cols-4 gap-1.5">
+                <div class="mt-2 grid grid-cols-3 gap-1.5">
                     <button
-                        v-for="days in [7, 14, 30, 60]"
+                        v-for="days in presetDays"
                         :key="days"
                         type="button"
-                        class="rounded-md bg-slate-100 px-2 py-1 text-sm font-semibold text-slate-700 transition hover:bg-slate-200"
+                        class="rounded-md px-2 py-1 text-sm font-semibold transition"
+                        :class="
+                            activePreset === days
+                                ? 'bg-[#2f7ed8] text-white shadow-sm'
+                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        "
+                        :aria-pressed="activePreset === days"
                         @click="applyPreset(days)"
                     >
                         {{ days }} hari
+                    </button>
+                    <button
+                        type="button"
+                        class="col-span-3 rounded-md px-2 py-1 text-sm font-semibold transition"
+                        :class="
+                            allDates
+                                ? 'bg-[#2f7ed8] text-white shadow-sm'
+                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        "
+                        :aria-pressed="allDates"
+                        @click="applyAllDates"
+                    >
+                        Semua tanggal
                     </button>
                 </div>
                 <div class="mt-3 grid grid-cols-2 gap-2">
