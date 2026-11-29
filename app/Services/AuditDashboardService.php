@@ -6,6 +6,7 @@ use App\Models\Cell;
 use App\Models\CtqType;
 use App\Models\DashboardSetting;
 use App\Models\Model as ProductionModel;
+use App\Models\ModelCell;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
@@ -13,6 +14,7 @@ use App\Models\RqcItem;
 use App\Support\DashboardFilters;
 use App\Support\DashboardPeriods;
 use App\Support\DashboardWidgets;
+use App\Support\ModelCellVisibility;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -476,22 +478,44 @@ class AuditDashboardService
             ->values()
             ->all();
 
-        // Filter cell/factory hanya menampilkan cell yang benar-benar dipakai
-        // model ini (sesi RQC atau inspeksi TQC yang diimpor), bukan seluruh
-        // pabrik. Kalender produksi TQC tidak dipakai sebagai penanda relasi.
-        $cells = Cell::query()
-            ->when($filters->modelId, fn (Builder $query, int $modelId) => $query->whereIn(
-                'id',
-                DB::table('rqc_inspections')
-                    ->where('model_id', $modelId)
-                    ->select('cell_id')
-                    ->union(
-                        DB::table('tqc_inspections')
-                            ->join('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
-                            ->where('purchase_orders.model_id', $modelId)
-                            ->select('tqc_inspections.cell_id'),
-                    ),
-            ))
+        // Filter cell/factory mengikuti penugasan cell per model (pivot
+        // `model_cell`). Cell yang dinonaktifkan pada pivot disembunyikan.
+        // Model yang belum punya penugasan memakai relasi data (sesi RQC atau
+        // inspeksi TQC impor) agar perilaku lama tetap jalan.
+        $assignedCells = $filters->modelId
+            ? ModelCell::query()
+                ->where('model_id', $filters->modelId)
+                ->pluck('is_active', 'cell_id')
+            : collect();
+
+        $cellsQuery = Cell::query();
+
+        if ($filters->modelId) {
+            if ($assignedCells->isNotEmpty()) {
+                $cellsQuery->whereIn(
+                    'id',
+                    $assignedCells
+                        ->filter(fn (bool $active): bool => $active)
+                        ->keys()
+                        ->all(),
+                );
+            } else {
+                $cellsQuery->whereIn(
+                    'id',
+                    DB::table('rqc_inspections')
+                        ->where('model_id', $filters->modelId)
+                        ->select('cell_id')
+                        ->union(
+                            DB::table('tqc_inspections')
+                                ->join('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
+                                ->where('purchase_orders.model_id', $filters->modelId)
+                                ->select('tqc_inspections.cell_id'),
+                        ),
+                );
+            }
+        }
+
+        $cells = $cellsQuery
             ->orderBy('factory')
             ->orderBy('name')
             ->get(['id', 'name', 'factory'])
@@ -503,9 +527,9 @@ class AuditDashboardService
             ->values()
             ->all();
 
-        // Model baru belum punya data di cell mana pun; tampilkan semua cell
+        // Model baru tanpa penugasan dan tanpa data: tampilkan semua cell
         // supaya filter tetap bisa dipakai.
-        if ($filters->modelId && $cells === []) {
+        if ($filters->modelId && $assignedCells->isEmpty() && $cells === []) {
             $cells = Cell::query()
                 ->orderBy('factory')
                 ->orderBy('name')
@@ -693,6 +717,8 @@ class AuditDashboardService
 
     private function itemQuery(DashboardFilters $filters, string $period): QueryBuilder
     {
+        $visibleCells = ModelCellVisibility::forModel($filters->modelId);
+
         $query = DB::table('rqc_items')
             ->join('rqc_inspections', 'rqc_inspections.id', '=', 'rqc_items.rqc_inspection_id')
             ->join('model_processes', 'model_processes.id', '=', 'rqc_items.model_process_id')
@@ -701,6 +727,7 @@ class AuditDashboardService
                 $filters->dateTo->toDateString(),
             ])
             ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.model_id', $id))
+            ->when($visibleCells !== null, fn (QueryBuilder $query) => $query->whereIn('rqc_inspections.cell_id', $visibleCells))
             ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.cell_id', $id))
             ->when($filters->purchaseOrderId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.purchase_order_id', $id))
             ->when($filters->areaId, fn (QueryBuilder $query, int $id) => $query->where('model_processes.area_id', $id))
@@ -731,6 +758,8 @@ class AuditDashboardService
 
     private function applyInspectionFilters(Builder $query, DashboardFilters $filters): Builder
     {
+        $visibleCells = ModelCellVisibility::forModel($filters->modelId);
+
         $query
             ->whereBetween('inspected_date', [
                 $filters->dateFrom->toDateString(),
@@ -739,7 +768,8 @@ class AuditDashboardService
             ->when($filters->modelId, fn (Builder $query, int $id) => $query->where('model_id', $id))
             ->when($filters->cellId, fn (Builder $query, int $id) => $query->where('cell_id', $id))
             ->when($filters->purchaseOrderId, fn (Builder $query, int $id) => $query->where('purchase_order_id', $id))
-            ->when($filters->checkingTime, fn (Builder $query, string $value) => $query->where('checking_time', $value));
+            ->when($filters->checkingTime, fn (Builder $query, string $value) => $query->where('checking_time', $value))
+            ->when($visibleCells !== null, fn (Builder $query) => $query->whereIn('cell_id', $visibleCells));
 
         if ($filters->resolvedPeriod() === DashboardFilters::WEEKLY) {
             $query->whereIn(DB::raw('WEEKDAY(inspected_date)'), $filters->weekdayIndexes());

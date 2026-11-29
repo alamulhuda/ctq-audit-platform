@@ -5,10 +5,14 @@ namespace Tests\Feature\Filament;
 use App\Filament\Resources\ModelProcesses\Pages\EditModelProcess;
 use App\Filament\Resources\ModelProcesses\RelationManagers\DefectsRelationManager;
 use App\Filament\Resources\Models\Pages\CreateModel;
+use App\Filament\Resources\Models\Pages\EditModel;
 use App\Filament\Resources\Models\Pages\ListModels;
+use App\Filament\Resources\Models\RelationManagers\CellsRelationManager;
+use App\Filament\Resources\Models\RelationManagers\ProcessesRelationManager;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\Model;
+use App\Models\ModelCell;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
@@ -130,6 +134,71 @@ class MasterResourcesTest extends TestCase
             ->get("/admin/model-processes/{$process->id}/edit")
             ->assertOk()
             ->assertSee('Defect');
+    }
+
+    public function test_admin_can_assign_cells_to_a_model(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $model = Model::query()->firstOrFail();
+        $cell = Cell::query()->where('name', 'F2-2')->firstOrFail();
+
+        $this->actingAs($admin);
+
+        Livewire::test(CellsRelationManager::class, [
+            'ownerRecord' => $model,
+            'pageClass' => EditModel::class,
+        ])
+            ->callTableAction('create', data: [
+                'cell_id' => $cell->id,
+                'is_active' => true,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('model_cell', [
+            'model_id' => $model->id,
+            'cell_id' => $cell->id,
+            'is_active' => true,
+        ]);
+
+        Livewire::test(CellsRelationManager::class, [
+            'ownerRecord' => $model,
+            'pageClass' => EditModel::class,
+        ])
+            ->callTableAction('visibility', ModelCell::query()->where('cell_id', $cell->id)->firstOrFail());
+
+        $this->assertDatabaseHas('model_cell', [
+            'model_id' => $model->id,
+            'cell_id' => $cell->id,
+            'is_active' => false,
+        ]);
+    }
+
+    public function test_admin_can_toggle_every_process_of_an_area_at_once(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $process = ModelProcess::query()->firstOrFail();
+        $model = Model::query()->findOrFail($process->model_id);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ProcessesRelationManager::class, [
+            'ownerRecord' => $model,
+            'pageClass' => EditModel::class,
+        ])
+            ->callTableAction('areaStatus', data: [
+                'area_id' => $process->area_id,
+                'is_active' => 0,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame(
+            0,
+            ModelProcess::query()
+                ->where('model_id', $model->id)
+                ->where('area_id', $process->area_id)
+                ->where('is_active', true)
+                ->count(),
+        );
     }
 
     public function test_process_defect_name_is_unique_per_process(): void

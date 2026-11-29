@@ -6,6 +6,7 @@ use App\Models\DashboardSetting;
 use App\Models\PurchaseOrder;
 use App\Support\DashboardFilters;
 use App\Support\DashboardPeriods;
+use App\Support\ModelCellVisibility;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
@@ -163,6 +164,8 @@ class TqcDashboardService
 
     private function defectQuery(DashboardFilters $filters, ?string $period = null): QueryBuilder
     {
+        $visibleCells = ModelCellVisibility::forModel($filters->modelId);
+
         $query = DB::table('tqc_defects')
             ->join('tqc_inspections', 'tqc_inspections.id', '=', 'tqc_defects.tqc_inspection_id')
             ->whereBetween('tqc_inspections.inspected_date', [
@@ -173,7 +176,8 @@ class TqcDashboardService
             ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->whereIn(
                 'tqc_inspections.purchase_order_id',
                 PurchaseOrder::query()->where('model_id', $id)->select('id'),
-            ));
+            ))
+            ->when($visibleCells !== null, fn (QueryBuilder $query) => $query->whereIn('tqc_inspections.cell_id', $visibleCells));
 
         if (($period ?? $filters->resolvedPeriod()) === DashboardFilters::WEEKLY) {
             $query->whereIn(
@@ -187,13 +191,16 @@ class TqcDashboardService
 
     private function sampleQuery(DashboardFilters $filters, ?string $period = null): QueryBuilder
     {
+        $visibleCells = ModelCellVisibility::forModel($filters->modelId);
+
         $query = DB::table('tqc_daily_checks')
             ->whereBetween('check_date', [
                 $filters->dateFrom->toDateString(),
                 $filters->dateTo->toDateString(),
             ])
             ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('cell_id', $id))
-            ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->where('model_id', $id));
+            ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->where('model_id', $id))
+            ->when($visibleCells !== null, fn (QueryBuilder $query) => $query->whereIn('cell_id', $visibleCells));
 
         if (($period ?? $filters->resolvedPeriod()) === DashboardFilters::WEEKLY) {
             $query->whereIn(DB::raw('WEEKDAY(check_date)'), $filters->weekdayIndexes());

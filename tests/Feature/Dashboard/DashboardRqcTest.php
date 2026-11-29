@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Cell;
 use App\Models\CtqType;
 use App\Models\Model as ProductionModel;
+use App\Models\ModelCell;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
@@ -507,6 +508,126 @@ class DashboardRqcTest extends TestCase
                     'filterOptions.cells',
                     fn ($cells) => collect($cells)->pluck('name')->all() === ['F1-1', 'F2-1'],
                 )
+            );
+    }
+
+    public function test_cell_filter_options_follow_model_cell_assignments(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        // F1-1 punya data RQC, tetapi penugasan model menentukan tampil/tidak.
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving);
+
+        $f11 = Cell::query()->where('name', 'F1-1')->firstOrFail();
+        $f12 = Cell::query()->where('name', 'F1-2')->firstOrFail();
+
+        ModelCell::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'cell_id' => $f11->id,
+            'is_active' => false,
+        ]);
+        ModelCell::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'cell_id' => $f12->id,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?model_id='.$this->purchaseOrder->model_id)
+            ->assertInertia(fn ($page) => $page
+                ->where(
+                    'filterOptions.cells',
+                    fn ($cells) => collect($cells)->pluck('name')->all() === ['F1-2'],
+                )
+            );
+    }
+
+    public function test_dashboard_totals_ignore_hidden_cells(): void
+    {
+        $modelId = $this->purchaseOrder->model_id;
+        $f11 = Cell::query()->where('name', 'F1-1')->firstOrFail();
+        $f12 = Cell::query()->where('name', 'F1-2')->firstOrFail();
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create(), [
+            'LINE UP' => 2,
+        ]);
+        $this->createSession(
+            '2026-11-02',
+            RqcInspection::MORNING,
+            User::factory()->assignedToAllModels()->create(),
+            [],
+            $f12,
+        );
+
+        ModelCell::query()->create(['model_id' => $modelId, 'cell_id' => $f11->id, 'is_active' => true]);
+        ModelCell::query()->create(['model_id' => $modelId, 'cell_id' => $f12->id, 'is_active' => false]);
+
+        // TQC: F1-1 punya defect, F1-2 punya defect tapi cell-nya disembunyikan.
+        $this->createTqcWithDefects('2026-11-02', ['APPEARANCE' => 96], 960);
+
+        $importId = DB::table('tqc_imports')->insertGetId([
+            'user_id' => User::factory()->create()->id,
+            'file_name' => 'tqc-f12.csv',
+            'status' => 'completed',
+            'rows_read' => 1,
+            'imported_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $inspectionId = DB::table('tqc_inspections')->insertGetId([
+            'tqc_import_id' => $importId,
+            'inspected_date' => '2026-11-02',
+            'time_start' => '08:00:00',
+            'cell_id' => $f12->id,
+            'purchase_order_id' => $this->purchaseOrder->id,
+            'seq' => 1,
+            'category' => 'Assembly',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tqc_defects')->insert([
+            'tqc_inspection_id' => $inspectionId,
+            'type' => 'APPEARANCE',
+            'defect_name' => 'Defect F1-2',
+            'ctq_type_id' => CtqType::query()->where('name', 'APPEARANCE')->value('id'),
+            'qty' => 7,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tqc_daily_checks')->insert([
+            'check_date' => '2026-11-02',
+            'cell_id' => $f12->id,
+            'model_id' => $modelId,
+            'target_per_hour' => 120,
+            'hours' => 8,
+            'qty_check' => 960,
+            'origin' => 'manual',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $auditor = User::factory()->auditor()->create();
+        $range = '&date_from=2026-11-02&date_to=2026-11-02&period=daily';
+
+        $this->actingAs($auditor)
+            ->get('/dashboard?model_id='.$modelId.$range)
+            ->assertInertia(fn ($page) => $page
+                ->where('rqc.sample', 20)
+                ->where('rqc.defect', 2)
+                ->where('tqc.sample', 960)
+                ->where('tqc.defect', 96)
+            );
+
+        // Semua cell dinonaktifkan: dashboard tidak boleh menampilkan data.
+        ModelCell::query()->where('model_id', $modelId)->update(['is_active' => false]);
+
+        $this->actingAs($auditor)
+            ->get('/dashboard?model_id='.$modelId.$range)
+            ->assertInertia(fn ($page) => $page
+                ->where('rqc.sample', 0)
+                ->where('rqc.pass_rate', null)
+                ->where('tqc.sample', 0)
+                ->where('tqc.available', false)
             );
     }
 

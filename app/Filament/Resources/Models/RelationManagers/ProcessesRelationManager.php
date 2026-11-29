@@ -14,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -142,6 +143,44 @@ class ProcessesRelationManager extends RelationManager
                     ->label('USP'),
             ])
             ->headerActions([
+                Action::make('areaStatus')
+                    ->label('Status per area')
+                    ->icon(Heroicon::OutlinedRectangleGroup)
+                    ->modalHeading('Aktif/nonaktif semua proses per area')
+                    ->modalDescription('Menonaktifkan area menghilangkannya dari input RQC dan dashboard model ini tanpa menghapus riwayat.')
+                    ->schema([
+                        Select::make('area_id')
+                            ->label('Area')
+                            ->options(fn (): array => $this->getOwnerRecord()
+                                ->processes()
+                                ->with('area:id,name')
+                                ->get()
+                                ->pluck('area.name', 'area_id')
+                                ->filter()
+                                ->unique()
+                                ->sort()
+                                ->all())
+                            ->required(),
+                        Select::make('is_active')
+                            ->label('Status proses di area ini')
+                            ->options([1 => 'Aktif', 0 => 'Nonaktif'])
+                            ->default(0)
+                            ->required(),
+                    ])
+                    ->action(function (array $data): void {
+                        $this->getOwnerRecord()
+                            ->processes()
+                            ->where('area_id', $data['area_id'])
+                            ->get()
+                            ->each(fn (ModelProcess $process) => $process->update([
+                                'is_active' => (bool) $data['is_active'],
+                            ]));
+
+                        Notification::make()
+                            ->title((bool) $data['is_active'] ? 'Semua proses area diaktifkan' : 'Semua proses area dinonaktifkan')
+                            ->success()
+                            ->send();
+                    }),
                 CreateAction::make()->label('Tambah proses'),
             ])
             ->recordActions([

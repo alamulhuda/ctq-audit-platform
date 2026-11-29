@@ -42,6 +42,14 @@ class Model extends EloquentModel
     }
 
     /**
+     * Penugasan cell untuk filter dashboard model ini.
+     */
+    public function cellAssignments(): HasMany
+    {
+        return $this->hasMany(ModelCell::class);
+    }
+
+    /**
      * Roving yang ditugaskan menginput model ini.
      */
     public function rovers(): BelongsToMany
