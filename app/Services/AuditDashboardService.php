@@ -477,7 +477,8 @@ class AuditDashboardService
             ->all();
 
         // Filter cell/factory hanya menampilkan cell yang benar-benar dipakai
-        // model ini (RQC atau kalender TQC), bukan seluruh pabrik.
+        // model ini (sesi RQC atau inspeksi TQC yang diimpor), bukan seluruh
+        // pabrik. Kalender produksi TQC tidak dipakai sebagai penanda relasi.
         $cells = Cell::query()
             ->when($filters->modelId, fn (Builder $query, int $modelId) => $query->whereIn(
                 'id',
@@ -485,9 +486,10 @@ class AuditDashboardService
                     ->where('model_id', $modelId)
                     ->select('cell_id')
                     ->union(
-                        DB::table('tqc_daily_checks')
-                            ->where('model_id', $modelId)
-                            ->select('cell_id'),
+                        DB::table('tqc_inspections')
+                            ->join('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
+                            ->where('purchase_orders.model_id', $modelId)
+                            ->select('tqc_inspections.cell_id'),
                     ),
             ))
             ->orderBy('factory')

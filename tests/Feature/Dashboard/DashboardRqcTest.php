@@ -460,14 +460,37 @@ class DashboardRqcTest extends TestCase
     {
         $roving = User::factory()->assignedToAllModels()->create();
 
-        // Cell dari sesi RQC model ini.
+        // Cell dari sesi RQC model ini (F1-1).
         $this->createSession('2026-11-02', RqcInspection::MORNING, $roving);
 
-        // Cell dari kalender produksi TQC model ini.
+        // Cell dari inspeksi TQC yang diimpor untuk model ini (F2-1).
         $tqcCell = Cell::query()->where('name', 'F2-1')->firstOrFail();
+        $importId = DB::table('tqc_imports')->insertGetId([
+            'user_id' => User::factory()->create()->id,
+            'file_name' => 'tqc-2026-11-02.csv',
+            'status' => 'completed',
+            'rows_read' => 1,
+            'imported_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tqc_inspections')->insert([
+            'tqc_import_id' => $importId,
+            'inspected_date' => '2026-11-02',
+            'time_start' => '08:00:00',
+            'cell_id' => $tqcCell->id,
+            'purchase_order_id' => $this->purchaseOrder->id,
+            'seq' => 1,
+            'category' => 'Assembly',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Kalender produksi saja tidak dianggap relasi ke model (F2-2).
+        $calendarCell = Cell::query()->where('name', 'F2-2')->firstOrFail();
         DB::table('tqc_daily_checks')->insert([
             'check_date' => '2026-11-02',
-            'cell_id' => $tqcCell->id,
+            'cell_id' => $calendarCell->id,
             'model_id' => $this->purchaseOrder->model_id,
             'target_per_hour' => 120,
             'hours' => 8,
