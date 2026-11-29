@@ -14,6 +14,8 @@ Route::middleware(['auth', EnsureDashboardAccess::class])->group(function () {
         ->whereNumber('ctqType')
         ->name('dashboard.ctq');
     Route::get('/dashboard/rqc', [DashboardController::class, 'rqc'])->name('dashboard.rqc');
+    Route::get('/dashboard/rqc/immediate-action', [DashboardController::class, 'immediateAction'])
+        ->name('dashboard.rqc.immediate-action');
     Route::get('/dashboard/tqc', [DashboardController::class, 'tqc'])->name('dashboard.tqc');
 });
 

@@ -6,18 +6,33 @@ import { computed } from 'vue';
 
 const props = defineProps({
     items: { type: Array, required: true },
+    focusId: { type: Number, default: null },
     dailyLimit: { type: Number, default: 0.2 },
     weeklyLimit: { type: Number, default: 0.05 },
     fill: { type: Boolean, default: false },
 });
 
-const rows = computed(() => props.items.filter((item) => item.sample > 0).slice(0, 10));
+// Proses yang difokuskan tetap tampil walau defect rate-nya di luar 10 besar.
+const rows = computed(() => {
+    const visible = props.items.filter((item) => item.sample > 0);
+    const top = visible.slice(0, 10);
+    const focused = props.focusId
+        ? visible.find((item) => item.id === props.focusId)
+        : null;
+
+    return focused && !top.includes(focused) ? [...top, focused] : top;
+});
+
+const focusColor = '#f2a33c';
 
 const option = computed(() => {
-    const data = rows.value.map((row) => Number(((row.defect_rate ?? 0) * 100).toFixed(3)));
+    const ordered = [...rows.value].reverse();
+    const values = ordered.map((row) =>
+        Number(((row.defect_rate ?? 0) * 100).toFixed(3)),
+    );
     const weeklyPercent = Number((props.weeklyLimit * 100).toFixed(1));
     const dailyPercent = Number((props.dailyLimit * 100).toFixed(1));
-    const max = Math.max(dailyPercent + 2.5, ...data, 5);
+    const max = Math.max(dailyPercent + 2.5, ...values, 5);
 
     return {
         grid: {
@@ -58,7 +73,7 @@ const option = computed(() => {
         },
         yAxis: {
             type: 'category',
-            data: [...rows.value].reverse().map((row) => row.name),
+            data: ordered.map((row) => row.name),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#e2e8f0' } },
             axisLabel: {
@@ -72,7 +87,11 @@ const option = computed(() => {
             {
                 type: 'bar',
                 barMaxWidth: 20,
-                data: [...data].reverse(),
+                data: ordered.map((row, index) =>
+                    props.focusId === row.id
+                        ? { value: values[index], itemStyle: { color: focusColor } }
+                        : values[index],
+                ),
                 itemStyle: { color: '#b91c1c', borderRadius: [0, 3, 3, 0] },
                 label: {
                     show: true,

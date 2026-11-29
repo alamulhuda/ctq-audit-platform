@@ -82,7 +82,6 @@ class DashboardSettingsTest extends TestCase
             ->get('/dashboard/rqc?date_from=2026-11-01&date_to=2026-11-30&period=weekly')
             ->assertInertia(fn ($page) => $page
                 ->where('settings.rqc_widgets', ['findings', 'summary_stats'])
-                ->has('findings', 1)
             );
     }
 

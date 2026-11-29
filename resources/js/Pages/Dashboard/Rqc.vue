@@ -1,7 +1,6 @@
 <script setup>
 import DashboardFilters from '@/Components/Dashboard/DashboardFilters.vue';
 import HorizontalBars from '@/Components/Dashboard/HorizontalBars.vue';
-import ImmediateActionModal from '@/Components/Dashboard/ImmediateActionModal.vue';
 import ModelImage from '@/Components/Dashboard/ModelImage.vue';
 import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
 import PassRateLineChart from '@/Components/Dashboard/PassRateLineChart.vue';
@@ -9,7 +8,7 @@ import ProcessDefectChart from '@/Components/Dashboard/ProcessDefectChart.vue';
 import QtyCheckingChart from '@/Components/Dashboard/QtyCheckingChart.vue';
 import { formatNumber, formatPercent, queryFromFilters } from '@/Support/dashboard';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 const props = defineProps({
     filters: { type: Object, required: true },
@@ -19,20 +18,37 @@ const props = defineProps({
     areas: { type: Array, required: true },
     selectedAreaId: { type: Number, default: null },
     selectedArea: { type: Object, default: null },
+    processFocus: { type: Object, default: null },
     consistency: { type: Object, default: null },
     dailySeries: { type: Array, required: true },
     processRates: { type: Array, required: true },
     defectRates: { type: Array, required: true },
     qtyChecking: { type: Array, required: true },
-    findings: { type: Array, required: true },
     settings: { type: Object, required: true },
 });
 
-const actionOpen = ref(false);
 const widgets = computed(() => props.settings.rqc_widgets ?? []);
 
 function hasWidget(key) {
     return widgets.value.includes(key);
+}
+
+const immediateActionHref = computed(() =>
+    route(
+        'dashboard.rqc.immediate-action',
+        queryFromFilters(props.filters, {
+            area_id: props.selectedAreaId,
+            process_id: props.processFocus?.id ?? null,
+        }),
+    ),
+);
+
+function clearProcess() {
+    router.get(
+        route('dashboard.rqc'),
+        queryFromFilters(props.filters, { process_id: null }),
+        { preserveScroll: true, preserveState: true, replace: true },
+    );
 }
 
 function selectArea(area) {
@@ -133,6 +149,27 @@ function lowerSpan(key) {
             >
                 {{ area.name }}
             </button>
+
+            <button
+                v-if="processFocus"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-md bg-[#f2a33c] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#e5942b]"
+                @click="clearProcess"
+            >
+                Proses: {{ processFocus.name }}
+                <svg
+                    class="h-3.5 w-3.5"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                >
+                    <path
+                        fill-rule="evenodd"
+                        d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                        clip-rule="evenodd"
+                    />
+                </svg>
+            </button>
         </div>
 
         <div
@@ -201,14 +238,13 @@ function lowerSpan(key) {
                         </p>
                     </div>
 
-                    <button
+                    <Link
                         v-if="hasWidget('findings')"
-                        type="button"
+                        :href="immediateActionHref"
                         class="rounded-md bg-[#22c55e] px-4 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow transition hover:bg-[#16a34a]"
-                        @click="actionOpen = true"
                     >
                         Immediate Action
-                    </button>
+                    </Link>
                 </div>
             </section>
 
@@ -223,6 +259,7 @@ function lowerSpan(key) {
                 <div class="min-h-0 flex-1">
                     <ProcessDefectChart
                         :items="processRates"
+                        :focus-id="processFocus?.id ?? null"
                         :daily-limit="settings.daily_threshold"
                         :weekly-limit="settings.weekly_threshold"
                         fill
@@ -264,12 +301,5 @@ function lowerSpan(key) {
                 </div>
             </section>
         </div>
-
-        <ImmediateActionModal
-            :open="actionOpen"
-            :findings="findings"
-            :area-name="areaLabel"
-            @close="actionOpen = false"
-        />
     </div>
 </template>

@@ -7,8 +7,10 @@ use App\Models\Cell;
 use App\Models\CtqType;
 use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
+use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
 use App\Models\RqcInspection;
+use App\Models\RqcItem;
 use App\Models\User;
 use App\Services\RqcInspectionService;
 use Database\Seeders\MasterSeeder;
@@ -305,11 +307,6 @@ class DashboardRqcTest extends TestCase
                 ->where('qtyChecking.1.value', 'AFTERNOON')
                 ->where('qtyChecking.1.sample', 0)
                 ->where('dailySeries.0.pass_rate', 0.75)
-                ->has('findings', 1)
-                ->where('findings.0.root_cause', 'Mesin tidak stabil')
-                ->where('findings.0.action_plan', 'Ganti komponen')
-                ->where('findings.0.stop_line_duration', '10 menit')
-                ->where('findings.0.defects.0.name', 'LINE UP')
             );
     }
 
@@ -330,7 +327,6 @@ class DashboardRqcTest extends TestCase
                 ->where('consistency.defect', 0)
                 ->where('processRates.0.name', 'Stitching')
                 ->has('defectRates', 0)
-                ->has('findings', 0)
             );
 
         $this->actingAs($auditor)
@@ -457,6 +453,193 @@ class DashboardRqcTest extends TestCase
                 ->where('defects.0.rate', fn ($value) => abs($value - (96 / 960)) < 0.0000001)
                 ->where('defects.1.name', 'Defect FUNCTION')
                 ->where('defects.1.qty', 14)
+            );
+    }
+
+    public function test_cell_filter_options_only_list_cells_used_by_the_model(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        // Cell dari sesi RQC model ini.
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving);
+
+        // Cell dari kalender produksi TQC model ini.
+        $tqcCell = Cell::query()->where('name', 'F2-1')->firstOrFail();
+        DB::table('tqc_daily_checks')->insert([
+            'check_date' => '2026-11-02',
+            'cell_id' => $tqcCell->id,
+            'model_id' => $this->purchaseOrder->model_id,
+            'target_per_hour' => 120,
+            'hours' => 8,
+            'qty_check' => 960,
+            'origin' => 'manual',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?model_id='.$this->purchaseOrder->model_id)
+            ->assertInertia(fn ($page) => $page
+                ->where(
+                    'filterOptions.cells',
+                    fn ($cells) => collect($cells)->pluck('name')->all() === ['F1-1', 'F2-1'],
+                )
+            );
+    }
+
+    public function test_immediate_action_page_lists_findings_per_defect_with_photos(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $inspection = $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 2,
+            'HEEL HEIGHT' => 1,
+        ]);
+
+        $item = RqcItem::query()
+            ->where('rqc_inspection_id', $inspection->id)
+            ->firstOrFail();
+        $lineUp = $item->defects()
+            ->whereHas('processDefect', fn ($query) => $query->where('name', 'LINE UP'))
+            ->firstOrFail();
+        $lineUp->update([
+            'photo' => 'rqc/defect.jpg',
+            'action_plan' => 'Ganti komponen',
+            'photo_action_plan' => 'rqc/action.jpg',
+        ]);
+
+        $auditor = User::factory()->auditor()->create();
+        $range = '?date_from=2026-11-02&date_to=2026-11-02&period=daily&model_id='
+            .$this->purchaseOrder->model_id.'&area_id='.$this->assembly->id;
+
+        $this->actingAs($auditor)
+            ->get('/dashboard/rqc/immediate-action'.$range)
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard/ImmediateAction')
+                ->has('rows', 2)
+                ->has('filterOptions.defects')
+                ->where('rows', function ($rows) {
+                    $row = collect($rows)->firstWhere('defect', 'LINE UP');
+
+                    return $row !== null
+                        && $row['process'] === 'Back height/ Quarter'
+                        && $row['qty_check'] === 20
+                        && $row['qty_defect'] === 2
+                        && abs($row['defect_rate'] - 0.1) < 1e-9
+                        && $row['action_plan'] === 'Ganti komponen'
+                        && $row['root_cause'] === 'Mesin tidak stabil'
+                        && $row['stop_line_duration'] === '10 menit'
+                        && str_contains((string) $row['photo_url'], 'rqc/defect.jpg')
+                        && str_contains((string) $row['photo_action_plan_url'], 'rqc/action.jpg');
+                })
+            );
+
+        $heelHeight = ProcessDefect::query()->where('name', 'HEEL HEIGHT')->firstOrFail();
+
+        $this->actingAs($auditor)
+            ->get('/dashboard/rqc/immediate-action'.$range.'&defect_id='.$heelHeight->id)
+            ->assertInertia(fn ($page) => $page
+                ->has('rows', 1)
+                ->where('rows.0.defect', 'HEEL HEIGHT')
+                ->where('rows.0.qty_defect', 1)
+            );
+    }
+
+    public function test_ctq_type_process_opens_rqc_inline_with_the_same_rate(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        // Proses kedua di area yang sama supaya fokus proses benar-benar
+        // menyempitkan angka, bukan sekadar menyempitkan area.
+        $second = ModelProcess::query()->create([
+            'model_id' => $this->purchaseOrder->model_id,
+            'area_id' => $this->assembly->id,
+            'ctq_type_id' => $this->assemblyProcess->ctq_type_id,
+            'name' => 'Heel height check',
+            'qty_check_default' => 20,
+            'sort_order' => 5,
+            'is_active' => true,
+        ]);
+        $defect = $second->defects()->create([
+            'name' => 'HEEL HEIGHT',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 2,
+        ]);
+
+        app(RqcInspectionService::class)->create([
+            'inspected_date' => '2026-11-02',
+            'checking_time' => RqcInspection::AFTERNOON,
+            'cell_id' => $this->cell->id,
+            'area_ids' => [$this->assembly->id],
+            'purchase_order_id' => $this->purchaseOrder->id,
+            'items' => [
+                [
+                    'model_process_id' => $second->id,
+                    'defects' => [
+                        [
+                            'process_defect_id' => $defect->id,
+                            'qty' => 1,
+                            'action_plan' => 'Ganti komponen',
+                            'root_cause' => 'Mesin tidak stabil',
+                            'stop_line_duration' => '10 menit',
+                            'corrective' => 'Kalibrasi ulang',
+                        ],
+                    ],
+                    'root_cause' => 'Mesin tidak stabil',
+                    'action_plan' => 'Ganti komponen',
+                    'stop_line_duration' => '10 menit',
+                    'corrective' => 'Kalibrasi ulang',
+                ],
+            ],
+        ], $roving);
+
+        $auditor = User::factory()->auditor()->create();
+        $range = '?date_from=2026-11-02&date_to=2026-11-02&period=daily&model_id='.$this->purchaseOrder->model_id;
+
+        $this->actingAs($auditor)
+            ->get('/dashboard/ctq/'.$this->assemblyProcess->ctq_type_id.$range)
+            ->assertInertia(fn ($page) => $page
+                ->where('ctqType.areas.0.name', 'Assembly')
+                ->where('ctqType.areas.0.processes', function ($processes) use ($second) {
+                    $row = collect($processes)->firstWhere('id', $second->id);
+
+                    return abs($row['defect_rate'] - 0.025) < 1e-9
+                        && abs($row['pass_rate'] - 0.975) < 1e-9;
+                })
+            );
+
+        $this->actingAs($auditor)
+            ->get('/dashboard/rqc'.$range.'&area_id='.$this->assembly->id.'&process_id='.$second->id)
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard/Rqc')
+                ->where('processFocus.name', 'Heel height check')
+                ->where('selectedAreaId', $this->assembly->id)
+                ->where('filters.process_id', $second->id)
+                // Angka fokus proses harus sama dengan rate di halaman tipe CTQ.
+                ->where('consistency.sample', 40)
+                ->where('consistency.defect', 1)
+                ->where('consistency.pass_rate', fn ($value) => abs($value - 0.975) < 1e-9)
+                ->where('consistency.defect_rate', fn ($value) => abs($value - 0.025) < 1e-9)
+                // Chart proses tetap memuat semua proses area.
+                ->has('processRates', 2)
+                // Qty checking ikut ter-scope ke proses: hanya defect Sore.
+                ->where('qtyChecking.0.sample', 20)
+                ->where('qtyChecking.0.defect', 0)
+                ->where('qtyChecking.1.sample', 20)
+                ->where('qtyChecking.1.defect', 1)
+            );
+
+        $this->actingAs($auditor)
+            ->get('/dashboard/rqc'.$range.'&process_id=999999')
+            ->assertInertia(fn ($page) => $page
+                ->where('processFocus', null)
+                ->where('filters.process_id', null)
+                ->where('consistency.sample', 80)
+                ->where('consistency.defect', 3)
             );
     }
 
@@ -660,7 +843,6 @@ class DashboardRqcTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('model.name', 'GALAXY 8 M')
                 ->has('areas', 2)
-                ->has('findings', 0)
                 ->where('consistency.sample', 0)
             );
     }

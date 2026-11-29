@@ -13,6 +13,20 @@ const props = defineProps({
 });
 
 /**
+ * Tautan ke RQC Inline untuk satu proses. Filter aktif ikut dibawa supaya
+ * rentang tanggal dan cell sama dengan rate yang tampil di halaman ini.
+ */
+const processHref = (area, process) =>
+    route(
+        'dashboard.rqc',
+        queryFromFilters(props.filters, {
+            area_id: area.id,
+            process_id: process.id,
+            defect_id: null,
+        }),
+    );
+
+/**
  * Kembali ke dashboard dengan rentang tanggal direset ke "Semua tanggal"
  * supaya data yang tampil tidak lagi terpotong filter rentang terakhir.
  */
@@ -106,7 +120,7 @@ const backHref = computed(() =>
                 Belum ada proses aktif untuk CTQ Type ini.
             </p>
 
-            <div v-else class="mt-3 flex flex-wrap items-start gap-4">
+            <div v-else class="mt-3 flex flex-wrap items-start justify-center gap-4">
                 <section
                     v-for="area in ctqType.areas"
                     :key="area.id"
@@ -121,11 +135,12 @@ const backHref = computed(() =>
                     </div>
 
                     <div class="process-grid mt-2">
-                        <article
+                        <Link
                             v-for="process in area.processes"
                             :key="process.id"
-                            class="min-w-0 rounded-lg border border-slate-200 bg-white p-2 shadow-sm"
-                            :title="`${formatNumber(process.sample)} sampel · ${formatNumber(process.defect)} defect`"
+                            :href="processHref(area, process)"
+                            class="min-w-0 rounded-lg border border-slate-200 bg-white p-2 shadow-sm transition hover:-translate-y-0.5 hover:border-[#2f7ed8] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f7ed8]"
+                            :title="`Buka RQC Inline · ${formatNumber(process.sample)} sampel · ${formatNumber(process.defect)} defect`"
                         >
                             <p
                                 class="flex min-h-[2.25rem] items-center justify-center px-1 text-center text-[11px] font-black uppercase leading-tight text-[#ef4136]"
@@ -158,7 +173,7 @@ const backHref = computed(() =>
                                     {{ formatPercent(process.defect_rate, 2) }}
                                 </p>
                             </div>
-                        </article>
+                        </Link>
                     </div>
                 </section>
             </div>

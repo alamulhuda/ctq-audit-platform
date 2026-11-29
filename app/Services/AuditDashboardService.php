@@ -9,7 +9,6 @@ use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
 use App\Models\ProcessDefect;
 use App\Models\PurchaseOrder;
-use App\Models\RqcInspection;
 use App\Models\RqcItem;
 use App\Support\DashboardFilters;
 use App\Support\DashboardPeriods;
@@ -142,7 +141,9 @@ class AuditDashboardService
      */
     public function processRates(DashboardFilters $filters, int $modelId, int $areaId): array
     {
-        $filters = $filters->withModel($modelId)->withArea($areaId);
+        // Fokus satu proses tidak menyempitkan daftar proses di chart; proses
+        // terpilih cukup di-highlight di sisi Vue.
+        $filters = $filters->withModel($modelId)->withArea($areaId)->withProcess(null);
 
         $rows = $this->itemQuery($filters, $filters->resolvedPeriod())
             ->selectRaw('model_processes.id as process_id')
@@ -194,7 +195,8 @@ class AuditDashboardService
         $filters = $filters
             ->withModel($modelId)
             ->withCtqType(null)
-            ->withArea(null);
+            ->withArea(null)
+            ->withProcess(null);
 
         $rows = $this->itemQuery($filters, $filters->resolvedPeriod())
             ->selectRaw('model_processes.id as process_id')
@@ -357,7 +359,6 @@ class AuditDashboardService
         return $this->itemQuery($filters, $filters->resolvedPeriod())
             ->join('rqc_item_defects', 'rqc_item_defects.rqc_item_id', '=', 'rqc_items.id')
             ->join('process_defects', 'process_defects.id', '=', 'rqc_item_defects.process_defect_id')
-            ->when($filters->processId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.model_process_id', $id))
             ->when($filters->defectId, fn (QueryBuilder $query, int $id) => $query->where('rqc_item_defects.process_defect_id', $id))
             ->selectRaw('process_defects.id as id')
             ->selectRaw('process_defects.name as name')
@@ -379,61 +380,66 @@ class AuditDashboardService
     }
 
     /**
+     * Baris Immediate Action: satu baris per defect pada item RQC, memakai
+     * detail per defect (foto, action plan, foto action plan) dan jatuh ke
+     * kolom item-level legacy bila detail per defect kosong.
+     *
      * @return array<int, array<string, mixed>>
      */
-    public function findings(DashboardFilters $filters, ?int $limit = null): array
+    public function findingRows(DashboardFilters $filters, int $limit = 500): array
     {
-        $limit ??= max(1, (int) DashboardSetting::current()->findings_limit);
-
-        return $this->itemQueryEloquent($filters)
-            ->where('rqc_items.qty_defect', '>', 0)
-            ->when($filters->areaId, fn (Builder $query, int $id) => $query->whereHas(
-                'process',
-                fn (Builder $query) => $query->where('area_id', $id),
-            ))
-            ->with([
-                'inspection:id,inspected_date,checking_time,cell_id,purchase_order_id',
-                'inspection.cell:id,name',
-                'inspection.purchaseOrder:id,po_number,article',
-                'process:id,name',
-                'defects.processDefect:id,name',
-            ])
-            ->orderByDesc(
-                RqcInspection::query()
-                    ->select('inspected_date')
-                    ->whereColumn('rqc_inspections.id', 'rqc_items.rqc_inspection_id')
-                    ->limit(1),
-            )
-            ->orderByDesc('rqc_items.id')
+        return $this->itemQuery($filters, $filters->resolvedPeriod())
+            ->join('rqc_item_defects', 'rqc_item_defects.rqc_item_id', '=', 'rqc_items.id')
+            ->join('process_defects', 'process_defects.id', '=', 'rqc_item_defects.process_defect_id')
+            ->where('rqc_item_defects.qty', '>', 0)
+            ->when($filters->defectId, fn (QueryBuilder $query, int $id) => $query->where('rqc_item_defects.process_defect_id', $id))
+            ->orderByDesc('rqc_inspections.inspected_date')
+            ->orderByDesc('rqc_inspections.id')
+            ->orderByDesc('rqc_item_defects.id')
             ->limit($limit)
-            ->get()
-            ->map(fn (RqcItem $item): array => [
-                'id' => $item->id,
-                'inspected_date' => $item->inspection?->inspected_date?->toDateString(),
-                'checking_time' => $item->inspection?->checking_time,
-                'cell' => $item->inspection?->cell?->name,
-                'po_number' => $item->inspection?->purchaseOrder?->po_number,
-                'article' => $item->inspection?->purchaseOrder?->article,
-                'process' => $item->process?->name,
-                'qty_defect' => (int) $item->qty_defect,
-                'qty_check' => (int) $item->qty_check,
-                'defects' => $item->defects
-                    ->map(fn ($defect): array => [
-                        'id' => $defect->process_defect_id,
-                        'name' => $defect->processDefect?->name,
-                        'qty' => (int) $defect->qty,
-                    ])
-                    ->values()
-                    ->all(),
-                'root_cause' => $item->root_cause,
-                'action_plan' => $item->action_plan,
-                'stop_line_duration' => $item->stop_line_duration,
-                'corrective' => $item->corrective,
-                'photo_url' => $item->photo ? Storage::disk('public')->url($item->photo) : null,
-                'photo_action_plan_url' => $item->photo_action_plan
-                    ? Storage::disk('public')->url($item->photo_action_plan)
-                    : null,
+            ->get([
+                'rqc_item_defects.id as id',
+                'rqc_inspections.inspected_date as inspected_date',
+                'rqc_inspections.checking_time as checking_time',
+                'process_defects.name as defect_name',
+                'rqc_item_defects.photo as photo',
+                'rqc_item_defects.action_plan as action_plan',
+                'rqc_item_defects.photo_action_plan as photo_action_plan',
+                'rqc_item_defects.root_cause as root_cause',
+                'rqc_item_defects.corrective as corrective',
+                'rqc_item_defects.stop_line_duration as stop_line_duration',
+                'model_processes.name as process_name',
+                'rqc_items.qty_check as qty_check',
+                'rqc_item_defects.qty as qty_defect',
+                'rqc_items.photo as item_photo',
+                'rqc_items.action_plan as item_action_plan',
+                'rqc_items.photo_action_plan as item_photo_action_plan',
             ])
+            ->map(function (object $row): array {
+                $qtyCheck = (int) $row->qty_check;
+                $qtyDefect = (int) $row->qty_defect;
+                $photo = $row->photo ?: $row->item_photo;
+                $photoActionPlan = $row->photo_action_plan ?: $row->item_photo_action_plan;
+
+                return [
+                    'id' => (int) $row->id,
+                    'inspected_date' => (string) $row->inspected_date,
+                    'checking_time' => $row->checking_time,
+                    'defect' => $row->defect_name,
+                    'photo_url' => $photo ? Storage::disk('public')->url($photo) : null,
+                    'process' => $row->process_name,
+                    'qty_check' => $qtyCheck,
+                    'qty_defect' => $qtyDefect,
+                    'defect_rate' => $qtyCheck > 0 ? $qtyDefect / $qtyCheck : null,
+                    'action_plan' => $row->action_plan ?: $row->item_action_plan,
+                    'photo_action_plan_url' => $photoActionPlan
+                        ? Storage::disk('public')->url($photoActionPlan)
+                        : null,
+                    'root_cause' => $row->root_cause,
+                    'corrective' => $row->corrective,
+                    'stop_line_duration' => $row->stop_line_duration,
+                ];
+            })
             ->values()
             ->all();
     }
@@ -470,7 +476,20 @@ class AuditDashboardService
             ->values()
             ->all();
 
+        // Filter cell/factory hanya menampilkan cell yang benar-benar dipakai
+        // model ini (RQC atau kalender TQC), bukan seluruh pabrik.
         $cells = Cell::query()
+            ->when($filters->modelId, fn (Builder $query, int $modelId) => $query->whereIn(
+                'id',
+                DB::table('rqc_inspections')
+                    ->where('model_id', $modelId)
+                    ->select('cell_id')
+                    ->union(
+                        DB::table('tqc_daily_checks')
+                            ->where('model_id', $modelId)
+                            ->select('cell_id'),
+                    ),
+            ))
             ->orderBy('factory')
             ->orderBy('name')
             ->get(['id', 'name', 'factory'])
@@ -481,6 +500,22 @@ class AuditDashboardService
             ])
             ->values()
             ->all();
+
+        // Model baru belum punya data di cell mana pun; tampilkan semua cell
+        // supaya filter tetap bisa dipakai.
+        if ($filters->modelId && $cells === []) {
+            $cells = Cell::query()
+                ->orderBy('factory')
+                ->orderBy('name')
+                ->get(['id', 'name', 'factory'])
+                ->map(fn (Cell $cell): array => [
+                    'id' => $cell->id,
+                    'name' => $cell->name,
+                    'factory' => $cell->factory,
+                ])
+                ->values()
+                ->all();
+        }
 
         $purchaseOrders = PurchaseOrder::query()
             ->when($filters->modelId, fn (Builder $query, int $id) => $query->where('model_id', $id))
@@ -515,10 +550,27 @@ class AuditDashboardService
                 ->values()
                 ->all();
 
+        $defects = ProcessDefect::query()
+            ->active()
+            ->when($filters->modelId, fn (Builder $query, int $id) => $query->whereIn(
+                'model_process_id',
+                ModelProcess::query()->where('model_id', $id)->select('id'),
+            ))
+            ->when($filters->areaId, fn (Builder $query, int $id) => $query->whereIn(
+                'model_process_id',
+                ModelProcess::query()->where('area_id', $id)->select('id'),
+            ))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (ProcessDefect $defect): array => ['id' => $defect->id, 'name' => $defect->name])
+            ->values()
+            ->all();
+
         return [
             'models' => $models,
             'cells' => $cells,
             'ctq_types' => $ctqTypes,
+            'defects' => $defects,
             'purchase_orders' => $purchaseOrders,
             'periods' => collect(DashboardFilters::PERIODS)
                 ->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])
@@ -651,7 +703,8 @@ class AuditDashboardService
             ->when($filters->purchaseOrderId, fn (QueryBuilder $query, int $id) => $query->where('rqc_inspections.purchase_order_id', $id))
             ->when($filters->areaId, fn (QueryBuilder $query, int $id) => $query->where('model_processes.area_id', $id))
             ->when($filters->checkingTime, fn (QueryBuilder $query, string $value) => $query->where('rqc_inspections.checking_time', $value))
-            ->when($filters->ctqTypeId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.ctq_type_id', $id));
+            ->when($filters->ctqTypeId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.ctq_type_id', $id))
+            ->when($filters->processId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.model_process_id', $id));
 
         if ($period === DashboardFilters::WEEKLY) {
             $query->whereIn(
@@ -667,6 +720,7 @@ class AuditDashboardService
     {
         return RqcItem::query()
             ->when($filters->ctqTypeId, fn (Builder $query, int $id) => $query->where('rqc_items.ctq_type_id', $id))
+            ->when($filters->processId, fn (Builder $query, int $id) => $query->where('rqc_items.model_process_id', $id))
             ->whereHas(
                 'inspection',
                 fn (Builder $query) => $this->applyInspectionFilters($query, $filters),

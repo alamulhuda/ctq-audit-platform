@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Model as ProductionModel;
+use App\Models\ModelProcess;
 use App\Services\AuditDashboardService;
 use App\Services\TqcDashboardService;
 use App\Support\DashboardFilters;
@@ -163,13 +164,16 @@ class DashboardController extends Controller
         $filters = $this->sanitizeCtqType($filters, $options);
         $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
         $areas = $model ? $this->rqc->areaSummaries($dataFilters, $model['id']) : [];
-        $selectedAreaId = $filters->areaId;
+        $processFocus = $this->resolveProcessFocus($model, $filters->processId, $areas);
+        $selectedAreaId = $processFocus['area_id'] ?? $filters->areaId;
 
         if (! $selectedAreaId || ! collect($areas)->contains('id', $selectedAreaId)) {
             $selectedAreaId = $areas[0]['id'] ?? null;
         }
 
-        $areaFilters = $selectedAreaId ? $dataFilters->withArea($selectedAreaId) : $dataFilters;
+        $filters = $filters->withProcess($processFocus['id'] ?? null);
+        $areaFilters = ($selectedAreaId ? $dataFilters->withArea($selectedAreaId) : $dataFilters)
+            ->withProcess($processFocus['id'] ?? null);
         $selectedArea = $selectedAreaId
             ? collect($areas)->firstWhere('id', $selectedAreaId)
             : null;
@@ -185,6 +189,9 @@ class DashboardController extends Controller
             'areas' => $areas,
             'selectedAreaId' => $selectedAreaId,
             'selectedArea' => $selectedArea,
+            'processFocus' => $processFocus
+                ? ['id' => $processFocus['id'], 'name' => $processFocus['name']]
+                : null,
             'consistency' => $selectedAreaId ? $this->rqc->summary($areaFilters) : null,
             'dailySeries' => $selectedAreaId
                 ? $this->rqc->series($areaFilters, DashboardFilters::DAILY)
@@ -198,10 +205,55 @@ class DashboardController extends Controller
             'qtyChecking' => $selectedAreaId && $model
                 ? $this->rqc->checkingTimeBreakdown($areaFilters, $model['id'], $selectedAreaId)
                 : [],
-            'findings' => $selectedAreaId
-                ? $this->rqc->findings($areaFilters)
-                : [],
             'settings' => $this->rqc->settings(),
+        ]);
+    }
+
+    /**
+     * Immediate Action: daftar temuan defect per baris (tanggal, checking
+     * time, defect, foto, proses, qty, defect rate, action plan) agar bisa
+     * difilter tanggal dan nama defect seperti referensi.
+     */
+    public function immediateAction(Request $request): Response
+    {
+        $filters = DashboardFilters::fromRequest($request);
+        $model = $this->rqc->resolveModel($filters);
+        $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
+        $areas = $model ? $this->rqc->areaSummaries($dataFilters, $model['id']) : [];
+        $processFocus = $this->resolveProcessFocus($model, $filters->processId, $areas);
+        $selectedAreaId = $processFocus['area_id'] ?? $filters->areaId;
+
+        if ($selectedAreaId && ! collect($areas)->contains('id', $selectedAreaId)) {
+            $selectedAreaId = null;
+        }
+
+        $filters = $filters
+            ->withArea($selectedAreaId)
+            ->withProcess($processFocus['id'] ?? null);
+        $dataFilters = $dataFilters
+            ->withArea($selectedAreaId)
+            ->withProcess($processFocus['id'] ?? null);
+        $options = $this->rqc->filterOptions($dataFilters);
+        $filters = $this->sanitizeCtqType($filters, $options);
+        $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
+
+        return Inertia::render('Dashboard/ImmediateAction', [
+            'filters' => $filters->toArray(),
+            'filterOptions' => $options,
+            'selection' => $this->selection($filters, $options),
+            'model' => $model ? [
+                ...$model,
+                'image_url' => $this->modelImageUrl($model['name'], $model['photo_path'] ?? null, $model['updated_at'] ?? null),
+            ] : null,
+            'areas' => $areas,
+            'selectedAreaId' => $selectedAreaId,
+            'selectedArea' => $selectedAreaId
+                ? collect($areas)->firstWhere('id', $selectedAreaId)
+                : null,
+            'processFocus' => $processFocus
+                ? ['id' => $processFocus['id'], 'name' => $processFocus['name']]
+                : null,
+            'rows' => $model ? $this->rqc->findingRows($dataFilters) : [],
         ]);
     }
 
@@ -231,6 +283,37 @@ class DashboardController extends Controller
             'defects' => $this->tqc->defectRates($dataFilters),
             'settings' => $this->rqc->settings(),
         ]);
+    }
+
+    /**
+     * Proses yang difokuskan dari tautan halaman tipe CTQ. Proses harus aktif,
+     * milik model ini, dan areanya termasuk area yang punya setup aktif;
+     * kalau tidak valid fokus diabaikan supaya halaman tidak kosong.
+     *
+     * @param  array<string, mixed>|null  $model
+     * @param  array<int, array<string, mixed>>  $areas
+     * @return array{id: int, name: string, area_id: int}|null
+     */
+    private function resolveProcessFocus(?array $model, ?int $processId, array $areas): ?array
+    {
+        if (! $model || ! $processId) {
+            return null;
+        }
+
+        $process = ModelProcess::query()
+            ->active()
+            ->where('model_id', $model['id'])
+            ->find($processId, ['id', 'name', 'area_id']);
+
+        if (! $process || ! collect($areas)->contains('id', (int) $process->area_id)) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $process->id,
+            'name' => $process->name,
+            'area_id' => (int) $process->area_id,
+        ];
     }
 
     /**

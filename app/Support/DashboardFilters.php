@@ -186,6 +186,28 @@ final class DashboardFilters
         );
     }
 
+    /**
+     * Salinan filter dengan satu proses setup difokuskan. Dipakai tautan dari
+     * halaman tipe CTQ ke RQC Inline supaya angka yang tampil sama.
+     */
+    public function withProcess(?int $processId): self
+    {
+        return new self(
+            dateFrom: $this->dateFrom,
+            dateTo: $this->dateTo,
+            period: $this->period,
+            modelId: $this->modelId,
+            cellId: $this->cellId,
+            purchaseOrderId: $this->purchaseOrderId,
+            processId: $processId,
+            defectId: $this->defectId,
+            areaId: $this->areaId,
+            checkingTime: $this->checkingTime,
+            ctqTypeId: $this->ctqTypeId,
+            allDates: $this->allDates,
+        );
+    }
+
     public function withCheckingTime(?string $checkingTime): self
     {
         return new self(
