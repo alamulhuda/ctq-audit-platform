@@ -451,6 +451,12 @@ class DashboardRqcTest extends TestCase
                 ->where('tqc.defect', 110)
                 ->where('tqc.sample', 960)
                 ->where('tqc.pass_rate', fn ($value) => abs($value - (1 - 110 / 960)) < 0.0000001)
+                ->has('defects', 2)
+                ->where('defects.0.name', 'Defect APPEARANCE')
+                ->where('defects.0.qty', 96)
+                ->where('defects.0.rate', fn ($value) => abs($value - (96 / 960)) < 0.0000001)
+                ->where('defects.1.name', 'Defect FUNCTION')
+                ->where('defects.1.qty', 14)
             );
     }
 

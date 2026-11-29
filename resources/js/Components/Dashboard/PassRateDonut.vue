@@ -31,7 +31,7 @@ const ringStyle = computed(() => ({
 <template>
     <div class="flex min-h-0 flex-1 flex-col items-center justify-center">
         <div
-            class="relative flex items-center justify-center rounded-full"
+            class="relative flex shrink-0 items-center justify-center rounded-full"
             :style="ringStyle"
         >
             <div

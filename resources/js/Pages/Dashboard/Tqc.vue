@@ -2,39 +2,37 @@
 import DashboardFilters from '@/Components/Dashboard/DashboardFilters.vue';
 import ModelImage from '@/Components/Dashboard/ModelImage.vue';
 import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
+import TqcDefectChart from '@/Components/Dashboard/TqcDefectChart.vue';
+import TqcPassRateChart from '@/Components/Dashboard/TqcPassRateChart.vue';
 import { formatNumber, formatPercent, queryFromFilters } from '@/Support/dashboard';
 import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
 
-const props = defineProps({
+defineProps({
     filters: { type: Object, required: true },
     filterOptions: { type: Object, required: true },
     selection: { type: Object, required: true },
     model: { type: Object, default: null },
     tqc: { type: Object, required: true },
     dailySeries: { type: Array, required: true },
+    defects: { type: Array, required: true },
     settings: { type: Object, required: true },
 });
-
-const href = (name) => route(name, queryFromFilters(props.filters));
-
-const daysWithData = computed(
-    () => props.dailySeries.filter((row) => row.sample > 0).length,
-);
 </script>
 
 <template>
     <Head title="TQC EOL" />
 
-    <div class="flex h-screen w-screen flex-col overflow-hidden bg-white px-2 py-1.5">
-        <div class="flex flex-none flex-wrap items-center justify-between gap-2">
-            <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span class="rounded-md bg-[#c0392b] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow-sm">
-                    TQC EOL
-                </span>
-                <span class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow-sm">
-                    {{ selection.cell_name ?? 'Semua cell' }}
-                </span>
+    <div class="flex h-screen w-screen flex-col overflow-y-auto bg-white px-2 py-1.5 lg:overflow-hidden">
+        <div class="flex flex-none flex-wrap items-start justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+                <div class="flex flex-col gap-1">
+                    <span class="rounded-md bg-[#d94a4a] px-4 py-1.5 text-base font-black uppercase tracking-wide text-white shadow-sm">
+                        TQC End of Line
+                    </span>
+                    <span class="w-fit rounded-md bg-[#2f7ed8] px-4 py-1 text-xs font-black uppercase tracking-wide text-white shadow-sm">
+                        {{ selection.cell_name ?? 'Semua cell' }}
+                    </span>
+                </div>
                 <span v-if="model" class="ml-1 flex min-w-0 items-center gap-1.5">
                     <ModelImage
                         :image-url="model.image_url"
@@ -54,76 +52,124 @@ const daysWithData = computed(
                     :options="filterOptions"
                 />
                 <Link
-                    :href="route('home')"
-                    class="rounded-md bg-[#2f7ed8] px-4 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow transition hover:bg-[#256bb8]"
+                    :href="route('dashboard', queryFromFilters(filters))"
+                    class="rounded-md bg-[#2f7ed8] px-4 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow transition hover:bg-[#256bb8]"
                 >
                     Home
                 </Link>
             </div>
         </div>
 
-        <nav class="mt-1.5 flex flex-none flex-wrap gap-1.5">
-            <Link
-                :href="href('dashboard')"
-                class="rounded-md bg-[#d94a4a] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm"
-            >
-                CTQ
-            </Link>
-            <Link
-                :href="href('dashboard.rqc')"
-                class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm"
-            >
-                RQC Inline
-            </Link>
-        </nav>
+        <div
+            v-if="!model"
+            class="mt-2 flex flex-1 items-center justify-center"
+        >
+            <div class="rounded-xl bg-white p-8 text-center shadow-sm">
+                <p class="text-lg font-bold text-slate-800">Belum ada model dengan setup CTQ.</p>
+                <p class="mt-1 text-sm text-slate-500">
+                    Pilih model lain atau lengkapi setup di panel admin.
+                </p>
+                <Link
+                    :href="route('home')"
+                    class="mt-3 inline-flex rounded-md bg-brand-600 px-4 py-2 text-sm font-bold text-white"
+                >
+                    Kembali ke daftar model
+                </Link>
+            </div>
+        </div>
 
-        <div class="mt-1.5 grid min-h-0 flex-1 grid-cols-12 gap-2">
-            <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm lg:col-span-4">
-                <h2 class="flex-none text-center text-base font-black uppercase tracking-wide text-slate-800">
-                    TQC Pass Rate
+        <div
+            v-else
+            class="mt-1.5 grid flex-1 grid-cols-12 gap-2 lg:min-h-0 lg:grid-rows-[minmax(0,0.42fr)_auto_minmax(0,0.54fr)]"
+        >
+            <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-1 shadow-sm lg:col-span-3">
+                <h2 class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
+                    Pass Rate
                 </h2>
                 <PassRateDonut
                     :value="tqc.pass_rate"
-                    tone="red"
-                    label="Penyebut dari kalender produksi"
-                    diameter="clamp(110px, 24vh, 240px)"
+                    diameter="clamp(110px, 20vh, 210px)"
                 />
-            </section>
-
-            <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-4 shadow-sm lg:col-span-8">
-                <h2 class="text-lg font-black uppercase tracking-wide text-slate-800">
-                    TQC EOL segera hadir
-                </h2>
-                <p class="mt-1 text-sm text-slate-600">
-                    Detail TQC EOL (defect per kategori, defect teratas, dan tren) akan
-                    dibangun pada iterasi berikutnya. Ringkasan TQC sudah dihitung dari
-                    data impor dan kalender produksi.
-                </p>
-
-                <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div class="rounded-md bg-slate-50 p-3">
-                        <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Defect</dt>
-                        <dd class="text-xl font-black text-slate-800">{{ formatNumber(tqc.defect) }}</dd>
-                    </div>
-                    <div class="rounded-md bg-slate-50 p-3">
-                        <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Sampel</dt>
-                        <dd class="text-xl font-black text-slate-800">{{ formatNumber(tqc.sample) }}</dd>
-                    </div>
-                    <div class="rounded-md bg-slate-50 p-3">
-                        <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Defect rate</dt>
-                        <dd class="text-xl font-black text-red-700">{{ formatPercent(tqc.defect_rate, 2) }}</dd>
-                    </div>
-                    <div class="rounded-md bg-slate-50 p-3">
-                        <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Hari ada data</dt>
-                        <dd class="text-xl font-black text-slate-800">{{ daysWithData }}</dd>
-                    </div>
-                </dl>
-
-                <p class="mt-4 rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                    Penyebut TQC = target/jam × jam kerja per tanggal dari kalender
-                    produksi, bukan kolom qty check file impor.
+                <p class="flex-none text-center text-[10px] text-slate-500">
+                    {{ formatNumber(tqc.defect) }} defect /
+                    {{ formatNumber(tqc.sample) }} sampel
                 </p>
             </section>
+
+            <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm max-lg:min-h-[38vh] lg:col-span-9">
+                <div class="flex flex-none items-center gap-2 text-[10px] font-semibold text-slate-600">
+                    <span class="h-0.5 w-5 bg-[#2563eb]" /> PASS RATE
+                </div>
+                <div class="min-h-0 flex-1">
+                    <TqcPassRateChart :series="dailySeries" />
+                </div>
+            </section>
+
+            <section class="col-span-12 flex flex-none flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-lg border border-slate-300 bg-white px-3 py-2 shadow-sm">
+                <p class="text-lg font-black uppercase tracking-wide text-[#5aa35a] sm:text-xl">
+                    TQC Defect Rate CTQ
+                </p>
+                <p class="text-2xl font-black tracking-tight text-[#d94a4a] sm:text-3xl">
+                    {{ formatPercent(tqc.defect_rate, 2) }}
+                </p>
+            </section>
+
+            <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm max-lg:min-h-[52vh] lg:col-span-9">
+                <div class="min-h-0 flex-1">
+                    <TqcDefectChart
+                        :defects="defects"
+                        :threshold="settings.daily_threshold"
+                    />
+                </div>
+            </section>
+
+            <div class="col-span-12 grid min-h-0 grid-rows-2 gap-2 lg:col-span-3">
+                <section class="flex h-full min-h-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-4 py-2 shadow-sm">
+                    <div class="flex items-center gap-2">
+                        <svg
+                            class="h-6 w-6 text-[#2f7ed8]"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path
+                                fill-rule="evenodd"
+                                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
+                                clip-rule="evenodd"
+                            />
+                        </svg>
+                        <p class="text-base font-black uppercase tracking-wide text-slate-600 sm:text-lg">
+                            Qty Checking
+                        </p>
+                    </div>
+                    <p class="text-[clamp(2.5rem,6.5vh,3.75rem)] font-black leading-none text-[#2f7ed8]">
+                        {{ formatNumber(tqc.sample) }}
+                    </p>
+                </section>
+
+                <section class="flex h-full min-h-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-4 py-2 shadow-sm">
+                    <div class="flex items-center gap-2">
+                        <svg
+                            class="h-6 w-6 text-[#d94a4a]"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path
+                                fill-rule="evenodd"
+                                d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z"
+                                clip-rule="evenodd"
+                            />
+                        </svg>
+                        <p class="text-base font-black uppercase tracking-wide text-slate-600 sm:text-lg">
+                            Qty Defect
+                        </p>
+                    </div>
+                    <p class="text-[clamp(2.5rem,6.5vh,3.75rem)] font-black leading-none text-[#d94a4a]">
+                        {{ formatNumber(tqc.defect) }}
+                    </p>
+                </section>
+            </div>
         </div>
     </div>
 </template>

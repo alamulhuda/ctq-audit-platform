@@ -129,6 +129,38 @@ class TqcDashboardService
             ->all();
     }
 
+    /**
+     * Defect TQC terbanyak pada rentang filter. Persentase memakai total
+     * sampel kalender karena kalender tidak menyimpan kategori pemeriksaan.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function defectRates(DashboardFilters $filters, ?int $limit = null): array
+    {
+        $limit ??= max(1, (int) DashboardSetting::current()->top_defect_limit);
+        $sample = $this->summary($filters)['sample'];
+
+        if ($sample <= 0) {
+            return [];
+        }
+
+        return $this->defectQuery($filters)
+            ->selectRaw('tqc_defects.defect_name as name')
+            ->selectRaw('SUM(tqc_defects.qty) as qty')
+            ->groupBy('tqc_defects.defect_name')
+            ->orderByDesc('qty')
+            ->orderBy('tqc_defects.defect_name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => [
+                'name' => $row->name,
+                'qty' => (int) $row->qty,
+                'rate' => (int) $row->qty / $sample,
+            ])
+            ->values()
+            ->all();
+    }
+
     private function defectQuery(DashboardFilters $filters, ?string $period = null): QueryBuilder
     {
         $query = DB::table('tqc_defects')

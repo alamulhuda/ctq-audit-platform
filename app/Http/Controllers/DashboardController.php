@@ -206,7 +206,8 @@ class DashboardController extends Controller
     }
 
     /**
-     * Halaman TQC EOL masih placeholder pada iterasi ini.
+     * TQC EOL: pass rate, tren pass rate harian, defect rate, defect terbanyak,
+     * serta qty checking dan qty defect pada rentang filter.
      */
     public function tqc(Request $request): Response
     {
@@ -227,6 +228,7 @@ class DashboardController extends Controller
             ] : null,
             'tqc' => $this->tqc->summary($dataFilters),
             'dailySeries' => $this->tqc->series($dataFilters, DashboardFilters::DAILY),
+            'defects' => $this->tqc->defectRates($dataFilters),
             'settings' => $this->rqc->settings(),
         ]);
     }
