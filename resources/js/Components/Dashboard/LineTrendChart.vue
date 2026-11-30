@@ -35,6 +35,7 @@ const option = computed(() => ({
     },
     tooltip: {
         trigger: 'axis',
+        axisPointer: { type: 'line', lineStyle: { type: 'dashed' } },
         formatter: (params) => {
             const row = params?.[0]?.data;
 

@@ -265,9 +265,6 @@ function lowerSpan(key) {
             >
                 <div class="flex flex-none items-center gap-2 text-[10px] font-semibold text-slate-600">
                     <span class="h-0.5 w-5 bg-[#2563eb]" /> PASS RATE
-                    <span class="ml-auto text-[10px] font-medium normal-case text-slate-400">
-                        Klik titik untuk filter tanggal
-                    </span>
                 </div>
                 <div class="min-h-0 flex-1">
                     <PassRateLineChart
