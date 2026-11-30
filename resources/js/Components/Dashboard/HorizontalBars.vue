@@ -12,12 +12,17 @@ const props = defineProps({
     limit: { type: Number, default: null },
     fill: { type: Boolean, default: false },
     activeId: { type: [Number, String], default: null },
+    itemLabel: { type: String, default: 'defect' },
 });
 
 const emit = defineEmits(['select-item']);
 
 function onChartClick(params) {
-    const row = rows.value[params?.dataIndex];
+    // Klik pada nama (axis label) juga memfilter, bukan hanya batangnya.
+    const row =
+        params?.componentType === 'yAxis'
+            ? rows.value.find((item) => item.name === params.value)
+            : rows.value[params?.dataIndex];
 
     if (row?.id !== undefined && row?.id !== null) {
         emit('select-item', row.id);
@@ -33,8 +38,12 @@ const rows = computed(() =>
 
 const option = computed(() => {
     const isCount = props.mode === 'count';
-    const data = rows.value.map((row) => {
-        const value = isCount ? row.value : row.value * 100;
+    const values = rows.value.map((row) => (isCount ? row.value : row.value * 100));
+    // Sumbu dibuat pasti supaya bar transparan bisa menutup seluruh baris;
+    // dengan begitu baris 0% pun tetap bisa diklik untuk memfilter.
+    const axisMax = props.max ?? Math.max(1, ...values);
+    const data = rows.value.map((row, index) => {
+        const value = values[index];
 
         return props.activeId !== null && row.id === props.activeId
             ? { value, itemStyle: { color: '#7f1d1d', borderColor: '#1e3a8a', borderWidth: 2 } }
@@ -66,13 +75,13 @@ const option = computed(() => {
 
                 return row.id === undefined || row.id === null
                     ? base
-                    : `${base}<br/><em>${props.activeId === row.id ? 'Klik lagi untuk melepas filter' : 'Klik untuk filter defect ini'}</em>`;
+                    : `${base}<br/><em>${props.activeId === row.id ? 'Klik lagi untuk melepas filter' : `Klik untuk filter ${props.itemLabel} ini`}</em>`;
             },
         },
         xAxis: {
             type: 'value',
             min: 0,
-            max: props.max ?? undefined,
+            max: axisMax,
             minInterval: isCount ? 1 : undefined,
             axisLabel: {
                 color: '#64748b',
@@ -84,6 +93,7 @@ const option = computed(() => {
         yAxis: {
             type: 'category',
             inverse: true,
+            triggerEvent: true,
             data: rows.value.map((row) => row.name),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#e2e8f0' } },
@@ -96,8 +106,21 @@ const option = computed(() => {
         },
         series: [
             {
+                // Area klik transparan selebar baris, supaya klik di mana pun
+                // pada baris (termasuk proses 0%) tetap memfilter.
+                type: 'bar',
+                barWidth: '100%',
+                data: rows.value.map(() => axisMax),
+                itemStyle: { color: 'rgba(0,0,0,0)' },
+                emphasis: { disabled: true },
+                tooltip: { show: false },
+                cursor: 'pointer',
+                z: 1,
+            },
+            {
                 type: 'bar',
                 barMaxWidth: 18,
+                barGap: '-100%',
                 data,
                 itemStyle: { color: props.color, borderRadius: [0, 3, 3, 0] },
                 label: {
@@ -124,7 +147,10 @@ const option = computed(() => {
 
 <template>
     <div
-        :class="fill ? 'h-full min-h-[80px] w-full' : ''"
+        :class="[
+            fill ? 'h-full min-h-[80px] w-full' : '',
+            rows.some((row) => row.id !== undefined && row.id !== null) ? 'cursor-pointer' : '',
+        ]"
         :style="fill ? undefined : { height: `${Math.max(150, items.length * 34)}px` }"
     >
         <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />

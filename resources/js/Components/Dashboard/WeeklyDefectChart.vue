@@ -7,17 +7,53 @@ import { computed } from 'vue';
 const props = defineProps({
     series: { type: Array, required: true },
     threshold: { type: Number, default: 0.05 },
+    activeRange: { type: Object, default: null },
+    // Saat fokus proses/defect, hanya minggu dengan sampel RQC yang tampil
+    // dan nilainya memakai defect rate RQC (TQC tidak punya dimensi proses).
+    focusMode: { type: Boolean, default: false },
 });
 
-const hasData = computed(() => props.series.some((row) => row.combined_sample > 0));
+const emit = defineEmits(['select-period']);
+
+const isSelected = (row) =>
+    Boolean(props.activeRange) &&
+    props.activeRange.start === row.start &&
+    props.activeRange.end === row.end;
+
+// Klik batang minggu memfilter dashboard ke Senin–Jumat minggu itu.
+function onChartClick(params) {
+    // Klik pada label minggu juga memfilter, bukan hanya batangnya.
+    const row =
+        params?.componentType === 'xAxis'
+            ? visibleRows.value.find(
+                  (item) =>
+                      `${item.label} ${item.year}` ===
+                      String(params.value).replace(/\s+/g, ' ').trim(),
+              )
+            : visibleRows.value[params?.dataIndex];
+
+    if (row?.start && row?.end) {
+        emit('select-period', { start: String(row.start), end: String(row.end) });
+    }
+}
+
+const visibleRows = computed(() =>
+    props.focusMode
+        ? props.series.filter((row) => Number(row.sample ?? 0) > 0)
+        : props.series,
+);
+
+const hasData = computed(() => visibleRows.value.some((row) =>
+    props.focusMode ? Number(row.sample ?? 0) > 0 : row.combined_sample > 0,
+));
 
 const option = computed(() => {
-    const rows = props.series;
-    const values = rows.map((row) =>
-        row.combined_defect_rate === null
-            ? null
-            : Number((row.combined_defect_rate * 100).toFixed(2)),
-    );
+    const rows = visibleRows.value;
+    const values = rows.map((row) => {
+        const rate = props.focusMode ? row.rqc_rate : row.combined_defect_rate;
+
+        return rate === null ? null : Number((rate * 100).toFixed(2));
+    });
     const thresholdPercent = Number((props.threshold * 100).toFixed(1));
     const max = Math.max(
         thresholdPercent * 1.25,
@@ -44,16 +80,30 @@ const option = computed(() => {
                     return '';
                 }
 
-                return [
+                const lines = [
                     `<strong>${row.label} ${row.year}</strong>`,
-                    `Defect rate: ${formatPercent(row.combined_defect_rate, 2)}`,
-                    `RQC: ${formatPercent(row.rqc_rate, 2)} · TQC: ${formatPercent(row.tqc_rate, 2)}`,
-                    `Defect / sampel: ${row.combined_defect} / ${row.combined_sample}`,
-                ].join('<br/>');
+                    `Defect rate: ${formatPercent(props.focusMode ? row.rqc_rate : row.combined_defect_rate, 2)}`,
+                ];
+
+                if (props.focusMode) {
+                    lines.push(`Defect / sampel RQC: ${row.defect} / ${row.sample}`);
+                } else {
+                    lines.push(
+                        `RQC: ${formatPercent(row.rqc_rate, 2)} · TQC: ${formatPercent(row.tqc_rate, 2)}`,
+                        `Defect / sampel: ${row.combined_defect} / ${row.combined_sample}`,
+                    );
+                }
+
+                lines.push(
+                    `<em>${isSelected(row) ? 'Klik lagi untuk melepas filter minggu' : 'Klik untuk filter minggu ini'}</em>`,
+                );
+
+                return lines.join('<br/>');
             },
         },
         xAxis: {
             type: 'category',
+            triggerEvent: true,
             data: rows.map((row) => `${row.label}\n${row.year}`),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#cbd5e1' } },
@@ -74,7 +124,18 @@ const option = computed(() => {
             {
                 type: 'bar',
                 barMaxWidth: 46,
-                data: values,
+                data: rows.map((row, index) =>
+                    isSelected(row)
+                        ? {
+                              value: values[index],
+                              itemStyle: {
+                                  color: '#7f1d1d',
+                                  borderColor: '#1e3a8a',
+                                  borderWidth: 2,
+                              },
+                          }
+                        : values[index],
+                ),
                 itemStyle: {
                     color: '#b91c1c',
                     borderRadius: [3, 3, 0, 0],
@@ -111,11 +172,16 @@ const option = computed(() => {
 
 <template>
     <div class="flex h-full min-h-0 flex-col">
-        <div class="mb-1 flex flex-none items-center gap-2 text-[11px] font-semibold text-slate-600">
-            <span class="h-2.5 w-3 rounded-sm bg-[#b91c1c]" /> WEEKLY DEFECT RATE
+        <div class="mb-1 flex flex-none flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+            <span class="inline-flex items-center gap-1.5">
+                <span class="h-2.5 w-3 rounded-sm bg-[#b91c1c]" /> WEEKLY DEFECT RATE
+            </span>
+            <span class="ml-auto text-[10px] font-medium normal-case text-slate-400">
+                Klik batang untuk filter minggu
+            </span>
         </div>
-        <div v-if="hasData" class="min-h-0 flex-1">
-            <VChart :option="option" autoresize class="h-full w-full" />
+        <div v-if="hasData" class="min-h-0 flex-1 cursor-pointer">
+            <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
         </div>
         <div v-else class="flex min-h-0 flex-1 items-center justify-center text-sm text-slate-400">
             Belum ada data mingguan.

@@ -8,6 +8,8 @@ use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
 use App\Filament\Resources\TqcDailyChecks\Pages\ViewTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcDefectsRelationManager;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcInspectionsRelationManager;
+use App\Filament\Resources\TqcInspections\Pages\EditTqcInspection;
+use App\Filament\Resources\TqcInspections\RelationManagers\DefectsRelationManager;
 use App\Models\Cell;
 use App\Models\Model;
 use App\Models\TqcDailyCheck;
@@ -67,12 +69,47 @@ class TqcResourcesTest extends TestCase
         $this->get('/admin/tqc-imports/'.$inspection->tqc_import_id)->assertOk();
     }
 
-    public function test_tqc_data_is_read_only(): void
+    public function test_tqc_data_can_not_be_created_but_can_be_edited(): void
     {
         $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
 
-        $this->actingAs($admin)->get('/admin/tqc-inspections/create')->assertNotFound();
-        $this->actingAs($admin)->get('/admin/tqc-imports/create')->assertNotFound();
+        $this->get('/admin/tqc-inspections/create')->assertNotFound();
+        $this->get('/admin/tqc-imports/create')->assertNotFound();
+
+        $inspection = $this->importedInspection($admin);
+
+        $this->get('/admin/tqc-inspections/'.$inspection->id.'/edit')->assertOk();
+    }
+
+    public function test_admin_can_edit_tqc_inspection_and_its_defects(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $inspection = $this->importedInspection($admin);
+        $defect = $inspection->defects()->where('defect_name', 'LINE UP')->sole();
+
+        Livewire::test(EditTqcInspection::class, ['record' => $inspection->id])
+            ->fillForm(['category' => 'Assembly revisi'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Assembly revisi', $inspection->refresh()->category);
+
+        Livewire::test(DefectsRelationManager::class, [
+            'ownerRecord' => $inspection,
+            'pageClass' => EditTqcInspection::class,
+        ])
+            ->callTableAction('edit', $defect, data: [
+                'type' => 'APPEARANCE',
+                'defect_name' => 'LINE UP',
+                'defect_code' => 'D001',
+                'qty' => 7,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame(7, $defect->refresh()->qty);
     }
 
     public function test_import_page_previews_and_imports_csv(): void
@@ -363,30 +400,26 @@ class TqcResourcesTest extends TestCase
         ])->assertSuccessful()->assertDontSee('07:00:00');
     }
 
-    public function test_coverage_widget_lists_missing_dates(): void
+    public function test_coverage_widget_is_not_rendered(): void
     {
         $admin = User::factory()->admin()->create();
-        $cell = Cell::query()->where('name', 'F1-2')->sole();
-        $model = Model::query()->where('name', 'GALAXY 8 M')->sole();
-
-        $this->travelTo('2026-01-09 09:00:00');
-
-        TqcDailyCheck::query()->create([
-            'check_date' => '2026-01-05',
-            'cell_id' => $cell->id,
-            'model_id' => $model->id,
-            'target_per_hour' => 120,
-            'hours' => 8,
-            'origin' => TqcDailyCheck::ORIGIN_MANUAL,
-        ]);
 
         $this->actingAs($admin)
             ->get('/admin/tqc-daily-checks')
             ->assertOk()
-            ->assertSee('Cakupan penyebut bulan ini')
-            ->assertSee('06 Jan');
+            ->assertDontSee('Cakupan penyebut bulan ini')
+            ->assertDontSee('Tanggal bolong');
+    }
 
-        $this->travelBack();
+    private function importedInspection(User $admin): TqcInspection
+    {
+        $path = tempnam(sys_get_temp_dir(), 'tqc').'.csv';
+        file_put_contents($path, implode("\r\n", [
+            self::HEADER,
+            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960',
+        ])."\r\n");
+
+        return app(TqcImportService::class)->import($path, 'edit.csv', $admin)->inspections()->sole();
     }
 
     private function importedDay(User $admin): TqcDailyCheck

@@ -28,8 +28,8 @@ Status: dipakai F4; poin terbuka menunggu contoh file ERP
 | Cell sudah punya model lain di tanggal sama | Tanggal itu dilewati dengan peringatan; admin membagi jam lewat ubah baris |
 | Asal hari produksi | `file` (impor) atau `manual` (admin); baris `manual` tidak ditimpa impor |
 | Pratinjau | Tidak menulis apa pun, termasuk master baru |
-| Data TQC | Hanya-baca di Filament; koreksi lewat unggah ulang |
-| Cakupan | Widget per cell menampilkan hari kerja yang belum tercatat pada bulan berjalan |
+| Data TQC | Admin bisa mengoreksi pemeriksaan dan defect langsung di Filament; koreksi tidak menimpa file sumber |
+| Cakupan | Tidak ada widget cakupan; admin melacak sendiri lewat filter model/cell |
 | Detail baris kalender | Halaman view dengan ringkasan penyebut + tab hanya-baca Pemeriksaan TQC dan Defect TQC; relasi memakai tanggal + cell + model (tanpa foreign key) |
 | File tersimpan | `storage/app/private/tqc-imports`, dihapus setelah impor berhasil |
 

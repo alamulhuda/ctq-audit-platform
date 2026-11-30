@@ -6,7 +6,10 @@ const props = defineProps({
     title: { type: String, required: true },
     tone: { type: String, default: 'rqc' },
     areas: { type: Array, required: true },
+    activeId: { type: [Number, String], default: null },
 });
+
+defineEmits(['select-item']);
 
 const color = computed(() => (props.tone === 'tqc' ? '#b91c1c' : '#f59e0b'));
 const headerClass = computed(() =>
@@ -51,7 +54,10 @@ const headerClass = computed(() =>
                         :items="area.items"
                         :color="color"
                         mode="percent"
+                        :active-id="activeId"
+                        :item-label="tone === 'tqc' ? 'defect' : 'proses'"
                         fill
+                        @select-item="$emit('select-item', $event)"
                     />
                     <div
                         v-else

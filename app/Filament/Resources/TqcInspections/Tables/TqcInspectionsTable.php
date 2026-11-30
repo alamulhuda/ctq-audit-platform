@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TqcInspections\Tables;
 
+use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
@@ -75,6 +76,7 @@ class TqcInspectionsTable
             ])
             ->recordActions([
                 ViewAction::make(),
+                EditAction::make(),
             ]);
     }
 }

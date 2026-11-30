@@ -112,6 +112,7 @@ class DashboardController extends Controller
             'weeklySeries' => $weeklySeries,
             'rqcAreas' => $rqcAreas,
             'tqcAreas' => $this->tqc->areaBreakdown($dataFilters),
+            'focus' => $this->rqc->focusLabels($dataFilters),
             'settings' => $this->rqc->settings(),
         ]);
     }

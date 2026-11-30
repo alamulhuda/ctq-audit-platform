@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\TqcInspections;
 
+use App\Filament\Resources\TqcInspections\Pages\EditTqcInspection;
 use App\Filament\Resources\TqcInspections\Pages\ListTqcInspections;
 use App\Filament\Resources\TqcInspections\Pages\ViewTqcInspection;
+use App\Filament\Resources\TqcInspections\Schemas\TqcInspectionForm;
 use App\Filament\Resources\TqcInspections\Schemas\TqcInspectionInfolist;
 use App\Filament\Resources\TqcInspections\Tables\TqcInspectionsTable;
 use App\Models\TqcInspection;
@@ -16,7 +18,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 
 /**
- * Data TQC hasil impor. Hanya-baca: koreksi dilakukan dengan mengunggah ulang.
+ * Data TQC hasil impor. Admin boleh mengoreksi pemeriksaan dan defect
+ * langsung; koreksi tidak menimpa file sumber.
  */
 class TqcInspectionResource extends Resource
 {
@@ -35,6 +38,11 @@ class TqcInspectionResource extends Resource
     protected static ?string $pluralModelLabel = 'Data TQC';
 
     protected static ?string $recordTitleAttribute = 'id';
+
+    public static function form(Schema $schema): Schema
+    {
+        return TqcInspectionForm::configure($schema);
+    }
 
     public static function infolist(Schema $schema): Schema
     {
@@ -74,7 +82,7 @@ class TqcInspectionResource extends Resource
 
     public static function canEdit(EloquentModel $record): bool
     {
-        return false;
+        return static::canViewAny();
     }
 
     public static function canDelete(EloquentModel $record): bool
@@ -92,6 +100,7 @@ class TqcInspectionResource extends Resource
         return [
             'index' => ListTqcInspections::route('/'),
             'view' => ViewTqcInspection::route('/{record}'),
+            'edit' => EditTqcInspection::route('/{record}/edit'),
         ];
     }
 }

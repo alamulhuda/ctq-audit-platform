@@ -7,8 +7,8 @@ import ModelImage from '@/Components/Dashboard/ModelImage.vue';
 import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
 import WeeklyDefectChart from '@/Components/Dashboard/WeeklyDefectChart.vue';
 import { formatDateShort, formatPercent, queryFromFilters } from '@/Support/dashboard';
-import { useDateDrilldown } from '@/Support/useDateDrilldown';
-import { Head, Link } from '@inertiajs/vue3';
+import { useDateDrilldown, useRangeDrilldown } from '@/Support/useDateDrilldown';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const props = defineProps({
@@ -23,6 +23,7 @@ const props = defineProps({
     weeklySeries: { type: Array, required: true },
     rqcAreas: { type: Array, required: true },
     tqcAreas: { type: Array, required: true },
+    focus: { type: Object, default: null },
     settings: { type: Object, required: true },
 });
 
@@ -30,6 +31,39 @@ const widgets = computed(() => props.settings.summary_widgets ?? []);
 
 // Klik grafik daily pass rate memfilter dashboard ke tanggal itu.
 const { activeDate, filterByDate } = useDateDrilldown(props, 'dashboard');
+
+// Klik batang mingguan memfilter dashboard ke Senin–Jumat minggu itu.
+const { filterByRange } = useRangeDrilldown(props, 'dashboard');
+
+const activeWeek = computed(
+    () =>
+        props.weeklySeries.find(
+            (row) =>
+                row.start === props.filters.date_from &&
+                row.end === props.filters.date_to,
+        ) ?? null,
+);
+
+// Fokus proses/defect RQC: grafik harian & mingguan memakai nilai RQC saja
+// supaya tanggal/minggu yang tampil memang dari proses/defect tersebut.
+const focusMode = computed(
+    () => Boolean(props.filters.process_id || props.filters.defect_id),
+);
+
+// Klik batang proses pada panel RQC memfilter dashboard ke proses itu.
+function toggleProcess(id) {
+    router.get(
+        route('dashboard'),
+        queryFromFilters(props.filters, {
+            process_id: props.filters.process_id === id ? null : id,
+        }),
+        { preserveScroll: true, preserveState: true, replace: true },
+    );
+}
+
+function filterByWeek({ start, end }) {
+    filterByRange(start, end);
+}
 
 function hasWidget(key) {
     return widgets.value.includes(key);
@@ -112,6 +146,7 @@ const rqcPanels = computed(() =>
         items: (area.top_processes ?? [])
             .filter((process) => process.sample > 0)
             .map((process) => ({
+                id: process.id,
                 name: process.name,
                 value: process.defect_rate,
                 defect: process.defect,
@@ -181,6 +216,24 @@ const navButtonClass = {
                     @click="filterByDate(activeDate)"
                 >
                     Tanggal: {{ formatDateShort(activeDate) }} ×
+                </button>
+                <button
+                    v-if="!activeDate && activeWeek"
+                    type="button"
+                    class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#256bb8]"
+                    title="Lepas filter minggu"
+                    @click="filterByWeek(activeWeek)"
+                >
+                    {{ activeWeek.label }} {{ activeWeek.year }} ×
+                </button>
+                <button
+                    v-if="focus?.process"
+                    type="button"
+                    class="rounded-md bg-[#b91c1c] px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#991b1b]"
+                    title="Lepas filter proses"
+                    @click="toggleProcess(focus.process.id)"
+                >
+                    Proses: {{ focus.process.name }} ×
                 </button>
             </div>
 
@@ -299,6 +352,7 @@ const navButtonClass = {
                         :series="dailySeries"
                         :threshold="settings.daily_threshold"
                         :selected-date="activeDate"
+                        :focus-mode="focusMode"
                         @select-date="filterByDate"
                     />
                 </div>
@@ -322,6 +376,9 @@ const navButtonClass = {
                     <WeeklyDefectChart
                         :series="weeklySeries"
                         :threshold="settings.weekly_threshold"
+                        :active-range="{ start: filters.date_from, end: filters.date_to }"
+                        :focus-mode="focusMode"
+                        @select-period="filterByWeek"
                     />
                 </div>
             </section>
@@ -331,7 +388,13 @@ const navButtonClass = {
                 :class="rowTwoSpan"
                 class="h-full min-h-0"
             >
-                <AreaBreakdownPanel title="RQC" tone="rqc" :areas="rqcPanels" />
+                <AreaBreakdownPanel
+                    title="RQC"
+                    tone="rqc"
+                    :areas="rqcPanels"
+                    :active-id="filters.process_id"
+                    @select-item="toggleProcess"
+                />
             </div>
 
             <div

@@ -12,6 +12,21 @@ const props = defineProps({
     fill: { type: Boolean, default: false },
 });
 
+const emit = defineEmits(['select-item']);
+
+// Bar digambar terbalik (ordered), jadi indeks klik mengikuti urutan itu.
+function onChartClick(params) {
+    // Klik pada nama proses (axis label) juga memfilter.
+    const row =
+        params?.componentType === 'yAxis'
+            ? rows.value.find((item) => item.name === params.value)
+            : [...rows.value].reverse()[params?.dataIndex];
+
+    if (row?.id !== undefined && row?.id !== null) {
+        emit('select-item', row.id);
+    }
+}
+
 // Proses yang difokuskan tetap tampil walau defect rate-nya di luar 10 besar.
 const rows = computed(() => {
     const visible = props.items.filter((item) => item.sample > 0);
@@ -23,8 +38,6 @@ const rows = computed(() => {
     return focused && !top.includes(focused) ? [...top, focused] : top;
 });
 
-const focusColor = '#f2a33c';
-
 const option = computed(() => {
     const ordered = [...rows.value].reverse();
     const values = ordered.map((row) =>
@@ -33,6 +46,7 @@ const option = computed(() => {
     const weeklyPercent = Number((props.weeklyLimit * 100).toFixed(1));
     const dailyPercent = Number((props.dailyLimit * 100).toFixed(1));
     const max = Math.max(dailyPercent + 2.5, ...values, 5);
+    const axisMax = Math.ceil(max * 2) / 2;
 
     return {
         grid: {
@@ -57,13 +71,14 @@ const option = computed(() => {
                     `<strong>${row.name}</strong>`,
                     `Defect rate: ${formatPercent(row.defect_rate, 2)}`,
                     `Defect / sampel: ${row.defect} / ${row.sample}`,
+                    `<em>${props.focusId === row.id ? 'Klik lagi untuk melepas filter proses' : 'Klik untuk filter proses ini'}</em>`,
                 ].join('<br/>');
             },
         },
         xAxis: {
             type: 'value',
             min: 0,
-            max: Math.ceil(max * 2) / 2,
+            max: axisMax,
             axisLabel: {
                 color: '#64748b',
                 fontSize: 11,
@@ -73,6 +88,7 @@ const option = computed(() => {
         },
         yAxis: {
             type: 'category',
+            triggerEvent: true,
             data: ordered.map((row) => row.name),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#e2e8f0' } },
@@ -85,11 +101,30 @@ const option = computed(() => {
         },
         series: [
             {
+                // Area klik transparan selebar baris, supaya baris 0% tetap bisa diklik.
+                type: 'bar',
+                barWidth: '100%',
+                data: ordered.map(() => axisMax),
+                itemStyle: { color: 'rgba(0,0,0,0)' },
+                emphasis: { disabled: true },
+                tooltip: { show: false },
+                cursor: 'pointer',
+                z: 1,
+            },
+            {
                 type: 'bar',
                 barMaxWidth: 20,
+                barGap: '-100%',
                 data: ordered.map((row, index) =>
                     props.focusId === row.id
-                        ? { value: values[index], itemStyle: { color: focusColor } }
+                        ? {
+                              value: values[index],
+                              itemStyle: {
+                                  color: '#7f1d1d',
+                                  borderColor: '#1e3a8a',
+                                  borderWidth: 2,
+                              },
+                          }
                         : values[index],
                 ),
                 itemStyle: { color: '#b91c1c', borderRadius: [0, 3, 3, 0] },
@@ -140,10 +175,10 @@ const option = computed(() => {
 <template>
     <div
         v-if="rows.length > 0"
-        :class="fill ? 'h-full min-h-[120px] w-full' : ''"
+        :class="[fill ? 'h-full min-h-[120px] w-full' : '', 'cursor-pointer']"
         :style="fill ? undefined : { height: `${Math.max(200, rows.length * 34)}px` }"
     >
-        <VChart :option="option" autoresize class="h-full w-full" />
+        <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
     </div>
     <div v-else class="flex h-full min-h-[120px] items-center justify-center text-sm text-slate-400">
         Belum ada proses aktif pada area ini.

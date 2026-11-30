@@ -68,6 +68,19 @@ function clearProcess() {
     );
 }
 
+// Klik batang proses memfilter RQC Inline ke proses itu; klik lagi melepasnya.
+// Filter tanggal, defect, area, dan checking time yang aktif tetap dibawa.
+function toggleProcess(id) {
+    router.get(
+        route('dashboard.rqc'),
+        queryFromFilters(props.filters, {
+            area_id: props.selectedAreaId,
+            process_id: props.filters.process_id === id ? null : id,
+        }),
+        { preserveScroll: true, preserveState: true, replace: true },
+    );
+}
+
 function selectArea(area) {
     router.get(
         route('dashboard.rqc'),
@@ -305,9 +318,14 @@ function lowerSpan(key) {
                 :class="lowerSpan('process')"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
-                <h2 class="flex-none text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
-                    Percentage Defect {{ areaLabel }}
-                </h2>
+                <div class="flex flex-none items-center justify-center gap-2">
+                    <h2 class="text-center text-xs font-black uppercase tracking-wide text-slate-800 sm:text-sm">
+                        Percentage Defect {{ areaLabel }}
+                    </h2>
+                    <span class="text-[10px] font-medium normal-case text-slate-400">
+                        Klik batang untuk filter proses
+                    </span>
+                </div>
                 <div class="min-h-0 flex-1">
                     <ProcessDefectChart
                         :items="processRates"
@@ -315,6 +333,7 @@ function lowerSpan(key) {
                         :daily-limit="settings.daily_threshold"
                         :weekly-limit="settings.weekly_threshold"
                         fill
+                        @select-item="toggleProcess"
                     />
                 </div>
             </section>

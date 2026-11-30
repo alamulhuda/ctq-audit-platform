@@ -14,7 +14,15 @@ const emit = defineEmits(['select-date']);
 // Klik titik memfilter dashboard ke tanggal tersebut; klik tanggal yang sama
 // melepas filter.
 function onChartClick(params) {
-    const row = visibleRows.value[params?.dataIndex];
+    // Klik pada label tanggal juga memfilter, bukan hanya titiknya.
+    const row =
+        params?.componentType === 'xAxis'
+            ? visibleRows.value.find(
+                  (item) =>
+                      `${item.label} ${item.year}` ===
+                      String(params.value).replace(/\s+/g, ' ').trim(),
+              )
+            : visibleRows.value[params?.dataIndex];
 
     if (row?.start) {
         emit('select-date', String(row.start));
@@ -71,6 +79,7 @@ const option = computed(() => {
         },
         xAxis: {
             type: 'category',
+            triggerEvent: true,
             data: rows.map((row) => `${row.label}\n${row.year}`),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#cbd5e1' } },
@@ -121,7 +130,7 @@ const option = computed(() => {
 </script>
 
 <template>
-    <div v-if="hasData" class="h-full min-h-0 w-full">
+    <div v-if="hasData" class="h-full min-h-0 w-full cursor-pointer">
         <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
     </div>
     <div v-else class="flex h-full min-h-[160px] items-center justify-center text-sm text-slate-400">

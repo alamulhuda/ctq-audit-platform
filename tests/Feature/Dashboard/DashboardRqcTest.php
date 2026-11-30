@@ -175,6 +175,33 @@ class DashboardRqcTest extends TestCase
             );
     }
 
+    public function test_dashboard_process_filter_narrows_totals_and_exposes_focus(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 2,
+        ]);
+        $this->createSession('2026-11-02', RqcInspection::AFTERNOON, $roving, [
+            'Jahitan terputus/jahitan tidak di kunci' => 1,
+        ], null, $this->stitching);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?'.http_build_query([
+                'model_id' => $this->purchaseOrder->model_id,
+                'date_from' => '2026-11-02',
+                'date_to' => '2026-11-02',
+                'period' => 'daily',
+                'process_id' => $this->assemblyProcess->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('rqc.sample', 20)
+                ->where('rqc.defect', 2)
+                ->where('focus.process.id', $this->assemblyProcess->id)
+                ->where('focus.process.name', $this->assemblyProcess->name)
+            );
+    }
+
     public function test_focused_defect_limits_daily_series_to_dates_where_it_was_found(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();

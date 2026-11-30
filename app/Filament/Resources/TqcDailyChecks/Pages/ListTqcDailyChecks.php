@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\TqcDailyChecks\Pages;
 
 use App\Filament\Resources\TqcDailyChecks\TqcDailyCheckResource;
-use App\Filament\Resources\TqcDailyChecks\Widgets\TqcCoverageTable;
 use App\Models\TqcDailyCheck;
 use App\Support\Tqc\ProductionDates;
 use Carbon\CarbonImmutable;
@@ -211,15 +210,5 @@ class ListTqcDailyChecks extends ListRecords
         );
 
         $set('days', $rows);
-    }
-
-    /**
-     * @return array<int, class-string>
-     */
-    protected function getHeaderWidgets(): array
-    {
-        return [
-            TqcCoverageTable::class,
-        ];
     }
 }

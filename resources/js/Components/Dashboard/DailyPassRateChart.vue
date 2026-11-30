@@ -8,6 +8,9 @@ const props = defineProps({
     series: { type: Array, required: true },
     threshold: { type: Number, default: 0.2 },
     selectedDate: { type: String, default: null },
+    // Saat fokus proses/defect RQC aktif, TQC tidak punya dimensi yang sama
+    // sehingga grafik memakai nilai RQC saja dan tanggal tanpa RQC disembunyikan.
+    focusMode: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['select-date']);
@@ -15,7 +18,15 @@ const emit = defineEmits(['select-date']);
 // Klik titik/batang memfilter dashboard ke tanggal tersebut; klik tanggal
 // yang sama melepas filter.
 function onChartClick(params) {
-    const row = visibleRows.value[params?.dataIndex];
+    // Klik pada label tanggal juga memfilter, bukan hanya titik/batang.
+    const row =
+        params?.componentType === 'xAxis'
+            ? visibleRows.value.find(
+                  (item) =>
+                      `${item.label} ${item.year}` ===
+                      String(params.value).replace(/\s+/g, ' ').trim(),
+              )
+            : visibleRows.value[params?.dataIndex];
 
     if (row?.start) {
         emit('select-date', String(row.start));
@@ -24,8 +35,13 @@ function onChartClick(params) {
 
 // Hanya tanggal yang punya sampel RQC atau TQC yang ditampilkan. Tanggal
 // tanpa produksi tidak boleh menjadi titik 0% karena mengubah tren.
+// Saat fokus proses/defect, tanggal harus punya sampel RQC (proses itu).
 const visibleRows = computed(() =>
-    props.series.filter((row) => Number(row.combined_sample ?? 0) > 0),
+    props.series.filter((row) =>
+        props.focusMode
+            ? Number(row.sample ?? 0) > 0
+            : Number(row.combined_sample ?? 0) > 0,
+    ),
 );
 
 const hasData = computed(() => visibleRows.value.length > 0);
@@ -36,10 +52,8 @@ const option = computed(() => {
     const rows = visibleRows.value;
     const labels = rows.map((row) => `${row.label}\n${row.year}`);
     const passRate = rows.map((row) => {
-        const value =
-            row.combined_pass_rate === null
-                ? null
-                : Number((row.combined_pass_rate * 100).toFixed(3));
+        const rate = props.focusMode ? row.pass_rate : row.combined_pass_rate;
+        const value = rate === null ? null : Number((rate * 100).toFixed(3));
 
         return isSelected(row)
             ? { value, symbolSize: 11, itemStyle: { color: '#1e3a8a', borderColor: '#fff', borderWidth: 2 } }
@@ -55,7 +69,9 @@ const option = computed(() => {
     });
     const tqcRate = rows.map((row) => {
         const value =
-            row.tqc_rate === null ? null : Number((row.tqc_rate * 100).toFixed(3));
+            props.focusMode || row.tqc_rate === null
+                ? null
+                : Number((row.tqc_rate * 100).toFixed(3));
 
         return isSelected(row)
             ? { value, itemStyle: { color: '#7f1d1d', borderColor: '#1e3a8a', borderWidth: 2 } }
@@ -90,18 +106,27 @@ const option = computed(() => {
                     return '';
                 }
 
-                return [
+                const lines = [
                     `<strong>${row.label} ${row.year}</strong>`,
-                    `Pass rate: ${formatPercent(row.combined_pass_rate, 2)}`,
+                    `Pass rate: ${formatPercent(props.focusMode ? row.pass_rate : row.combined_pass_rate, 2)}`,
                     `Defect RQC: ${formatPercent(row.rqc_rate, 2)}`,
-                    `Defect TQC: ${formatPercent(row.tqc_rate, 2)}`,
-                    `Defect / sampel: ${row.combined_defect} / ${row.combined_sample}`,
+                ];
+
+                if (!props.focusMode) {
+                    lines.push(`Defect TQC: ${formatPercent(row.tqc_rate, 2)}`);
+                }
+
+                lines.push(
+                    `Defect / sampel: ${props.focusMode ? `${row.defect} / ${row.sample}` : `${row.combined_defect} / ${row.combined_sample}`}`,
                     isSelected(row) ? '<em>Klik lagi untuk melepas filter tanggal</em>' : '<em>Klik untuk filter tanggal ini</em>',
-                ].join('<br/>');
+                );
+
+                return lines.join('<br/>');
             },
         },
         xAxis: {
             type: 'category',
+            triggerEvent: true,
             data: labels,
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#cbd5e1' } },
@@ -231,12 +256,12 @@ const option = computed(() => {
             <span class="inline-flex items-center gap-1.5">
                 <span class="h-2.5 w-3 rounded-sm bg-[#f59e0b]" /> DEFECT RATE RQC
             </span>
-            <span class="inline-flex items-center gap-1.5">
+            <span v-if="!focusMode" class="inline-flex items-center gap-1.5">
                 <span class="h-2.5 w-3 rounded-sm bg-[#b91c1c]" /> DEFECT RATE TQC
             </span>
         </div>
 
-        <div v-if="hasData" class="min-h-0 flex-1">
+        <div v-if="hasData" class="min-h-0 flex-1 cursor-pointer">
             <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
         </div>
         <div v-else class="flex min-h-0 flex-1 items-center justify-center text-sm text-slate-400">
