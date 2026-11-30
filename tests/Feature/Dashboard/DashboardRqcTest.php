@@ -175,6 +175,39 @@ class DashboardRqcTest extends TestCase
             );
     }
 
+    public function test_focused_defect_limits_daily_series_to_dates_where_it_was_found(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+        $lineUp = $this->assemblyProcess->defects()->where('name', 'LINE UP')->firstOrFail();
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 2,
+        ]);
+        $this->createSession('2026-11-03', RqcInspection::MORNING, $roving, [
+            'HEEL HEIGHT' => 3,
+        ]);
+        $this->createSession('2026-11-04', RqcInspection::MORNING, $roving);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard/rqc?'.http_build_query([
+                'model_id' => $this->purchaseOrder->model_id,
+                'date_from' => '2026-11-02',
+                'date_to' => '2026-11-04',
+                'period' => 'daily',
+                'defect_id' => $lineUp->id,
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('consistency.sample', 20)
+                ->where('consistency.defect', 2)
+                ->where('consistency.pass_rate', 0.9)
+                ->has('dailySeries', 3)
+                ->where('dailySeries.0.sample', 20)
+                ->where('dailySeries.0.defect', 2)
+                ->where('dailySeries.1.sample', 0)
+                ->where('dailySeries.2.sample', 0)
+            );
+    }
+
     public function test_daily_percentages_are_not_averaged(): void
     {
         $this->createSession('2026-11-02', RqcInspection::MORNING, User::factory()->assignedToAllModels()->create());

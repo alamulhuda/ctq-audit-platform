@@ -4,10 +4,11 @@ import ModelImage from '@/Components/Dashboard/ModelImage.vue';
 import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
 import TqcDefectChart from '@/Components/Dashboard/TqcDefectChart.vue';
 import TqcPassRateChart from '@/Components/Dashboard/TqcPassRateChart.vue';
-import { formatNumber, formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { formatDateShort, formatNumber, formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { useDateDrilldown } from '@/Support/useDateDrilldown';
 import { Head, Link } from '@inertiajs/vue3';
 
-defineProps({
+const props = defineProps({
     filters: { type: Object, required: true },
     filterOptions: { type: Object, required: true },
     selection: { type: Object, required: true },
@@ -17,6 +18,9 @@ defineProps({
     defects: { type: Array, required: true },
     settings: { type: Object, required: true },
 });
+
+// Klik grafik daily pass rate memfilter TQC EOL ke tanggal itu.
+const { activeDate, filterByDate } = useDateDrilldown(props, 'dashboard.tqc');
 </script>
 
 <template>
@@ -33,16 +37,6 @@ defineProps({
                         {{ selection.cell_name ?? 'Semua cell' }}
                     </span>
                 </div>
-                <span v-if="model" class="ml-1 flex min-w-0 items-center gap-1.5">
-                    <ModelImage
-                        :image-url="model.image_url"
-                        :name="model.name"
-                        image-class="h-9 w-12 object-contain"
-                    />
-                    <span class="truncate text-xs font-bold uppercase tracking-wide text-slate-700">
-                        {{ model.name }}
-                    </span>
-                </span>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
@@ -51,6 +45,15 @@ defineProps({
                     :filters="filters"
                     :options="filterOptions"
                 />
+                <button
+                    v-if="activeDate"
+                    type="button"
+                    class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#256bb8]"
+                    title="Lepas filter tanggal"
+                    @click="filterByDate(activeDate)"
+                >
+                    Tanggal: {{ formatDateShort(activeDate) }} ×
+                </button>
                 <Link
                     :href="route('dashboard', queryFromFilters(filters))"
                     class="rounded-md bg-[#2f7ed8] px-4 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow transition hover:bg-[#256bb8]"
@@ -99,9 +102,16 @@ defineProps({
             <section class="col-span-12 flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm max-lg:min-h-[38vh] lg:col-span-9">
                 <div class="flex flex-none items-center gap-2 text-[10px] font-semibold text-slate-600">
                     <span class="h-0.5 w-5 bg-[#2563eb]" /> PASS RATE
+                    <span class="ml-auto text-[10px] font-medium normal-case text-slate-400">
+                        Klik titik untuk filter tanggal
+                    </span>
                 </div>
                 <div class="min-h-0 flex-1">
-                    <TqcPassRateChart :series="dailySeries" />
+                    <TqcPassRateChart
+                        :series="dailySeries"
+                        :selected-date="activeDate"
+                        @select-date="filterByDate"
+                    />
                 </div>
             </section>
 

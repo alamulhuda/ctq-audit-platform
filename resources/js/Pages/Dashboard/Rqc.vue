@@ -6,7 +6,8 @@ import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
 import PassRateLineChart from '@/Components/Dashboard/PassRateLineChart.vue';
 import ProcessDefectChart from '@/Components/Dashboard/ProcessDefectChart.vue';
 import QtyCheckingChart from '@/Components/Dashboard/QtyCheckingChart.vue';
-import { formatNumber, formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { formatDateShort, formatNumber, formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { useDateDrilldown } from '@/Support/useDateDrilldown';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -28,6 +29,22 @@ const props = defineProps({
 });
 
 const widgets = computed(() => props.settings.rqc_widgets ?? []);
+
+// Klik grafik daily pass rate memfilter RQC Inline ke tanggal itu.
+const { activeDate, filterByDate } = useDateDrilldown(props, 'dashboard.rqc');
+
+// Defect yang difokuskan dari klik batang Detail Defect.
+const defectFocus = computed(() => {
+    if (!props.filters.defect_id) {
+        return null;
+    }
+
+    return (
+        (props.filterOptions.defects ?? []).find(
+            (defect) => defect.id === props.filters.defect_id,
+        ) ?? null
+    );
+});
 
 function hasWidget(key) {
     return widgets.value.includes(key);
@@ -61,11 +78,23 @@ function selectArea(area) {
 
 const detailItems = computed(() =>
     props.defectRates.map((defect) => ({
+        id: defect.id,
         name: defect.name,
         value: defect.qty,
         rate: defect.rate,
     })),
 );
+
+// Klik batang defect memfilter dashboard ke defect itu; klik lagi melepasnya.
+function toggleDefect(id) {
+    router.get(
+        route('dashboard.rqc'),
+        queryFromFilters(props.filters, {
+            defect_id: props.filters.defect_id === id ? null : id,
+        }),
+        { preserveScroll: true, preserveState: true, replace: true },
+    );
+}
 
 const areaLabel = computed(() => props.selectedArea?.name ?? 'Area');
 
@@ -119,6 +148,15 @@ function lowerSpan(key) {
                     :show-checking-time="true"
                     :show-cell="true"
                 />
+                <button
+                    v-if="activeDate"
+                    type="button"
+                    class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#256bb8]"
+                    title="Lepas filter tanggal"
+                    @click="filterByDate(activeDate)"
+                >
+                    Tanggal: {{ formatDateShort(activeDate) }} ×
+                </button>
                 <Link
                     :href="route('dashboard', queryFromFilters(filters))"
                     class="rounded-md bg-[#f2a33c] px-4 py-1.5 text-sm font-black uppercase tracking-wide text-white shadow transition hover:bg-[#e5942b]"
@@ -170,6 +208,16 @@ function lowerSpan(key) {
                     />
                 </svg>
             </button>
+
+            <button
+                v-if="defectFocus"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-md bg-[#b91c1c] px-3 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#991b1b]"
+                title="Lepas filter defect"
+                @click="toggleDefect(defectFocus.id)"
+            >
+                Defect: {{ defectFocus.name }} ×
+            </button>
         </div>
 
         <div
@@ -217,9 +265,16 @@ function lowerSpan(key) {
             >
                 <div class="flex flex-none items-center gap-2 text-[10px] font-semibold text-slate-600">
                     <span class="h-0.5 w-5 bg-[#2563eb]" /> PASS RATE
+                    <span class="ml-auto text-[10px] font-medium normal-case text-slate-400">
+                        Klik titik untuk filter tanggal
+                    </span>
                 </div>
                 <div class="min-h-0 flex-1">
-                    <PassRateLineChart :series="dailySeries" />
+                    <PassRateLineChart
+                        :series="dailySeries"
+                        :selected-date="activeDate"
+                        @select-date="filterByDate"
+                    />
                 </div>
             </section>
 
@@ -281,7 +336,9 @@ function lowerSpan(key) {
                         :items="detailItems"
                         color="#b91c1c"
                         mode="count"
+                        :active-id="filters.defect_id"
                         fill
+                        @select-item="toggleDefect"
                     />
                     <div
                         v-else

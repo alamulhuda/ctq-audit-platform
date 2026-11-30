@@ -11,7 +11,18 @@ const props = defineProps({
     max: { type: Number, default: null },
     limit: { type: Number, default: null },
     fill: { type: Boolean, default: false },
+    activeId: { type: [Number, String], default: null },
 });
+
+const emit = defineEmits(['select-item']);
+
+function onChartClick(params) {
+    const row = rows.value[params?.dataIndex];
+
+    if (row?.id !== undefined && row?.id !== null) {
+        emit('select-item', row.id);
+    }
+}
 
 const rows = computed(() =>
     props.items.map((item) => ({
@@ -22,7 +33,13 @@ const rows = computed(() =>
 
 const option = computed(() => {
     const isCount = props.mode === 'count';
-    const data = rows.value.map((row) => (isCount ? row.value : row.value * 100));
+    const data = rows.value.map((row) => {
+        const value = isCount ? row.value : row.value * 100;
+
+        return props.activeId !== null && row.id === props.activeId
+            ? { value, itemStyle: { color: '#7f1d1d', borderColor: '#1e3a8a', borderWidth: 2 } }
+            : value;
+    });
 
     return {
         grid: {
@@ -43,9 +60,13 @@ const option = computed(() => {
                     return '';
                 }
 
-                return isCount
+                const base = isCount
                     ? `<strong>${row.name}</strong><br/>Qty: ${row.value}`
                     : `<strong>${row.name}</strong><br/>Rate: ${formatPercent(row.value, 2)}<br/>Defect / sampel: ${row.defect ?? '—'} / ${row.sample ?? '—'}`;
+
+                return row.id === undefined || row.id === null
+                    ? base
+                    : `${base}<br/><em>${props.activeId === row.id ? 'Klik lagi untuk melepas filter' : 'Klik untuk filter defect ini'}</em>`;
             },
         },
         xAxis: {
@@ -106,6 +127,6 @@ const option = computed(() => {
         :class="fill ? 'h-full min-h-[80px] w-full' : ''"
         :style="fill ? undefined : { height: `${Math.max(150, items.length * 34)}px` }"
     >
-        <VChart :option="option" autoresize class="h-full w-full" />
+        <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
     </div>
 </template>

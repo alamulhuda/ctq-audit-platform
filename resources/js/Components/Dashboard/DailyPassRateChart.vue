@@ -7,7 +7,20 @@ import { computed } from 'vue';
 const props = defineProps({
     series: { type: Array, required: true },
     threshold: { type: Number, default: 0.2 },
+    selectedDate: { type: String, default: null },
 });
+
+const emit = defineEmits(['select-date']);
+
+// Klik titik/batang memfilter dashboard ke tanggal tersebut; klik tanggal
+// yang sama melepas filter.
+function onChartClick(params) {
+    const row = visibleRows.value[params?.dataIndex];
+
+    if (row?.start) {
+        emit('select-date', String(row.start));
+    }
+}
 
 // Hanya tanggal yang punya sampel RQC atau TQC yang ditampilkan. Tanggal
 // tanpa produksi tidak boleh menjadi titik 0% karena mengubah tren.
@@ -17,25 +30,43 @@ const visibleRows = computed(() =>
 
 const hasData = computed(() => visibleRows.value.length > 0);
 
+const isSelected = (row) => Boolean(props.selectedDate) && row.start === props.selectedDate;
+
 const option = computed(() => {
     const rows = visibleRows.value;
     const labels = rows.map((row) => `${row.label}\n${row.year}`);
-    const passRate = rows.map((row) =>
-        row.combined_pass_rate === null
-            ? null
-            : Number((row.combined_pass_rate * 100).toFixed(3)),
-    );
-    const rqcRate = rows.map((row) =>
-        row.rqc_rate === null ? null : Number((row.rqc_rate * 100).toFixed(3)),
-    );
-    const tqcRate = rows.map((row) =>
-        row.tqc_rate === null ? null : Number((row.tqc_rate * 100).toFixed(3)),
-    );
+    const passRate = rows.map((row) => {
+        const value =
+            row.combined_pass_rate === null
+                ? null
+                : Number((row.combined_pass_rate * 100).toFixed(3));
+
+        return isSelected(row)
+            ? { value, symbolSize: 11, itemStyle: { color: '#1e3a8a', borderColor: '#fff', borderWidth: 2 } }
+            : value;
+    });
+    const rqcRate = rows.map((row) => {
+        const value =
+            row.rqc_rate === null ? null : Number((row.rqc_rate * 100).toFixed(3));
+
+        return isSelected(row)
+            ? { value, itemStyle: { color: '#b45309', borderColor: '#1e3a8a', borderWidth: 2 } }
+            : value;
+    });
+    const tqcRate = rows.map((row) => {
+        const value =
+            row.tqc_rate === null ? null : Number((row.tqc_rate * 100).toFixed(3));
+
+        return isSelected(row)
+            ? { value, itemStyle: { color: '#7f1d1d', borderColor: '#1e3a8a', borderWidth: 2 } }
+            : value;
+    });
     const thresholdPercent = Number((props.threshold * 100).toFixed(1));
+    const rateValue = (item) => (item && typeof item === 'object' ? item.value : item);
     const defectMax = Math.max(
         thresholdPercent * 1.4,
-        ...rqcRate.filter((value) => value !== null),
-        ...tqcRate.filter((value) => value !== null),
+        ...rqcRate.map(rateValue).filter((value) => value !== null),
+        ...tqcRate.map(rateValue).filter((value) => value !== null),
         5,
     );
     const rightMax = Math.ceil(defectMax / 10) * 10;
@@ -65,6 +96,7 @@ const option = computed(() => {
                     `Defect RQC: ${formatPercent(row.rqc_rate, 2)}`,
                     `Defect TQC: ${formatPercent(row.tqc_rate, 2)}`,
                     `Defect / sampel: ${row.combined_defect} / ${row.combined_sample}`,
+                    isSelected(row) ? '<em>Klik lagi untuk melepas filter tanggal</em>' : '<em>Klik untuk filter tanggal ini</em>',
                 ].join('<br/>');
             },
         },
@@ -205,7 +237,7 @@ const option = computed(() => {
         </div>
 
         <div v-if="hasData" class="min-h-0 flex-1">
-            <VChart :option="option" autoresize class="h-full w-full" />
+            <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
         </div>
         <div v-else class="flex min-h-0 flex-1 items-center justify-center text-sm text-slate-400">
             Belum ada data RQC/TQC pada rentang ini.

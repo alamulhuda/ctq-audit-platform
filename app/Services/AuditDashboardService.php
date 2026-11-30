@@ -733,7 +733,16 @@ class AuditDashboardService
             ->when($filters->areaId, fn (QueryBuilder $query, int $id) => $query->where('model_processes.area_id', $id))
             ->when($filters->checkingTime, fn (QueryBuilder $query, string $value) => $query->where('rqc_inspections.checking_time', $value))
             ->when($filters->ctqTypeId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.ctq_type_id', $id))
-            ->when($filters->processId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.model_process_id', $id));
+            ->when($filters->processId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.model_process_id', $id))
+            // Fokus defect menyaring item yang benar-benar memuat defect itu,
+            // supaya tren harian hanya menampilkan tanggal defect ditemukan.
+            ->when($filters->defectId, fn (QueryBuilder $query, int $id) => $query->whereIn(
+                'rqc_items.id',
+                DB::table('rqc_item_defects')
+                    ->where('process_defect_id', $id)
+                    ->where('qty', '>', 0)
+                    ->select('rqc_item_id'),
+            ));
 
         if ($period === DashboardFilters::WEEKLY) {
             $query->whereIn(

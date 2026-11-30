@@ -6,7 +6,8 @@ import DashboardFilters from '@/Components/Dashboard/DashboardFilters.vue';
 import ModelImage from '@/Components/Dashboard/ModelImage.vue';
 import PassRateDonut from '@/Components/Dashboard/PassRateDonut.vue';
 import WeeklyDefectChart from '@/Components/Dashboard/WeeklyDefectChart.vue';
-import { formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { formatDateShort, formatPercent, queryFromFilters } from '@/Support/dashboard';
+import { useDateDrilldown } from '@/Support/useDateDrilldown';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -26,6 +27,9 @@ const props = defineProps({
 });
 
 const widgets = computed(() => props.settings.summary_widgets ?? []);
+
+// Klik grafik daily pass rate memfilter dashboard ke tanggal itu.
+const { activeDate, filterByDate } = useDateDrilldown(props, 'dashboard');
 
 function hasWidget(key) {
     return widgets.value.includes(key);
@@ -163,11 +167,22 @@ const navButtonClass = {
         </div>
 
         <div class="mt-1.5 flex flex-none flex-wrap items-center justify-between gap-2">
-            <DashboardFilters
-                route-name="dashboard"
-                :filters="filters"
-                :options="filterOptions"
-            />
+            <div class="flex flex-wrap items-center gap-1.5">
+                <DashboardFilters
+                    route-name="dashboard"
+                    :filters="filters"
+                    :options="filterOptions"
+                />
+                <button
+                    v-if="activeDate"
+                    type="button"
+                    class="rounded-md bg-[#2f7ed8] px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-[#256bb8]"
+                    title="Lepas filter tanggal"
+                    @click="filterByDate(activeDate)"
+                >
+                    Tanggal: {{ formatDateShort(activeDate) }} ×
+                </button>
+            </div>
 
             <nav class="flex flex-wrap gap-1.5">
                 <a
@@ -283,6 +298,8 @@ const navButtonClass = {
                     <DailyPassRateChart
                         :series="dailySeries"
                         :threshold="settings.daily_threshold"
+                        :selected-date="activeDate"
+                        @select-date="filterByDate"
                     />
                 </div>
             </section>

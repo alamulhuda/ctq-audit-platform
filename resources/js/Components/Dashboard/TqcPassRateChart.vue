@@ -6,7 +6,20 @@ import { computed } from 'vue';
 
 const props = defineProps({
     series: { type: Array, required: true },
+    selectedDate: { type: String, default: null },
 });
+
+const emit = defineEmits(['select-date']);
+
+// Klik titik memfilter dashboard ke tanggal tersebut; klik tanggal yang sama
+// melepas filter.
+function onChartClick(params) {
+    const row = rows.value[params?.dataIndex];
+
+    if (row?.start) {
+        emit('select-date', String(row.start));
+    }
+}
 
 // Hanya tanggal yang benar-benar berproduksi (ada sampel kalender).
 const rows = computed(() =>
@@ -15,11 +28,18 @@ const rows = computed(() =>
 
 const hasData = computed(() => rows.value.length > 0);
 
+const isSelected = (row) => Boolean(props.selectedDate) && row.start === props.selectedDate;
+
 const option = computed(() => {
     const data = rows.value;
-    const values = data.map((row) =>
-        row.pass_rate === null ? null : Number((row.pass_rate * 100).toFixed(2)),
-    );
+    const values = data.map((row) => {
+        const value =
+            row.pass_rate === null ? null : Number((row.pass_rate * 100).toFixed(2));
+
+        return isSelected(row)
+            ? { value, symbolSize: 11, itemStyle: { color: '#1e3a8a', borderColor: '#fff', borderWidth: 2 } }
+            : value;
+    });
 
     return {
         grid: {
@@ -43,6 +63,7 @@ const option = computed(() => {
                     `<strong>${row.label} ${row.year}</strong>`,
                     `Pass rate: ${formatPercent(row.pass_rate, 2)}`,
                     `Defect / qty checking: ${formatNumber(row.defect)} / ${formatNumber(row.sample)}`,
+                    isSelected(row) ? '<em>Klik lagi untuk melepas filter tanggal</em>' : '<em>Klik untuk filter tanggal ini</em>',
                 ].join('<br/>');
             },
         },
@@ -103,7 +124,7 @@ const option = computed(() => {
 <template>
     <div class="flex h-full min-h-0 w-full flex-col">
         <div v-if="hasData" class="min-h-0 flex-1">
-            <VChart :option="option" autoresize class="h-full w-full" />
+            <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
         </div>
         <div
             v-else
