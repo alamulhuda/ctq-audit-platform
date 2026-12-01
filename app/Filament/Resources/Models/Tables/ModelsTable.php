@@ -47,15 +47,16 @@ class ModelsTable
                     ->alignCenter(),
                 TextColumn::make('purchase_orders_count')
                     ->label('PO')
-                    ->badge('primary')
-                    ->icon('heroicon-o-document-text')
+                    ->badge()
+                    ->color(fn (int $state): string => $state > 0 ? 'primary' : 'gray')
+                    ->icon(Heroicon::OutlinedDocumentText)
                     ->counts('purchaseOrders')
                     ->alignCenter(),
                 TextColumn::make('processes_count')
-                    ->label('Proses')
-                    ->badge('warning')
-                    ->icon('heroicon-o-cog')
                     ->label('Jumlah proses')
+                    ->badge()
+                    ->color(fn (int $state): string => $state > 0 ? 'warning' : 'gray')
+                    ->icon(Heroicon::OutlinedCog6Tooth)
                     ->counts('processes')
                     ->alignCenter(),
                 TextColumn::make('updated_at')

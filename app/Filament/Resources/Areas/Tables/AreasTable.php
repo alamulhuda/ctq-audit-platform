@@ -7,6 +7,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -23,11 +24,15 @@ class AreasTable
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama area')
+                    ->icon(Heroicon::OutlinedMapPin)
+                    ->weight('bold')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('processes_count')
                     ->label('Jumlah proses')
                     ->counts('processes')
+                    ->badge()
+                    ->color(fn (int $state): string => $state > 0 ? 'primary' : 'gray')
                     ->alignCenter(),
                 TextColumn::make('updated_at')
                     ->label('Diperbarui')
