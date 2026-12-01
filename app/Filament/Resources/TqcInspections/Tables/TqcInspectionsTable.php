@@ -9,6 +9,7 @@ use App\Models\PurchaseOrder;
 use App\Models\TqcDefect;
 use App\Models\TqcInspection;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -39,51 +40,59 @@ class TqcInspectionsTable
                     ->label('Jam')
                     ->state(fn (TqcDefect $record): string => TqcInspection::hourFrom($record->source_time) ?? '-')
                     ->alignCenter(),
-                TextColumn::make('source_building')
-                    ->label('Building')
-                    ->placeholder('-')
-                    ->toggleable(),
                 TextColumn::make('source_cell')
                     ->label('Cell')
+                    ->description(fn (TqcDefect $record): ?string => $record->source_building ?: null)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('source_model')
                     ->label('Model')
+                    ->description(fn (TqcDefect $record): ?string => $record->source_article ?: null)
+                    ->placeholder('-')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('source_article')
-                    ->label('Article')
-                    ->placeholder('-')
-                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('source_po')
                     ->label('PO')
+                    ->description(fn (TqcDefect $record): string => trim('Seq '.$record->source_seq.' · '.($record->source_category ?? ''), ' ·'))
+                    ->fontFamily('mono')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('source_seq')
-                    ->label('Seq')
+                TextColumn::make('defect_name')
+                    ->label('Nama defect')
+                    ->description(fn (TqcDefect $record): ?string => $record->defect_code ?: null)
+                    ->searchable()
+                    ->wrap(),
+                TextColumn::make('qty')
+                    ->label('Qty')
                     ->alignCenter()
+                    ->weight('semibold')
+                    ->sortable(),
+                TextColumn::make('source_category')
+                    ->label('Kategori')
+                    ->placeholder('-')
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('source_building')
+                    ->label('Building')
+                    ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('source_destination')
                     ->label('Destination')
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('source_category')
-                    ->label('Kategori')
+                TextColumn::make('source_article')
+                    ->label('Article')
                     ->placeholder('-')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('defect_name')
-                    ->label('Nama defect')
-                    ->searchable()
-                    ->wrap(),
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('source_seq')
+                    ->label('Seq')
+                    ->alignCenter()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('defect_code')
                     ->label('Kode')
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('qty')
-                    ->label('Qty')
-                    ->alignCenter()
-                    ->sortable(),
             ])
             ->filters([
                 Filter::make('inspected_date')
@@ -118,11 +127,13 @@ class TqcInspectionsTable
                         ->when($data['value'] ?? null, fn (Builder $q, $category): Builder => $q->where('tqc_inspections.category', $category))),
             ])
             ->recordActions([
-                EditAction::make()
-                    ->label('Ubah defect')
-                    ->form(fn ($schema) => TqcDefectForm::configure($schema)),
-                self::inspectionAction(),
-                DeleteAction::make(),
+                ActionGroup::make([
+                    EditAction::make()
+                        ->label('Ubah defect')
+                        ->form(fn ($schema) => TqcDefectForm::configure($schema)),
+                    self::inspectionAction(),
+                    DeleteAction::make(),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

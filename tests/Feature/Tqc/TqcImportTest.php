@@ -13,9 +13,11 @@ use App\Models\User;
 use App\Services\TqcImportService;
 use App\Support\Tqc\TqcCsvParser;
 use App\Support\Tqc\TqcParseException;
+use App\Support\Tqc\TqcTemplateBuilder;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
@@ -330,7 +332,8 @@ class TqcImportTest extends TestCase
         $this->assertSame('A007', $inspection->time_start);
         $this->assertSame('Assembly', $inspection->category);
         $this->assertSame('F1-13', $inspection->cell->name);
-        $this->assertSame('F1', $inspection->cell->factory);
+        // "F1" dari file disamakan dengan ejaan master "Factory 1".
+        $this->assertSame('Factory 1', $inspection->cell->factory);
         $this->assertSame('903397258', $inspection->purchaseOrder->po_number);
         $this->assertSame('DURAMO SL2 M', $inspection->purchaseOrder->model->name);
         $this->assertSame('Midsole to Upper', $inspection->defects->sole()->defect_name);
@@ -419,6 +422,99 @@ class TqcImportTest extends TestCase
 
         $this->assertSame($user->id, $import->user_id);
         $this->assertDatabaseHas('activity_log', ['log_name' => 'tqc', 'causer_id' => $user->id]);
+    }
+
+    public function test_downloadable_template_matches_erp_layout_and_can_be_imported(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'tqc-template').'.xlsx';
+
+        (new TqcTemplateBuilder)->write($path);
+
+        $spreadsheet = IOFactory::load($path);
+
+        $this->assertSame('Data TQC', $spreadsheet->getSheet(0)->getTitle());
+        $this->assertSame(TqcTemplateBuilder::HEADER, $spreadsheet->getSheet(0)->rangeToArray('A1:L1')[0]);
+        $this->assertSame('Petunjuk', $spreadsheet->getSheet(1)->getTitle());
+
+        $spreadsheet->disconnectWorksheets();
+
+        $preview = $this->service->preview($path);
+
+        $this->assertSame(0, $preview['rows_failed']);
+        $this->assertSame(3, $preview['rows_read']);
+        $this->assertSame(2, $preview['inspections']);
+        $this->assertSame(3, $preview['defects']);
+        $this->assertSame(4, $preview['defect_qty']);
+        $this->assertSame(TqcTemplateBuilder::HEADER, $preview['header']);
+        $this->assertSame(11, $preview['mapping']['qty']);
+        $this->assertArrayNotHasKey('defect_code', $preview['mapping']);
+        $this->assertSame('2026-12-01', $preview['dates']['from']);
+
+        $this->service->import($path, 'template-tqc.xlsx', $this->admin());
+
+        $this->assertSame(2, TqcInspection::query()->count());
+        $this->assertSame(3, TqcDefect::query()->count());
+        $this->assertSame(4, (int) TqcDefect::query()->sum('qty'));
+        $this->assertNull(TqcDefect::query()->where('defect_name', 'Midsole to Upper')->value('defect_code'));
+        $this->assertSame(1, TqcDailyCheck::query()->count());
+    }
+
+    public function test_new_cell_adopts_existing_factory_spelling(): void
+    {
+        // ERP menulis pabrik sebagai "F1", master memakai "Factory 1".
+        $import = $this->service->import($this->csv([
+            'Date,Time,Building,Cell,Model,Article,PO,Seq,Destination,Category,Defect Name,Defect',
+            '20261201,A007,F1,F1-13,DURAMO SL2 M,IH8218,0903397258,1,U.S.A,Assembly,Midsole to Upper,1',
+        ]), 'factory.csv', $this->admin());
+
+        $cell = Cell::query()->where('name', 'F1-13')->sole();
+
+        $this->assertSame('Factory 1', $cell->factory);
+        $this->assertSame(5, Cell::query()->count());
+        $this->assertSame(1, $import->rows_created);
+    }
+
+    public function test_cell_with_different_spacing_reuses_the_existing_record(): void
+    {
+        $existing = Cell::query()->where('name', 'F1-1')->sole();
+
+        $this->service->import($this->csv([
+            'Date,Time,Building,Cell,Model,Article,PO,Seq,Destination,Category,Defect Name,Defect',
+            '20261201,A007,F1,  f1-1  ,DURAMO SL2 M,IH8218,0903397258,1,U.S.A,Assembly,Midsole to Upper,1',
+        ]), 'spasi.csv', $this->admin());
+
+        $inspection = TqcInspection::query()->sole();
+
+        $this->assertSame($existing->id, $inspection->cell_id);
+        $this->assertSame('Factory 1', $existing->refresh()->factory);
+        $this->assertSame(4, Cell::query()->count());
+    }
+
+    public function test_template_offers_master_factory_and_cell_choices(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'tqc-template').'.xlsx';
+
+        (new TqcTemplateBuilder(
+            factories: ['Factory 1', 'Factory 2'],
+            cells: ['F1-1', 'F1-2'],
+        ))->write($path);
+
+        $spreadsheet = IOFactory::load($path);
+        $sheet = $spreadsheet->getSheet(0);
+
+        $this->assertSame('Factory 1', $sheet->getCell('C2')->getValue());
+        $this->assertTrue($sheet->dataValidationExists('C2'));
+        $this->assertTrue($sheet->dataValidationExists('D5'));
+
+        $formulas = array_map(
+            fn ($validation): string => $validation->getFormula1(),
+            $sheet->getDataValidationCollection(),
+        );
+
+        $this->assertContains('"Factory 1,Factory 2"', $formulas);
+        $this->assertContains('"F1-1,F1-2"', $formulas);
+
+        $spreadsheet->disconnectWorksheets();
     }
 
     private function admin(): User

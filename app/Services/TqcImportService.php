@@ -11,6 +11,7 @@ use App\Models\TqcDefect;
 use App\Models\TqcImport;
 use App\Models\TqcInspection;
 use App\Models\User;
+use App\Support\FactoryName;
 use App\Support\Tqc\TqcCsvParser;
 use App\Support\Tqc\TqcParseException;
 use App\Support\Tqc\TqcParseResult;
@@ -166,7 +167,20 @@ final class TqcImportService
      */
     private function resolveMasters(array $groups, bool $persist): array
     {
-        $cells = $this->caseInsensitiveMap(Cell::query()->get(['id', 'name', 'factory']), 'name');
+        $cells = [];
+        $factoryNames = [];
+
+        foreach (Cell::query()->get(['id', 'name', 'factory']) as $record) {
+            $cells[FactoryName::cellKey($record->name)] ??= $record;
+            $factoryNames[FactoryName::key($record->factory)][] = (string) $record->factory;
+        }
+
+        $factoryDisplays = [];
+
+        foreach ($factoryNames as $factoryKey => $names) {
+            $factoryDisplays[$factoryKey] = FactoryName::preferred($names);
+        }
+
         $models = $this->caseInsensitiveMap(ProductionModel::query()->get(['id', 'name']), 'name');
         $orders = PurchaseOrder::query()
             ->get(['id', 'po_number', 'model_id', 'article', 'destination', 'pwi_no'])
@@ -181,18 +195,24 @@ final class TqcImportService
         $resolved = [];
 
         foreach ($groups as $key => $group) {
-            $cellKey = mb_strtolower((string) $group['cell']);
+            $cellKey = FactoryName::cellKey($group['cell']);
             $cell = $cells[$cellKey] ?? null;
 
             if ($cell === null) {
                 $newCells[$cellKey] = true;
 
                 if ($persist) {
+                    // Samakan penulisan pabrik dengan data lama: "F1" dan
+                    // "Factory 1" dianggap satu pabrik.
+                    $factoryKey = FactoryName::key($group['factory']);
+                    $factory = $factoryDisplays[$factoryKey] ?? trim((string) ($group['factory'] ?? ''));
+
                     $cell = Cell::query()->create([
-                        'name' => $group['cell'],
-                        'factory' => $group['factory'] ?? '',
+                        'name' => trim((string) $group['cell']),
+                        'factory' => $factory,
                     ]);
                     $cells[$cellKey] = $cell;
+                    $factoryDisplays[$factoryKey] ??= $factory;
                 }
             }
 
@@ -478,6 +498,8 @@ final class TqcImportService
         $defectQty = 0;
         $dates = [];
 
+        $groupList = array_values($groups);
+
         foreach ($groups as $group) {
             $dates[] = $group['inspected_date'];
             $defects += count($group['defects']);
@@ -507,8 +529,129 @@ final class TqcImportService
             'header' => $parsed->hasHeader() ? $parsed->header : null,
             'mapping' => $parsed->mapping,
             'failures' => array_slice($failures, 0, self::FAILURE_LIMIT),
-            'sample' => array_slice(array_values($groups), 0, 20),
+            'sample' => $this->sampleRows($groupList),
+            'defect_summary' => $this->defectSummary($groupList),
+            'date_summary' => $this->dateSummary($groupList),
         ];
+    }
+
+    /**
+     * Contoh pemeriksaan siap tampil: jam aktual, defect beserta qty, dan total.
+     *
+     * @param  array<int, array<string, mixed>>  $groups
+     * @return array<int, array<string, mixed>>
+     */
+    private function sampleRows(array $groups): array
+    {
+        $rows = [];
+
+        foreach (array_slice($groups, 0, 20) as $group) {
+            $defects = [];
+            $total = 0;
+
+            foreach ($group['defects'] as $defect) {
+                $qty = (int) array_sum(array_keys($defect['qtys']));
+                $total += $qty;
+
+                $defects[] = [
+                    'defect_name' => $defect['defect_name'],
+                    'defect_code' => $defect['defect_code'],
+                    'qty' => $qty,
+                ];
+            }
+
+            usort($defects, fn (array $a, array $b): int => $b['qty'] <=> $a['qty']);
+
+            $rows[] = [
+                'inspected_date' => $group['inspected_date'],
+                'time_start' => $group['time_start'],
+                'time_label' => TqcInspection::hourFrom($group['time_start']),
+                'cell' => $group['cell'],
+                'factory' => $group['factory'] ?? null,
+                'po_number' => $group['po_number'],
+                'pwi_no' => $group['pwi_no'] ?? null,
+                'article' => $group['article'] ?? null,
+                'destination' => $group['destination'] ?? null,
+                'model' => $group['model'] ?? null,
+                'seq' => $group['seq'],
+                'category' => $group['category'] ?? null,
+                'defects' => $defects,
+                'defect_total' => $total,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Defect terbanyak sepanjang file, dijumlahkan lintas pemeriksaan.
+     *
+     * @param  array<int, array<string, mixed>>  $groups
+     * @return array{items: array<int, array<string, mixed>>, total: int, qty: int}
+     */
+    private function defectSummary(array $groups, int $limit = 10): array
+    {
+        $summary = [];
+        $totalQty = 0;
+
+        foreach ($groups as $group) {
+            foreach ($group['defects'] as $defect) {
+                $key = mb_strtolower((string) $defect['defect_name']);
+                $qty = (int) array_sum(array_keys($defect['qtys']));
+                $totalQty += $qty;
+
+                $summary[$key] ??= [
+                    'defect_name' => $defect['defect_name'],
+                    'defect_code' => $defect['defect_code'],
+                    'qty' => 0,
+                    'inspections' => 0,
+                ];
+
+                $summary[$key]['qty'] += $qty;
+                $summary[$key]['inspections']++;
+            }
+        }
+
+        usort($summary, fn (array $a, array $b): int => $b['qty'] <=> $a['qty']
+            ?: $b['inspections'] <=> $a['inspections']);
+
+        return [
+            'items' => array_slice(array_values($summary), 0, $limit),
+            'total' => count($summary),
+            'qty' => $totalQty,
+        ];
+    }
+
+    /**
+     * Rekap per tanggal: jumlah pemeriksaan, baris defect, dan qty defect.
+     *
+     * @param  array<int, array<string, mixed>>  $groups
+     * @return array<int, array<string, mixed>>
+     */
+    private function dateSummary(array $groups): array
+    {
+        $dates = [];
+
+        foreach ($groups as $group) {
+            $date = $group['inspected_date'];
+            $dates[$date] ??= [
+                'date' => $date,
+                'inspections' => 0,
+                'defects' => 0,
+                'qty' => 0,
+            ];
+
+            $dates[$date]['inspections']++;
+            $dates[$date]['defects'] += count($group['defects']);
+
+            foreach ($group['defects'] as $defect) {
+                $dates[$date]['qty'] += (int) array_sum(array_keys($defect['qtys']));
+            }
+        }
+
+        ksort($dates);
+
+        return array_values($dates);
     }
 
     /**

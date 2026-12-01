@@ -137,7 +137,7 @@ class TqcResourcesTest extends TestCase
         Livewire::test(ImportTqc::class)
             ->set('data.file', [$path])
             ->set('data.file_name', 'januari.csv')
-            ->call('preview')
+            ->call('runPreview')
             ->assertSet('preview.rows_read', 2)
             ->assertSet('preview.inspections', 1)
             ->assertSet('preview.defect_qty', 5)
@@ -149,6 +149,27 @@ class TqcResourcesTest extends TestCase
         $this->assertSame(2, TqcDefect::query()->count());
         $this->assertSame(1, TqcDailyCheck::query()->count());
         Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_import_page_offers_xlsx_template_download(): void
+    {
+        Storage::fake('local');
+
+        $this->actingAs(User::factory()->admin()->create());
+
+        $download = Livewire::test(ImportTqc::class)
+            ->assertSee('Unduh template XLSX')
+            ->assertDontSee('Hapus file')
+            ->call('downloadTemplate')
+            ->effects['download'] ?? null;
+
+        $this->assertNotNull($download);
+        $this->assertSame('template-impor-tqc.xlsx', $download['name']);
+
+        $binary = base64_decode((string) $download['content'], true);
+
+        $this->assertIsString($binary);
+        $this->assertStringStartsWith('PK', $binary);
     }
 
     public function test_import_page_reports_unreadable_file(): void
@@ -163,7 +184,7 @@ class TqcResourcesTest extends TestCase
         Livewire::test(ImportTqc::class)
             ->set('data.file', [$path])
             ->set('data.file_name', 'rusak.csv')
-            ->call('preview')
+            ->call('runPreview')
             ->assertSet('preview', null);
 
         $this->assertSame(0, TqcInspection::query()->count());

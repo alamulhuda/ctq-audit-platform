@@ -2,15 +2,20 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Cell;
 use App\Services\TqcImportService;
 use App\Support\Tqc\TqcParseException;
+use App\Support\Tqc\TqcTemplateBuilder;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Unggah TQC dari CSV ERP: pratinjau lalu impor.
@@ -40,6 +45,8 @@ class ImportTqc extends Page
 
     private const DIRECTORY = 'tqc-imports';
 
+    private const TEMPLATE_DIRECTORY = 'tqc-templates';
+
     /**
      * @var array<string, mixed>
      */
@@ -65,13 +72,48 @@ class ImportTqc extends Page
         $this->form->fill();
     }
 
+    /**
+     * @return array<int, Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('downloadTqcTemplate')
+                ->label('Unduh template XLSX')
+                ->icon(Heroicon::OutlinedArrowDownTray)
+                ->color('gray')
+                ->visible(fn (): bool => static::canAccess())
+                ->action(fn (): BinaryFileResponse => $this->downloadTemplate()),
+        ];
+    }
+
+    /**
+     * Template berisi header + tiga baris contoh; pratinjau file ini lolos.
+     */
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        $disk = Storage::disk(self::DISK);
+        $disk->makeDirectory(self::TEMPLATE_DIRECTORY);
+        $this->pruneTemplates($disk);
+
+        $relative = self::TEMPLATE_DIRECTORY.'/template-tqc-'.now()->format('Ymd-His-u').'.xlsx';
+        $absolute = $disk->path($relative);
+
+        (new TqcTemplateBuilder(
+            factories: Cell::query()->select('factory')->distinct()->orderBy('factory')->pluck('factory')->all(),
+            cells: Cell::query()->orderBy('name')->pluck('name')->unique()->values()->all(),
+        ))->write($absolute);
+
+        return response()->download($absolute, 'template-impor-tqc.xlsx')->deleteFileAfterSend();
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema
             ->statePath('data')
             ->components([
                 Section::make('Berkas TQC')
-                    ->description('Ekspor TQC dari ERP dalam format CSV atau XLSX. Untuk XLSX, sheet pertama yang dibaca.')
+                    ->description('Ekspor TQC dari ERP dalam format CSV atau XLSX. Untuk XLSX, sheet pertama yang dibaca. Belum punya file? Unduh template XLSX lewat tombol di kanan atas.')
                     ->schema([
                         FileUpload::make('file')
                             ->label('File CSV/XLSX')
@@ -91,7 +133,11 @@ class ImportTqc extends Page
             ]);
     }
 
-    public function preview(TqcImportService $service): void
+    /**
+     * Nama method sengaja tidak "preview" karena bentrok dengan properti
+     * publik `$preview`, sehingga Livewire tidak pernah memanggilnya.
+     */
+    public function runPreview(TqcImportService $service): void
     {
         $relative = $this->resolvePath();
 
@@ -155,6 +201,20 @@ class ImportTqc extends Page
             ->body($import->rows_imported.' baris diproses, '.$import->rows_created.' pemeriksaan baru.')
             ->success()
             ->send();
+    }
+
+    /**
+     * Bersihkan template sisa unduhan lama supaya folder tidak menumpuk.
+     */
+    private function pruneTemplates(FilesystemAdapter $disk): void
+    {
+        $expired = now()->subHour()->getTimestamp();
+
+        foreach ($disk->files(self::TEMPLATE_DIRECTORY) as $file) {
+            if ($disk->lastModified($file) < $expired) {
+                $disk->delete($file);
+            }
+        }
     }
 
     private function resolvePath(): ?string
