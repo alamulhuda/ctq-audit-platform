@@ -60,12 +60,6 @@ class TqcDailyCheckForm
                             ->default(8)
                             ->required()
                             ->helperText('Qty check = target per jam × jam kerja (bawaan 960).'),
-                        Select::make('origin')
-                            ->label('Asal')
-                            ->options(TqcDailyCheck::originOptions())
-                            ->default(TqcDailyCheck::ORIGIN_MANUAL)
-                            ->required()
-                            ->helperText('Baris manual tidak ditimpa impor.'),
                     ]),
             ]);
     }

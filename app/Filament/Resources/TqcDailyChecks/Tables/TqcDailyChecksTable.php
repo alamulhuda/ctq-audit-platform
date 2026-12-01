@@ -44,11 +44,6 @@ class TqcDailyChecksTable
                     ->label('Qty check')
                     ->alignCenter()
                     ->sortable(),
-                TextColumn::make('origin')
-                    ->label('Asal')
-                    ->badge()
-                    ->formatStateUsing(fn (string $state): string => TqcDailyCheck::originOptions()[$state] ?? $state)
-                    ->color(fn (string $state): string => $state === TqcDailyCheck::ORIGIN_MANUAL ? 'warning' : 'gray'),
             ])
             ->filters([
                 SelectFilter::make('cell_id')
@@ -61,9 +56,6 @@ class TqcDailyChecksTable
                     ->relationship('model', 'name')
                     ->searchable()
                     ->preload(),
-                SelectFilter::make('origin')
-                    ->label('Asal')
-                    ->options(TqcDailyCheck::originOptions()),
             ])
             ->recordActions([
                 ViewAction::make()->icon('heroicon-o-eye'),

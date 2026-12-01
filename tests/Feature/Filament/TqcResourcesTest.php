@@ -3,15 +3,13 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\ImportTqc;
-use App\Filament\Resources\TqcDailyChecks\Pages\CreateTqcDailyCheck;
-use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
+use App\Filament\Resources\TqcDailyChecks\Pages\EditTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\Pages\ViewTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcDefectsRelationManager;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcInspectionsRelationManager;
 use App\Filament\Resources\TqcImports\Pages\ListTqcImports;
 use App\Filament\Resources\TqcInspections\Pages\ListTqcInspections;
 use App\Models\Cell;
-use App\Models\Model;
 use App\Models\PurchaseOrder;
 use App\Models\TqcDailyCheck;
 use App\Models\TqcDefect;
@@ -46,7 +44,7 @@ class TqcResourcesTest extends TestCase
         $this->actingAs($admin)->get('/admin/tqc-inspections')->assertOk();
         $this->actingAs($admin)->get('/admin/tqc-imports')->assertOk();
         $this->actingAs($admin)->get('/admin/tqc-daily-checks')->assertOk();
-        $this->actingAs($admin)->get('/admin/tqc-daily-checks/create')->assertOk();
+        $this->actingAs($admin)->get('/admin/tqc-daily-checks/create')->assertNotFound();
     }
 
     public function test_tqc_data_list_renders_defects_as_flat_rows(): void
@@ -171,186 +169,27 @@ class TqcResourcesTest extends TestCase
         $this->assertSame(0, TqcInspection::query()->count());
     }
 
-    public function test_daily_check_can_be_created_manually(): void
+    public function test_daily_check_can_only_be_edited_not_created(): void
     {
         $admin = User::factory()->admin()->create();
-        $cell = Cell::query()->where('name', 'F1-1')->sole();
-        $model = Model::query()->where('name', 'GALAXY 8 M')->sole();
-
         $this->actingAs($admin);
 
-        Livewire::test(CreateTqcDailyCheck::class)
+        $check = $this->importedDay($admin);
+
+        $this->get('/admin/tqc-daily-checks/create')->assertNotFound();
+
+        Livewire::test(EditTqcDailyCheck::class, ['record' => $check->id])
             ->fillForm([
-                'check_date' => '2026-01-05',
-                'cell_id' => $cell->id,
-                'model_id' => $model->id,
-                'target_per_hour' => 120,
-                'hours' => 8,
-                'origin' => TqcDailyCheck::ORIGIN_MANUAL,
+                'target_per_hour' => 100,
+                'hours' => 7,
             ])
-            ->call('create')
+            ->call('save')
             ->assertHasNoFormErrors();
 
-        $check = TqcDailyCheck::query()->sole();
+        $check->refresh();
 
-        $this->assertSame(960, $check->qty_check);
-        $this->assertSame(TqcDailyCheck::ORIGIN_MANUAL, $check->origin);
-    }
-
-    public function test_daily_check_combination_must_be_unique(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $cell = Cell::query()->where('name', 'F1-1')->sole();
-        $model = Model::query()->where('name', 'GALAXY 8 M')->sole();
-
-        TqcDailyCheck::query()->create([
-            'check_date' => '2026-01-05',
-            'cell_id' => $cell->id,
-            'model_id' => $model->id,
-            'target_per_hour' => 120,
-            'hours' => 8,
-            'origin' => TqcDailyCheck::ORIGIN_MANUAL,
-        ]);
-
-        $this->actingAs($admin);
-
-        Livewire::test(CreateTqcDailyCheck::class)
-            ->fillForm([
-                'check_date' => '2026-01-05',
-                'cell_id' => $cell->id,
-                'model_id' => $model->id,
-                'target_per_hour' => 120,
-                'hours' => 8,
-                'origin' => TqcDailyCheck::ORIGIN_MANUAL,
-            ])
-            ->call('create')
-            ->assertHasFormErrors(['model_id']);
-
-        $this->assertSame(1, TqcDailyCheck::query()->count());
-    }
-
-    public function test_add_period_uses_actual_dates_with_their_own_hours(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $cell = Cell::query()->where('name', 'F1-1')->sole();
-        $model = Model::query()->where('name', 'GALAXY 8 M')->sole();
-
-        TqcDailyCheck::query()->create([
-            'check_date' => '2026-01-06',
-            'cell_id' => $cell->id,
-            'model_id' => $model->id,
-            'target_per_hour' => 120,
-            'hours' => 8,
-            'origin' => TqcDailyCheck::ORIGIN_FILE,
-        ]);
-
-        $this->actingAs($admin);
-
-        Livewire::test(ListTqcDailyChecks::class)
-            ->callAction('addPeriod', [
-                'cell_id' => $cell->id,
-                'model_id' => $model->id,
-                'target_per_hour' => 110,
-                'days' => [
-                    ['date' => '2026-01-05', 'hours' => 7],
-                    ['date' => '2026-01-06', 'hours' => 4],
-                    ['date' => '2026-01-08', 'hours' => 6],
-                ],
-            ])
-            ->assertNotified();
-
-        $this->assertSame(3, TqcDailyCheck::query()->count());
-        $this->assertSame(
-            770,
-            TqcDailyCheck::query()->whereDate('check_date', '2026-01-05')->sole()->qty_check,
-        );
-        $this->assertSame(
-            660,
-            TqcDailyCheck::query()->whereDate('check_date', '2026-01-08')->sole()->qty_check,
-        );
-
-        // Tanggal yang sudah tercatat tidak ditimpa.
-        $existing = TqcDailyCheck::query()->whereDate('check_date', '2026-01-06')->sole();
-        $this->assertSame(960, $existing->qty_check);
-        $this->assertSame(TqcDailyCheck::ORIGIN_FILE, $existing->origin);
-    }
-
-    public function test_period_fields_generate_the_date_rows(): void
-    {
-        $this->actingAs(User::factory()->admin()->create());
-
-        Livewire::test(ListTqcDailyChecks::class)
-            ->mountAction('addPeriod')
-            ->set('mountedActions.0.data.date_from', '2026-01-05')
-            ->set('mountedActions.0.data.date_to', '2026-01-09')
-            ->set('mountedActions.0.data.weekdays', [1, 2, 3])
-            ->set('mountedActions.0.data.hours', 6)
-            ->assertSet('mountedActions.0.data.days', [
-                ['date' => '2026-01-05', 'hours' => 6],
-                ['date' => '2026-01-06', 'hours' => 6],
-                ['date' => '2026-01-07', 'hours' => 6],
-            ]);
-    }
-
-    public function test_generated_period_can_be_saved_as_production_days(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $cell = Cell::query()->where('name', 'F1-1')->sole();
-        $model = Model::query()->where('name', 'GALAXY 8 M')->sole();
-
-        $this->actingAs($admin);
-
-        Livewire::test(ListTqcDailyChecks::class)
-            ->mountAction('addPeriod')
-            ->set('mountedActions.0.data.cell_id', $cell->id)
-            ->set('mountedActions.0.data.model_id', $model->id)
-            ->set('mountedActions.0.data.target_per_hour', 120)
-            ->set('mountedActions.0.data.date_from', '2026-01-05')
-            ->set('mountedActions.0.data.date_to', '2026-01-07')
-            ->set('mountedActions.0.data.weekdays', [1, 2, 3])
-            ->set('mountedActions.0.data.hours', 6)
-            ->callMountedAction()
-            ->assertHasNoActionErrors();
-
-        $this->assertSame(3, TqcDailyCheck::query()->count());
-        $this->assertSame(2160, (int) TqcDailyCheck::query()->sum('qty_check'));
-        $this->assertSame(720, TqcDailyCheck::query()->first()->qty_check);
-        $this->assertSame(
-            TqcDailyCheck::ORIGIN_MANUAL,
-            TqcDailyCheck::query()->first()->origin,
-        );
-    }
-
-    public function test_add_period_skips_a_date_that_already_runs_another_model(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $cell = Cell::query()->where('name', 'F1-1')->sole();
-        $galaxy = Model::query()->where('name', 'GALAXY 8 M')->sole();
-        $duramo = Model::query()->where('name', 'DURAMO SL2 M')->sole();
-
-        TqcDailyCheck::query()->create([
-            'check_date' => '2026-01-07',
-            'cell_id' => $cell->id,
-            'model_id' => $duramo->id,
-            'target_per_hour' => 120,
-            'hours' => 8,
-            'origin' => TqcDailyCheck::ORIGIN_MANUAL,
-        ]);
-
-        $this->actingAs($admin);
-
-        Livewire::test(ListTqcDailyChecks::class)
-            ->callAction('addPeriod', [
-                'cell_id' => $cell->id,
-                'model_id' => $galaxy->id,
-                'target_per_hour' => 120,
-                'days' => [
-                    ['date' => '2026-01-07', 'hours' => 8],
-                ],
-            ]);
-
-        $this->assertSame(1, TqcDailyCheck::query()->count());
-        $this->assertSame(0, TqcDailyCheck::query()->where('model_id', $galaxy->id)->count());
+        $this->assertSame(700, $check->qty_check);
+        $this->assertSame(TqcDailyCheck::ORIGIN_FILE, $check->origin);
     }
 
     public function test_calendar_view_shows_related_tqc_data(): void

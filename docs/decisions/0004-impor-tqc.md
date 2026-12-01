@@ -24,11 +24,11 @@ Status: dipakai F4; layout export ERP Defect Analysis sudah diverifikasi
 | Qty 0 | Dilewati, dihitung di `rows_skipped` |
 | Kalender produksi | Satu baris per tanggal + cell + model, hanya untuk tanggal yang benar-benar berproduksi; hari jeda tidak dicatat |
 | Penyebut | `target_per_hour` × `hours` dari `settings` (bawaan 120 × 8 = 960), bisa beda per tanggal |
-| Input admin | Isi periode + hari kerja + jam bawaan, sistem membuat daftar tanggal aktual; admin menghapus baris hari jeda dan menyesuaikan jam per tanggal. Tidak ada penyimpanan rentang buta |
+| Input admin | Kalender **tidak bisa ditambah manual**: baris hanya dibuat otomatis oleh impor untuk tanggal yang punya baris defect. Admin mengoreksi target/jam kerja lewat edit dan menghapus baris yang bukan hari produksi. Tidak ada tombol tambah hari/periode |
 | Input manual defect | Tombol **Tambah defect** di Data TQC: tanggal, kode jam, cell, PO, seq, kategori, nama/kode defect, qty. Pemeriksaan dibuat otomatis bila kunci tanggal + jam + cell + PO + seq belum ada (`tqc_import_id` null); defect baru ditandai `origin = manual`. Bila nama defect sudah ada di pemeriksaan yang sama, qty dijumlahkan |
 | Tanggal tanpa baris | Dianggap tidak berproduksi: tidak masuk penyebut maupun tren, bukan 0 defect |
 | Cell sudah punya model lain di tanggal sama | Tanggal itu dilewati dengan peringatan; admin membagi jam lewat ubah baris |
-| Asal hari produksi | `file` (impor) atau `manual` (admin); baris `manual` tidak ditimpa impor |
+| Asal hari produksi | `file` (impor). Pembuatan manual sudah dihapus, jadi tidak ada hari produksi tanpa defect |
 | Pratinjau | Tidak menulis apa pun, termasuk master baru; menampilkan pemetaan kolom yang dipakai |
 | Data TQC | Satu halaman datar di `/admin/tqc-inspections`: **satu baris = satu defect**. Kolom mengikuti export ERP (tanggal, jam, building, cell, model, article, PO, seq, destination, kategori, nama defect, kode, qty) dan bisa difilter tanggal/cell/model/kategori. Tidak ada halaman detail pemeriksaan |
 | Asal defect | `tqc_defects.origin` = `import` atau `manual`, ditampilkan sebagai badge **Asal** di tab Defect TQC pada halaman detail kalender produksi (bukan di daftar Data TQC) |

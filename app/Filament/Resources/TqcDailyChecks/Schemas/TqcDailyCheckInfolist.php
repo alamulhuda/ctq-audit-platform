@@ -26,11 +26,6 @@ class TqcDailyCheckInfolist
                         TextEntry::make('target_per_hour')->label('Target per jam'),
                         TextEntry::make('hours')->label('Jam kerja'),
                         TextEntry::make('qty_check')->label('Qty check'),
-                        TextEntry::make('origin')
-                            ->label('Asal')
-                            ->badge()
-                            ->formatStateUsing(fn (string $state): string => TqcDailyCheck::originOptions()[$state] ?? $state)
-                            ->color(fn (string $state): string => $state === TqcDailyCheck::ORIGIN_MANUAL ? 'warning' : 'gray'),
                         TextEntry::make('updated_at')
                             ->label('Diperbarui')
                             ->dateTime('d M Y H:i'),

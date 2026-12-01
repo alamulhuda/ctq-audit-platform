@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\TqcDailyChecks;
 
-use App\Filament\Resources\TqcDailyChecks\Pages\CreateTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\Pages\EditTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
 use App\Filament\Resources\TqcDailyChecks\Pages\ViewTqcDailyCheck;
@@ -20,8 +19,9 @@ use Illuminate\Database\Eloquent\Model as EloquentModel;
 /**
  * Kalender produksi TQC: penyebut per cell per tanggal (target/jam x jam kerja).
  *
- * Isinya tanggal yang benar-benar berproduksi. Hari jeda tidak boleh dicatat
- * karena akan menggelembungkan penyebut. Baris manual tidak ditimpa impor.
+ * Baris dibuat otomatis oleh impor untuk tanggal yang punya baris defect.
+ * Tidak ada input manual hari; admin hanya mengoreksi target/jam kerja atau
+ * menghapus baris yang bukan hari produksi.
  */
 class TqcDailyCheckResource extends Resource
 {
@@ -68,7 +68,7 @@ class TqcDailyCheckResource extends Resource
 
     public static function canCreate(): bool
     {
-        return static::canViewAny();
+        return false;
     }
 
     public static function canEdit(EloquentModel $record): bool
@@ -90,7 +90,6 @@ class TqcDailyCheckResource extends Resource
     {
         return [
             'index' => ListTqcDailyChecks::route('/'),
-            'create' => CreateTqcDailyCheck::route('/create'),
             'view' => ViewTqcDailyCheck::route('/{record}'),
             'edit' => EditTqcDailyCheck::route('/{record}/edit'),
         ];
