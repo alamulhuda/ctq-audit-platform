@@ -3,12 +3,17 @@
 namespace App\Filament\Resources\TqcImports\Tables;
 
 use App\Models\TqcImport;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
 class TqcImportsTable
 {
+    private const DELETE_DESCRIPTION = 'Pemeriksaan TQC, defect, dan baris kalender produksi yang dibuat unggahan ini ikut dihapus. Baris kalender manual tidak dihapus.';
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -46,6 +51,15 @@ class TqcImportsTable
             ])
             ->recordActions([
                 ViewAction::make(),
+                DeleteAction::make()
+                    ->modalDescription(self::DELETE_DESCRIPTION)
+                    ->successNotificationTitle('Riwayat unggahan dan data TQC terkait dihapus'),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->modalDescription(self::DELETE_DESCRIPTION),
+                ]),
             ]);
     }
 }

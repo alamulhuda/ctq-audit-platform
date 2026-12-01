@@ -79,12 +79,12 @@ class TqcImportResource extends Resource
 
     public static function canDelete(EloquentModel $record): bool
     {
-        return false;
+        return static::canViewAny();
     }
 
     public static function canDeleteAny(): bool
     {
-        return false;
+        return static::canViewAny();
     }
 
     public static function getPages(): array

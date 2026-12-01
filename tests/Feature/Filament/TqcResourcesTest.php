@@ -8,11 +8,13 @@ use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
 use App\Filament\Resources\TqcDailyChecks\Pages\ViewTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcDefectsRelationManager;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcInspectionsRelationManager;
+use App\Filament\Resources\TqcImports\Pages\ListTqcImports;
 use App\Filament\Resources\TqcInspections\Pages\ListTqcInspections;
 use App\Models\Cell;
 use App\Models\Model;
 use App\Models\TqcDailyCheck;
 use App\Models\TqcDefect;
+use App\Models\TqcImport;
 use App\Models\TqcInspection;
 use App\Models\User;
 use App\Services\TqcImportService;
@@ -490,6 +492,73 @@ class TqcResourcesTest extends TestCase
             ->assertOk()
             ->assertDontSee('Cakupan penyebut bulan ini')
             ->assertDontSee('Tanggal bolong');
+    }
+
+    public function test_admin_can_delete_import_with_its_tqc_data_and_calendar(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $import = $this->importFile($admin, 'hapus.csv', '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960');
+
+        $this->assertSame(1, TqcInspection::query()->count());
+        $this->assertSame(1, TqcDefect::query()->count());
+        $this->assertSame(1, TqcDailyCheck::query()->count());
+
+        Livewire::test(ListTqcImports::class)
+            ->callTableAction('delete', $import)
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame(0, TqcImport::query()->count());
+        $this->assertSame(0, TqcInspection::query()->count());
+        $this->assertSame(0, TqcDefect::query()->count());
+        $this->assertSame(0, TqcDailyCheck::query()->count());
+
+        $this->assertDatabaseHas('activity_log', [
+            'log_name' => 'tqc',
+            'description' => 'Hapus impor TQC',
+        ]);
+    }
+
+    public function test_deleting_import_keeps_manual_calendar_row(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $import = $this->importFile($admin, 'manual.csv', '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960');
+
+        TqcDailyCheck::query()->sole()->update(['origin' => TqcDailyCheck::ORIGIN_MANUAL]);
+
+        $import->delete();
+
+        $this->assertSame(0, TqcInspection::query()->count());
+        $this->assertSame(1, TqcDailyCheck::query()->count());
+        $this->assertSame(TqcDailyCheck::ORIGIN_MANUAL, TqcDailyCheck::query()->sole()->origin);
+    }
+
+    public function test_deleting_import_keeps_calendar_still_used_by_another_import(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $first = $this->importFile($admin, 'shift-1.csv', '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960');
+        $this->importFile($admin, 'shift-2.csv', '02 Januari 2026,07:00,08:00,F1-1,902069753,2,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960');
+
+        $this->assertSame(2, TqcInspection::query()->count());
+        $this->assertSame(1, TqcDailyCheck::query()->count());
+
+        $first->delete();
+
+        $this->assertSame(1, TqcInspection::query()->count());
+        $this->assertSame(1, TqcDailyCheck::query()->count());
+    }
+
+    private function importFile(User $admin, string $fileName, string ...$rows): TqcImport
+    {
+        $path = tempnam(sys_get_temp_dir(), 'tqc').'.csv';
+        file_put_contents($path, implode("\r\n", array_merge([self::HEADER], $rows))."\r\n");
+
+        return app(TqcImportService::class)->import($path, $fileName, $admin);
     }
 
     private function importedInspection(User $admin): TqcInspection
