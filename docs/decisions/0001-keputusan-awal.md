@@ -16,7 +16,7 @@ Status: dikunci
 | Akses dashboard Vue | `admin` + `pembaca` |
 | PO | Resource sendiri di grup Setup/Master |
 | RQC | Input roving langsung di Filament (tidak ada impor) |
-| TQC | Impor CSV untuk trial; XLS dinormalisasi manual → CSV |
+| TQC | Impor CSV/XLSX untuk trial; XLSX dibaca dari sheet aktif |
 | Penyebut TQC | 960 per cell per hari |
 | Defect rate RQC | Total defect area / 20 per sesi |
 | Pass rate | RQC, TQC, Master 50:50, Gabungan sampel (semua ditampilkan) |
