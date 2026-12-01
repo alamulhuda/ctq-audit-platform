@@ -24,9 +24,6 @@ class TqcDefectsRelationManager extends RelationManager
     {
         return $table
             ->columns([
-                TextColumn::make('inspection.time_start')
-                    ->label('Jam')
-                    ->placeholder('-'),
                 TextColumn::make('inspection.seq')
                     ->label('Seq')
                     ->alignCenter(),

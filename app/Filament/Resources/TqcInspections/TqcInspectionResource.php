@@ -2,28 +2,27 @@
 
 namespace App\Filament\Resources\TqcInspections;
 
-use App\Filament\Resources\TqcInspections\Pages\EditTqcInspection;
 use App\Filament\Resources\TqcInspections\Pages\ListTqcInspections;
-use App\Filament\Resources\TqcInspections\Pages\ViewTqcInspection;
-use App\Filament\Resources\TqcInspections\Schemas\TqcInspectionForm;
-use App\Filament\Resources\TqcInspections\Schemas\TqcInspectionInfolist;
 use App\Filament\Resources\TqcInspections\Tables\TqcInspectionsTable;
-use App\Models\TqcInspection;
+use App\Models\TqcDefect;
 use BackedEnum;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 
 /**
- * Data TQC hasil impor. Admin boleh mengoreksi pemeriksaan dan defect
- * langsung; koreksi tidak menimpa file sumber.
+ * Data TQC datar: satu baris = satu defect hasil impor ERP.
+ *
+ * Baris disusun dari `tqc_defects` yang di-join ke pemeriksaannya, supaya
+ * admin melihat dan mengoreksi data persis seperti file sumber.
  */
 class TqcInspectionResource extends Resource
 {
-    protected static ?string $model = TqcInspection::class;
+    protected static ?string $model = TqcDefect::class;
+
+    protected static ?string $slug = 'tqc-inspections';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTableCells;
 
@@ -33,21 +32,11 @@ class TqcInspectionResource extends Resource
 
     protected static ?string $navigationLabel = 'Data TQC';
 
-    protected static ?string $modelLabel = 'Pemeriksaan TQC';
+    protected static ?string $modelLabel = 'Defect TQC';
 
     protected static ?string $pluralModelLabel = 'Data TQC';
 
-    protected static ?string $recordTitleAttribute = 'id';
-
-    public static function form(Schema $schema): Schema
-    {
-        return TqcInspectionForm::configure($schema);
-    }
-
-    public static function infolist(Schema $schema): Schema
-    {
-        return TqcInspectionInfolist::configure($schema);
-    }
+    protected static ?string $recordTitleAttribute = 'defect_name';
 
     public static function table(Table $table): Table
     {
@@ -56,13 +45,24 @@ class TqcInspectionResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
-
-        if (! auth()->user()?->isAdmin()) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->withSum('defects', 'qty')->withCount('defects');
+        return parent::getEloquentQuery()
+            ->join('tqc_inspections', 'tqc_inspections.id', '=', 'tqc_defects.tqc_inspection_id')
+            ->join('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
+            ->leftJoin('models', 'models.id', '=', 'purchase_orders.model_id')
+            ->join('cells', 'cells.id', '=', 'tqc_inspections.cell_id')
+            ->select([
+                'tqc_defects.*',
+                'tqc_inspections.inspected_date as source_date',
+                'tqc_inspections.time_start as source_time',
+                'tqc_inspections.seq as source_seq',
+                'tqc_inspections.category as source_category',
+                'cells.name as source_cell',
+                'cells.factory as source_building',
+                'purchase_orders.po_number as source_po',
+                'purchase_orders.article as source_article',
+                'purchase_orders.destination as source_destination',
+                'models.name as source_model',
+            ]);
     }
 
     public static function canViewAny(): bool
@@ -87,20 +87,18 @@ class TqcInspectionResource extends Resource
 
     public static function canDelete(EloquentModel $record): bool
     {
-        return false;
+        return static::canViewAny();
     }
 
     public static function canDeleteAny(): bool
     {
-        return false;
+        return static::canViewAny();
     }
 
     public static function getPages(): array
     {
         return [
             'index' => ListTqcInspections::route('/'),
-            'view' => ViewTqcInspection::route('/{record}'),
-            'edit' => EditTqcInspection::route('/{record}/edit'),
         ];
     }
 }

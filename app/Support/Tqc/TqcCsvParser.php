@@ -15,7 +15,10 @@ use Carbon\CarbonImmutable;
 final class TqcCsvParser
 {
     /**
-     * @var array<int, string>
+     * Urutan kolom file ERP lama (tanpa header). Kolom ke-8 dulu berisi tipe
+     * CTQ; TQC tidak memakai tipe, jadi kolom itu dibaca lalu diabaikan.
+     *
+     * @var array<int, string|null>
      */
     public const POSITIONAL = [
         0 => 'date',
@@ -25,7 +28,7 @@ final class TqcCsvParser
         4 => 'po_number',
         5 => 'seq',
         6 => 'category',
-        7 => 'type',
+        7 => null,
         8 => 'defect_name',
         9 => 'pwi_no',
         10 => 'article',
@@ -46,22 +49,21 @@ final class TqcCsvParser
      */
     private const ALIASES = [
         'date' => ['tanggal', 'tgl', 'date', 'inspectiondate', 'tglinspeksi', 'tanggalinspeksi', 'tqcdate', 'productiondate', 'tglproduksi'],
-        'time_start' => ['jammulai', 'jamawal', 'waktumulai', 'mulai', 'timestart', 'starttime', 'start', 'jam', 'jaminspeksi', 'timein'],
+        'time_start' => ['jammulai', 'jamawal', 'waktumulai', 'mulai', 'timestart', 'starttime', 'start', 'jam', 'jaminspeksi', 'timein', 'time'],
         'time_end' => ['jamakhir', 'jamselesai', 'waktuselesai', 'selesai', 'timeend', 'endtime', 'end', 'timeout'],
         'cell' => ['cell', 'cells', 'line', 'sel', 'cellline', 'cellname', 'namacell'],
-        'po_number' => ['po', 'nopo', 'nomorpo', 'ponumber', 'purchaseorder', 'poorder', 'orderno', 'ordernumber'],
+        'po_number' => ['po', 'nopo', 'nomorpo', 'ponumber', 'purchaseorder', 'poorder', 'orderno', 'ordernumber', 'order', 'orderid'],
         'pwi_no' => ['pwi', 'nopwi', 'pwino', 'pwinumber', 'pwiji'],
         'seq' => ['seq', 'sequence', 'nourut', 'urut', 'urutan', 'seqno', 'seqnumber', 'nomorurut'],
         'category' => ['category', 'kategori', 'katagori'],
-        'type' => ['type', 'tipe', 'tipectq', 'ctqtype', 'ctq', 'jenis', 'jenisctq', 'tipetqc', 'tipeqc'],
-        'defect_name' => ['defectname', 'namadefect', 'defect', 'defectdesc', 'jenisdefect', 'deskripsidefect', 'defectdescription', 'namacacat', 'cacat'],
-        'defect_code' => ['defectcode', 'kodedefect', 'kode', 'code', 'kd', 'kddefect', 'defcode'],
-        'qty' => ['qty', 'qtydefect', 'jumlah', 'jumlahdefect', 'defectqty', 'quantity', 'qtyng', 'jumlahng', 'totaldefect', 'qtycacat'],
-        'qty_check' => ['qtycheck', 'qtycek', 'checkqty', 'quantitycheck', 'qtyperiksa', 'samplecheck'],
+        'defect_name' => ['defectname', 'namadefect', 'defectdesc', 'jenisdefect', 'deskripsidefect', 'defectdescription', 'namacacat', 'cacat'],
+        'defect_code' => ['defectcode', 'kodedefect', 'kode', 'code', 'kd', 'kddefect', 'defcode', 'part', 'partno', 'partnumber'],
+        'qty' => ['qty', 'qtydefect', 'jumlah', 'jumlahdefect', 'defectqty', 'defectquantity', 'quantity', 'qtyng', 'jumlahng', 'totaldefect', 'qtycacat', 'defect'],
+        'qty_check' => ['qtycheck', 'qtycek', 'checkqty', 'quantitycheck', 'qtyperiksa', 'samplecheck', 'qtyorder', 'orderqty', 'quantityorder'],
         'article' => ['article', 'art', 'artikel', 'articleart'],
         'destination' => ['destination', 'tujuan', 'negara', 'country'],
         'model' => ['model', 'modelname', 'namamodel', 'articlemodel', 'style', 'stylename'],
-        'factory' => ['factory', 'pabrik', 'plant'],
+        'factory' => ['factory', 'pabrik', 'plant', 'building', 'gedung'],
     ];
 
     /**
@@ -83,7 +85,6 @@ final class TqcCsvParser
         'cell',
         'seq',
         'category',
-        'type',
         'article',
         'destination',
         'model',
@@ -118,6 +119,27 @@ final class TqcCsvParser
 
         $delimiter = $this->detectDelimiter($path);
 
+        try {
+            return $this->parseRows(
+                (function () use ($handle, $delimiter): \Generator {
+                    while (($cells = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
+                        yield $cells;
+                    }
+                })(),
+                $delimiter,
+            );
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Baris sudah tersedia (mis. dari XLSX) tanpa melewati pembacaan CSV.
+     *
+     * @param  iterable<int, array<int, mixed>>  $inputRows
+     */
+    public function parseRows(iterable $inputRows, string $delimiter = ','): TqcParseResult
+    {
         $header = null;
         $mapping = [];
         $rows = [];
@@ -126,7 +148,7 @@ final class TqcCsvParser
         $rowsSkipped = 0;
         $line = 0;
 
-        while (($cells = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
+        foreach ($inputRows as $cells) {
             $line++;
 
             if ($cells === [null]) {
@@ -153,7 +175,7 @@ final class TqcCsvParser
                 }
 
                 $header = [];
-                $mapping = array_flip(self::POSITIONAL);
+                $mapping = array_flip(array_filter(self::POSITIONAL, fn (?string $field): bool => $field !== null));
             }
 
             $rowsRead++;
@@ -174,8 +196,6 @@ final class TqcCsvParser
 
             $rows[] = $normalized + ['row' => $line];
         }
-
-        fclose($handle);
 
         if ($header === null) {
             throw new TqcParseException('File CSV kosong atau tidak berisi baris data.');
@@ -257,13 +277,44 @@ final class TqcCsvParser
     private function mappingFromHeader(array $cells): array
     {
         $mapping = [];
+        $defectQtyIndex = null;
+        $genericQtyIndex = null;
+
+        foreach ($cells as $index => $cell) {
+            $key = $this->normalizeKey($cell);
+
+            if (in_array($key, ['defect', 'defectqty', 'defectquantity', 'qtydefect'], true)) {
+                $defectQtyIndex ??= $index;
+            }
+
+            if ($key === 'qty') {
+                $genericQtyIndex ??= $index;
+            }
+        }
+
+        // ERP memakai "Qty" untuk qty order dan "Defect" untuk qty defect.
+        // Bila keduanya ada, kolom defect yang menjadi qty dan "Qty" diabaikan
+        // seperti qty_check.
+        if ($defectQtyIndex !== null) {
+            $mapping['qty'] = $defectQtyIndex;
+
+            if ($genericQtyIndex !== null) {
+                $mapping['qty_check'] = $genericQtyIndex;
+            }
+        }
 
         foreach ($cells as $index => $cell) {
             $field = $this->fieldForHeader($cell);
 
-            if ($field !== null && ! isset($mapping[$field])) {
-                $mapping[$field] = $index;
+            if ($field === null || isset($mapping[$field])) {
+                continue;
             }
+
+            if ($defectQtyIndex !== null && ($field === 'qty' || $field === 'qty_check')) {
+                continue;
+            }
+
+            $mapping[$field] = $index;
         }
 
         return $mapping;
@@ -366,11 +417,15 @@ final class TqcCsvParser
         }
 
         $timeStart = $this->parseTime($row['time_start'] ?? '') ?? $this->timeFromDate($row['date'] ?? '');
+        $timeCode = mb_strtoupper((string) $this->parseText($row['time_start'] ?? ''));
+
+        if ($timeStart === null && $this->looksLikeTimeCode($timeCode)) {
+            $timeStart = $timeCode;
+        }
 
         return [
             'date' => $date,
             'time_start' => $timeStart ?? '00:00:00',
-            'time_end' => $this->parseTime($row['time_end'] ?? ''),
             'cell' => $cell,
             'factory' => $this->parseText($row['factory'] ?? ''),
             'po_number' => $po,
@@ -380,7 +435,6 @@ final class TqcCsvParser
             'model' => $this->parseText($row['model'] ?? ''),
             'seq' => $this->parseInt($row['seq'] ?? '') ?? 0,
             'category' => $this->parseText($row['category'] ?? ''),
-            'type' => $this->parseText($row['type'] ?? ''),
             'defect_name' => $defect,
             'defect_code' => $this->parseText($row['defect_code'] ?? ''),
             'qty' => $qty,
@@ -626,5 +680,16 @@ final class TqcCsvParser
         }
 
         return null;
+    }
+
+    /**
+     * ERP kadang memakai kode shift (mis. A007) di kolom Time. Kode itu
+     * disimpan apa adanya supaya baris dari shift berbeda tidak tergabung.
+     */
+    private function looksLikeTimeCode(string $value): bool
+    {
+        return $value !== ''
+            && mb_strlen($value) <= 8
+            && preg_match('/^[A-Z0-9][A-Z0-9._\/-]*$/u', $value) === 1;
     }
 }

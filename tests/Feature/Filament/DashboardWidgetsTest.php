@@ -254,7 +254,6 @@ class DashboardWidgetsTest extends TestCase
 
         DB::table('tqc_defects')->insert([
             'tqc_inspection_id' => $inspectionId,
-            'type' => 'Appearance',
             'defect_name' => 'Benang',
             'qty' => 96,
             'created_at' => now(),

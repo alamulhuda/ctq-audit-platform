@@ -34,7 +34,7 @@ class RecentActivity extends TableWidget
                     'text' => $today > 0 ? $today.' hari ini' : 'Belum ada hari ini',
                 ],
             )))
-            ->description('Perubahan master dan koreksi RQC tercatat otomatis.')
+            ->description('Perubahan master, koreksi RQC, dan koreksi TQC tercatat otomatis.')
             ->paginated([5, 10, 25])
             ->defaultPaginationPageOption(5)
             ->defaultSort('created_at', 'desc')
@@ -107,6 +107,8 @@ class RecentActivity extends TableWidget
             'ModelProcess' => 'Proses model',
             'ProcessDefect' => 'Defect proses',
             'TqcDailyCheck' => 'Kalender TQC',
+            'TqcInspection' => 'Pemeriksaan TQC',
+            'TqcDefect' => 'Defect TQC',
             'RqcInspection' => 'Sesi RQC',
             default => $type,
         };
@@ -119,6 +121,8 @@ class RecentActivity extends TableWidget
 
         $name = match ($type) {
             'PurchaseOrder' => $subject->po_number,
+            'TqcInspection' => '#'.$subject->getKey(),
+            'TqcDefect' => $subject->defect_name,
             'RqcInspection' => '#'.$subject->getKey(),
             default => $subject->name ?? null,
         };

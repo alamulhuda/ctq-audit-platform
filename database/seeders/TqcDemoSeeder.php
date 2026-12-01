@@ -29,15 +29,15 @@ class TqcDemoSeeder extends Seeder
     private const FILE_PREFIX = 'demo-tqc-';
 
     /**
-     * Defect contoh per tanggal: tipe, nama, kode, qty, jam mulai, jam akhir, seq.
+     * Defect contoh per tanggal: nama, kode, qty, kode jam ERP, seq.
      *
-     * @var array<int, array{0: string, 1: string, 2: string, 3: int, 4: string, 5: string, 6: int}>
+     * @var array<int, array{0: string, 1: string, 2: int, 3: string, 4: int}>
      */
     private const DEFECTS = [
-        ['APPEARANCE', 'LINE UP', 'D001', 2, '07:00', '15:00', 1],
-        ['APPEARANCE', 'HEEL HEIGHT', 'D002', 1, '07:00', '15:00', 1],
-        ['FUNCTION', 'JAHITAN LEPAS', 'F001', 1, '13:00', '21:00', 2],
-        ['FIT & COMFORT', 'LEBIH LEM', 'C001', 1, '13:00', '21:00', 2],
+        ['LINE UP', 'D001', 2, 'A007', 1],
+        ['HEEL HEIGHT', 'D002', 1, 'A007', 1],
+        ['JAHITAN LEPAS', 'F001', 1, 'A013', 2],
+        ['LEBIH LEM', 'C001', 1, 'A013', 2],
     ];
 
     private const MONTHS = [
@@ -183,16 +183,15 @@ class TqcDemoSeeder extends Seeder
         foreach ($dates as $date) {
             $label = $this->indonesianDate($date);
 
-            foreach (self::DEFECTS as [$type, $defect, $code, $qty, $start, $end, $seq]) {
+            foreach (self::DEFECTS as [$defect, $code, $qty, $timeCode, $seq]) {
                 $lines[] = implode(',', [
                     $label,
-                    $start,
-                    $end,
+                    $timeCode,
+                    '',
                     $cell->name,
                     $order->po_number,
                     $seq,
                     'Assembly',
-                    $type,
                     $defect,
                     $order->pwi_no ?? '',
                     $order->article ?? '',
@@ -213,7 +212,7 @@ class TqcDemoSeeder extends Seeder
      */
     private function csv(array $lines): string
     {
-        $header = 'Tanggal,Jam Mulai,Jam Akhir,Cell,No PO,Seq,Category,Type,Defect Name,PWI No,Article,Destination,Model,Defect Code,Qty,Qty Check';
+        $header = 'Tanggal,Jam Mulai,Jam Akhir,Cell,No PO,Seq,Category,Defect Name,PWI No,Article,Destination,Model,Defect Code,Qty,Qty Check';
 
         return "\xEF\xBB\xBF".implode("\r\n", array_merge([$header], $lines))."\r\n";
     }

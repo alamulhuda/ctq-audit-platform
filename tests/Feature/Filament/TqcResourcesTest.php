@@ -8,8 +8,7 @@ use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
 use App\Filament\Resources\TqcDailyChecks\Pages\ViewTqcDailyCheck;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcDefectsRelationManager;
 use App\Filament\Resources\TqcDailyChecks\RelationManagers\TqcInspectionsRelationManager;
-use App\Filament\Resources\TqcInspections\Pages\EditTqcInspection;
-use App\Filament\Resources\TqcInspections\RelationManagers\DefectsRelationManager;
+use App\Filament\Resources\TqcInspections\Pages\ListTqcInspections;
 use App\Models\Cell;
 use App\Models\Model;
 use App\Models\TqcDailyCheck;
@@ -47,7 +46,7 @@ class TqcResourcesTest extends TestCase
         $this->actingAs($admin)->get('/admin/tqc-daily-checks/create')->assertOk();
     }
 
-    public function test_tqc_data_list_and_detail_render_with_rows(): void
+    public function test_tqc_data_list_renders_defects_as_flat_rows(): void
     {
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
@@ -63,13 +62,19 @@ class TqcResourcesTest extends TestCase
             ->inspections()
             ->sole();
 
-        $this->get('/admin/tqc-inspections')->assertOk();
-        $this->get('/admin/tqc-inspections/'.$inspection->id)->assertOk()->assertSee('LINE UP');
+        $this->get('/admin/tqc-inspections')
+            ->assertOk()
+            ->assertSee('LINE UP')
+            ->assertSee('07:00');
+
+        // Data TQC datar: tidak ada lagi halaman detail pemeriksaan.
+        $this->get('/admin/tqc-inspections/'.$inspection->id)->assertNotFound();
+
         $this->get('/admin/tqc-imports')->assertOk();
         $this->get('/admin/tqc-imports/'.$inspection->tqc_import_id)->assertOk();
     }
 
-    public function test_tqc_data_can_not_be_created_but_can_be_edited(): void
+    public function test_tqc_data_can_not_be_created_or_opened_as_a_form(): void
     {
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
@@ -79,10 +84,10 @@ class TqcResourcesTest extends TestCase
 
         $inspection = $this->importedInspection($admin);
 
-        $this->get('/admin/tqc-inspections/'.$inspection->id.'/edit')->assertOk();
+        $this->get('/admin/tqc-inspections/'.$inspection->id.'/edit')->assertNotFound();
     }
 
-    public function test_admin_can_edit_tqc_inspection_and_its_defects(): void
+    public function test_admin_can_edit_defect_and_its_header_from_flat_list(): void
     {
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
@@ -90,26 +95,28 @@ class TqcResourcesTest extends TestCase
         $inspection = $this->importedInspection($admin);
         $defect = $inspection->defects()->where('defect_name', 'LINE UP')->sole();
 
-        Livewire::test(EditTqcInspection::class, ['record' => $inspection->id])
-            ->fillForm(['category' => 'Assembly revisi'])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $this->assertSame('Assembly revisi', $inspection->refresh()->category);
-
-        Livewire::test(DefectsRelationManager::class, [
-            'ownerRecord' => $inspection,
-            'pageClass' => EditTqcInspection::class,
-        ])
+        Livewire::test(ListTqcInspections::class)
             ->callTableAction('edit', $defect, data: [
-                'type' => 'APPEARANCE',
                 'defect_name' => 'LINE UP',
                 'defect_code' => 'D001',
                 'qty' => 7,
             ])
             ->assertHasNoTableActionErrors();
 
-        $this->assertSame(7, $defect->refresh()->qty);
+        $this->assertSame(7, (int) $defect->refresh()->qty);
+
+        Livewire::test(ListTqcInspections::class)
+            ->callTableAction('inspection', $defect, data: [
+                'inspected_date' => '2026-01-02',
+                'time_start' => '07:00',
+                'cell_id' => $inspection->cell_id,
+                'purchase_order_id' => $inspection->purchase_order_id,
+                'seq' => 1,
+                'category' => 'Assembly revisi',
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame('Assembly revisi', $inspection->refresh()->category);
     }
 
     public function test_import_page_previews_and_imports_csv(): void
@@ -361,7 +368,7 @@ class TqcResourcesTest extends TestCase
             'pageClass' => ViewTqcDailyCheck::class,
         ])
             ->assertSuccessful()
-            ->assertSee('07:00:00')
+            ->assertDontSee('Jam mulai')
             ->assertSee('Assembly');
 
         Livewire::test(TqcDefectsRelationManager::class, [
@@ -397,7 +404,81 @@ class TqcResourcesTest extends TestCase
         Livewire::test(TqcInspectionsRelationManager::class, [
             'ownerRecord' => $otherDay,
             'pageClass' => ViewTqcDailyCheck::class,
-        ])->assertSuccessful()->assertDontSee('07:00:00');
+        ])->assertSuccessful()->assertDontSee('Assembly');
+    }
+
+    public function test_tqc_time_is_displayed_as_actual_hour(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $inspection = $this->importedInspection($admin);
+
+        $this->assertSame('07:00:00', $inspection->time_start);
+
+        Livewire::test(ListTqcInspections::class)
+            ->assertSuccessful()
+            ->assertSee('07:00')
+            ->assertDontSee('07:00:00')
+            ->assertDontSee('Jam mulai')
+            ->assertDontSee('Jam akhir');
+    }
+
+    public function test_erp_shift_code_is_displayed_as_actual_hour(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $path = tempnam(sys_get_temp_dir(), 'tqc').'.csv';
+        file_put_contents($path, implode("\r\n", [
+            'Date,Time,Building,Cell,Model,Article,PO,Seq,Destination,Category,Defect Name,Defect',
+            '20260917,A007,F1,F1-13,DURAMO SL2 M,IH8218,0903397258,1,U.S.A,Assembly,Midsole to Upper,1',
+        ]));
+
+        $inspection = app(TqcImportService::class)
+            ->import($path, 'shift.csv', $admin)
+            ->inspections()
+            ->sole();
+
+        $this->assertSame('A007', $inspection->time_start);
+
+        Livewire::test(ListTqcInspections::class)
+            ->assertSuccessful()
+            ->assertCanSeeTableRecords($inspection->defects()->get())
+            ->assertSee('07:00')
+            ->assertDontSee('A007');
+    }
+
+    public function test_flat_data_tqc_page_lists_and_edits_defects(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $inspection = $this->importedInspection($admin);
+        $defect = $inspection->defects()->sole();
+
+        Livewire::test(ListTqcInspections::class)
+            ->assertSuccessful()
+            ->assertCanSeeTableRecords([$defect])
+            ->callTableAction('edit', $defect, data: [
+                'defect_name' => 'LINE UP',
+                'defect_code' => 'D001',
+                'qty' => 9,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame(9, (int) $defect->refresh()->qty);
+        $this->assertDatabaseHas('activity_log', [
+            'subject_type' => TqcDefect::class,
+            'event' => 'updated',
+        ]);
+    }
+
+    public function test_auditor_can_not_open_tqc_data(): void
+    {
+        $auditor = User::factory()->auditor()->create();
+
+        $this->actingAs($auditor)->get('/admin/tqc-inspections')->assertForbidden();
     }
 
     public function test_coverage_widget_is_not_rendered(): void

@@ -2,16 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsMasterActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TqcDefect extends Model
 {
+    use LogsMasterActivity;
+
     protected $fillable = [
         'tqc_inspection_id',
-        'type',
         'defect_name',
-        'ctq_type_id',
         'defect_code',
         'qty',
     ];
@@ -26,10 +27,5 @@ class TqcDefect extends Model
     public function inspection(): BelongsTo
     {
         return $this->belongsTo(TqcInspection::class, 'tqc_inspection_id');
-    }
-
-    public function ctqType(): BelongsTo
-    {
-        return $this->belongsTo(CtqType::class);
     }
 }

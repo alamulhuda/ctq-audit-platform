@@ -15,6 +15,9 @@ use App\Support\Tqc\TqcCsvParser;
 use App\Support\Tqc\TqcParseException;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class TqcImportTest extends TestCase
@@ -81,7 +84,6 @@ class TqcImportTest extends TestCase
         $this->assertCount(2, $inspection->defects);
         $this->assertSame(5, (int) $inspection->defects->sum('qty'));
         $this->assertSame('D001', $inspection->defects->firstWhere('defect_name', 'LINE UP')->defect_code);
-        $this->assertNotNull($inspection->defects->first()->ctq_type_id);
 
         $check = TqcDailyCheck::query()->sole();
         $this->assertSame('2026-01-02', $check->check_date->toDateString());
@@ -292,6 +294,119 @@ class TqcImportTest extends TestCase
         $this->assertSame('13:45:00', $result->rows[2]['time_start']);
     }
 
+    public function test_erp_defect_analysis_layout_maps_defect_column_to_qty(): void
+    {
+        $path = $this->csv([
+            'Date,Time,Building,Cell,Model,Article,PO,Seq,Destination,Category,Defect Name,Defect',
+            '20260917,A007,F1,F1-13,DURAMO SL2 M,IH8218,0903397258,1,U.S.A,Assembly,Midsole to Upper,1',
+            '20260917,A008,F1,F1-13,DURAMO SL2 M,IH8218,0903397259,1,U.S.A,Assembly,Quarter/shank wrinkle,2',
+        ]);
+
+        $preview = $this->service->preview($path);
+
+        $this->assertSame(0, $preview['rows_failed']);
+        $this->assertSame(2, $preview['rows_read']);
+        $this->assertSame(2, $preview['defects']);
+        $this->assertSame(3, $preview['defect_qty']);
+        $this->assertSame(10, $preview['mapping']['defect_name']);
+        $this->assertSame(11, $preview['mapping']['qty']);
+        $this->assertSame(6, $preview['mapping']['po_number']);
+        $this->assertSame(2, $preview['mapping']['factory']);
+        $this->assertArrayNotHasKey('qty_check', $preview['mapping']);
+
+        $import = $this->service->import($path, 'erp-defect-analysis.csv', $this->admin());
+
+        $this->assertSame(2, $import->rows_imported);
+        $this->assertSame(2, $import->rows_created);
+        $this->assertSame(3, $import->defect_qty);
+
+        $inspection = TqcInspection::query()
+            ->with(['cell', 'purchaseOrder', 'defects'])
+            ->orderBy('purchase_order_id')
+            ->firstOrFail();
+
+        $this->assertSame('2026-09-17', $inspection->inspected_date->toDateString());
+        $this->assertSame('A007', $inspection->time_start);
+        $this->assertSame('Assembly', $inspection->category);
+        $this->assertSame('F1-13', $inspection->cell->name);
+        $this->assertSame('F1', $inspection->cell->factory);
+        $this->assertSame('903397258', $inspection->purchaseOrder->po_number);
+        $this->assertSame('DURAMO SL2 M', $inspection->purchaseOrder->model->name);
+        $this->assertSame('Midsole to Upper', $inspection->defects->sole()->defect_name);
+        $this->assertSame(1, (int) $inspection->defects->sum('qty'));
+
+        $this->assertSame(1, TqcDailyCheck::query()->count());
+    }
+
+    public function test_order_qty_is_ignored_when_defect_qty_column_exists(): void
+    {
+        $path = $this->csv([
+            'Date,Time,Building,Cell,Model,Article,PO,Seq,Qty,Destination,Category,Type,Defect Name,Part,Defect',
+            '20260917,A007,F1,F1-13,DURAMO SL2 M,IH8218,0903397258,1,5.0,U.S.A,Assembly,Bottom Part,Midsole to Upper,MID,3',
+        ]);
+
+        $preview = $this->service->preview($path);
+
+        $this->assertSame(0, $preview['rows_failed']);
+        $this->assertSame(3, $preview['defect_qty']);
+        $this->assertSame(14, $preview['mapping']['qty']);
+        $this->assertSame(8, $preview['mapping']['qty_check']);
+        $this->assertSame(13, $preview['mapping']['defect_code']);
+
+        $this->service->import($path, 'erp-grid.csv', $this->admin());
+
+        $defect = TqcDefect::query()->sole();
+
+        $this->assertSame(3, (int) $defect->qty);
+        $this->assertSame('MID', $defect->defect_code);
+        $this->assertSame('Assembly', $defect->inspection->category);
+    }
+
+    public function test_xlsx_export_can_be_previewed_and_imported(): void
+    {
+        $path = $this->xlsx([
+            'Date,Time,Building,Cell,Model,Article,PO,Seq,Destination,Category,Defect Name,Defect',
+            '20260917,A007,F1,F1-13,DURAMO SL2 M,IH8218,0903397258,1,U.S.A,Assembly,Midsole to Upper,1',
+            '20260917,A008,F1,F1-13,DURAMO SL2 M,IH8218,0903397259,1,U.S.A,Assembly,Quarter/shank wrinkle,2',
+        ]);
+
+        $preview = $this->service->preview($path);
+
+        $this->assertSame(0, $preview['rows_failed']);
+        $this->assertSame(2, $preview['rows_read']);
+        $this->assertSame(3, $preview['defect_qty']);
+
+        $this->service->import($path, 'ERP 2027.xlsx', $this->admin());
+
+        $this->assertSame(2, TqcInspection::query()->count());
+        $this->assertSame(2, TqcDefect::query()->count());
+        $this->assertSame(3, (int) TqcDefect::query()->sum('qty'));
+    }
+
+    public function test_shift_codes_keep_rows_with_the_same_defect_apart(): void
+    {
+        $path = $this->csv([
+            'Date,Time,Building,Cell,Model,Article,PO,Seq,Destination,Category,Defect Name,Defect',
+            '20261028,A009,F1,F1-12,DURAMO SL2 M,IH8218,0903248289,1,OMNI,Assembly/ Finished Shoe,Over cementing,1',
+            '20261028,A013,F1,F1-12,DURAMO SL2 M,IH8218,0903248289,1,OMNI,Assembly/ Finished Shoe,Over cementing,1',
+        ]);
+
+        $preview = $this->service->preview($path);
+
+        $this->assertSame(2, $preview['defects']);
+        $this->assertSame(2, $preview['defect_qty']);
+
+        $this->service->import($path, 'erp-shifts.csv', $this->admin());
+
+        $this->assertSame(2, TqcInspection::query()->count());
+        $this->assertSame(2, TqcDefect::query()->count());
+        $this->assertSame(2, (int) TqcDefect::query()->sum('qty'));
+        $this->assertSame(
+            ['A009', 'A013'],
+            TqcInspection::query()->orderBy('time_start')->pluck('time_start')->all(),
+        );
+    }
+
     public function test_import_records_the_uploader(): void
     {
         $user = $this->admin();
@@ -328,6 +443,30 @@ class TqcImportTest extends TestCase
     {
         $path = tempnam(sys_get_temp_dir(), 'tqc').'.csv';
         file_put_contents($path, "\xEF\xBB\xBF".implode("\r\n", $lines)."\r\n");
+
+        return $path;
+    }
+
+    /**
+     * @param  array<int, string>  $lines
+     */
+    private function xlsx(array $lines): string
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+
+        foreach ($lines as $rowIndex => $line) {
+            foreach (str_getcsv($line) as $columnIndex => $value) {
+                $sheet->setCellValueExplicit(
+                    [$columnIndex + 1, $rowIndex + 1],
+                    $value,
+                    DataType::TYPE_STRING,
+                );
+            }
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'tqc').'.xlsx';
+        (new Xlsx($spreadsheet))->save($path);
 
         return $path;
     }

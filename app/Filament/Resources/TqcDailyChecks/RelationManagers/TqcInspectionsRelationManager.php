@@ -27,14 +27,8 @@ class TqcInspectionsRelationManager extends RelationManager
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->withCount('defects')
                 ->withSum('defects', 'qty'))
-            ->defaultSort('time_start')
+            ->defaultSort('id')
             ->columns([
-                TextColumn::make('time_start')
-                    ->label('Jam mulai')
-                    ->sortable(),
-                TextColumn::make('time_end')
-                    ->label('Jam akhir')
-                    ->placeholder('-'),
                 TextColumn::make('seq')
                     ->label('Seq')
                     ->alignCenter(),

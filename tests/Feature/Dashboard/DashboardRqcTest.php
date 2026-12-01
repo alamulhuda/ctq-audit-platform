@@ -647,9 +647,7 @@ class DashboardRqcTest extends TestCase
         ]);
         DB::table('tqc_defects')->insert([
             'tqc_inspection_id' => $inspectionId,
-            'type' => 'APPEARANCE',
             'defect_name' => 'Defect F1-2',
-            'ctq_type_id' => CtqType::query()->where('name', 'APPEARANCE')->value('id'),
             'qty' => 7,
             'created_at' => now(),
             'updated_at' => now(),
@@ -1134,9 +1132,7 @@ class DashboardRqcTest extends TestCase
         foreach ($defects as $type => $qty) {
             DB::table('tqc_defects')->insert([
                 'tqc_inspection_id' => $inspectionId,
-                'type' => $type,
                 'defect_name' => 'Defect '.$type,
-                'ctq_type_id' => CtqType::query()->where('name', $type)->value('id'),
                 'qty' => $qty,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -1182,7 +1178,6 @@ class DashboardRqcTest extends TestCase
 
         DB::table('tqc_defects')->insert([
             'tqc_inspection_id' => $inspectionId,
-            'type' => 'APPEARANCE',
             'defect_name' => 'Kotor / noda lem',
             'qty' => $defect,
             'created_at' => now(),

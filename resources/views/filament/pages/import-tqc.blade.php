@@ -84,6 +84,58 @@
                 </x-filament::badge>
             </div>
 
+            @php
+                $fieldLabels = [
+                    'date' => 'Tanggal',
+                    'time_start' => 'Jam mulai',
+                    'time_end' => 'Jam akhir',
+                    'cell' => 'Cell',
+                    'po_number' => 'PO',
+                    'seq' => 'Seq',
+                    'category' => 'Kategori',
+                    'defect_name' => 'Nama defect',
+                    'defect_code' => 'Kode defect',
+                    'qty' => 'Qty defect',
+                    'qty_check' => 'Qty check (diabaikan)',
+                    'article' => 'Article',
+                    'destination' => 'Destination',
+                    'model' => 'Model',
+                    'factory' => 'Building/Pabrik',
+                    'pwi_no' => 'PWI No',
+                ];
+            @endphp
+
+            @if ($preview['mapping'] !== [])
+                <div class="mt-6">
+                    <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Pemetaan kolom</h3>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Periksa kolom sumber untuk qty defect. Kolom yang tidak dipakai tidak ditampilkan.
+                    </p>
+                    <div class="mt-2 overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="text-xs uppercase text-gray-500 dark:text-gray-400">
+                                <tr>
+                                    <th class="py-2 pr-4">Field</th>
+                                    <th class="py-2 pr-4">Kolom sumber</th>
+                                    <th class="py-2">Posisi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($preview['mapping'] as $field => $index)
+                                    <tr class="border-t border-gray-100 dark:border-white/10">
+                                        <td class="py-2 pr-4 text-gray-600 dark:text-gray-300">{{ $fieldLabels[$field] ?? $field }}</td>
+                                        <td class="py-2 pr-4 text-gray-950 dark:text-white">
+                                            {{ $preview['header'][$index] ?? '—' }}
+                                        </td>
+                                        <td class="py-2 text-gray-500 dark:text-gray-400">Kolom {{ $index + 1 }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
+
             @if ($preview['failures'] !== [])
                 <div class="mt-6">
                     <h3 class="text-sm font-semibold text-gray-950 dark:text-white">Baris gagal</h3>

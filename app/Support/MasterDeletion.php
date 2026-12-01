@@ -43,7 +43,6 @@ final class MasterDeletion
         CtqType::class => [
             'proses model' => ['model_processes', 'ctq_type_id'],
             'item RQC' => ['rqc_items', 'ctq_type_id'],
-            'defect TQC' => ['tqc_defects', 'ctq_type_id'],
         ],
         PurchaseOrder::class => [
             'sesi RQC' => ['rqc_inspections', 'purchase_order_id'],

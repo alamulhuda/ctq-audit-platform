@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Cell;
-use App\Models\CtqType;
 use App\Models\Model as ProductionModel;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
@@ -15,29 +14,34 @@ use App\Models\User;
 use App\Support\Tqc\TqcCsvParser;
 use App\Support\Tqc\TqcParseException;
 use App\Support\Tqc\TqcParseResult;
+use App\Support\Tqc\TqcSpreadsheetReader;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Impor TQC dari CSV ERP: pratinjau, upsert idempoten, dan hari produksi.
+ * Impor TQC dari CSV/XLSX ERP: pratinjau, upsert idempoten, dan hari produksi.
  *
  * Kunci idempoten mengikuti keputusan 0001: satu baris pemeriksaan per
- * tanggal + jam mulai + cell + PO + seq; defect unik per tipe + nama.
- * Duplikat persis diabaikan, qty yang berbeda dijumlahkan.
+ * tanggal + jam mulai + cell + PO + seq; defect unik per nama defect (TQC
+ * tidak memakai tipe CTQ). Duplikat persis diabaikan, qty yang berbeda
+ * dijumlahkan.
  */
 final class TqcImportService
 {
     private const FAILURE_LIMIT = 100;
 
-    public function __construct(private readonly TqcCsvParser $parser) {}
+    public function __construct(
+        private readonly TqcCsvParser $parser,
+        private readonly TqcSpreadsheetReader $spreadsheet,
+    ) {}
 
     /**
      * @return array<string, mixed>
      */
     public function preview(string $path): array
     {
-        $parsed = $this->parser->parse($path);
+        $parsed = $this->parseFile($path);
         $groups = $this->groupRows($parsed->rows);
         $resolved = $this->resolveMasters($groups, persist: false);
 
@@ -46,7 +50,7 @@ final class TqcImportService
 
     public function import(string $path, string $fileName, User $user): TqcImport
     {
-        $parsed = $this->parser->parse($path);
+        $parsed = $this->parseFile($path);
         $groups = $this->groupRows($parsed->rows);
 
         $import = DB::transaction(function () use ($parsed, $groups, $fileName, $user): TqcImport {
@@ -122,7 +126,6 @@ final class TqcImportService
             $groups[$key] ??= [
                 'inspected_date' => $row['date'],
                 'time_start' => $row['time_start'],
-                'time_end' => $row['time_end'],
                 'cell' => $row['cell'],
                 'factory' => $row['factory'],
                 'po_number' => $row['po_number'],
@@ -136,10 +139,9 @@ final class TqcImportService
                 'defects' => [],
             ];
 
-            $defectKey = mb_strtolower($row['type'] ?? '').'|'.mb_strtolower($row['defect_name']);
+            $defectKey = mb_strtolower($row['defect_name']);
 
             $groups[$key]['defects'][$defectKey] ??= [
-                'type' => $row['type'] ?? '',
                 'defect_name' => $row['defect_name'],
                 'defect_code' => $row['defect_code'],
                 'qtys' => [],
@@ -148,7 +150,7 @@ final class TqcImportService
             // Duplikat persis (qty sama) diabaikan; qty berbeda dijumlahkan.
             $groups[$key]['defects'][$defectKey]['qtys'][$row['qty']] = true;
 
-            foreach (['time_end', 'pwi_no', 'article', 'destination', 'model', 'category'] as $field) {
+            foreach (['pwi_no', 'article', 'destination', 'model', 'category'] as $field) {
                 if (($groups[$key][$field] ?? null) === null && ($row[$field] ?? null) !== null) {
                     $groups[$key][$field] = $row[$field];
                 }
@@ -166,7 +168,6 @@ final class TqcImportService
     {
         $cells = $this->caseInsensitiveMap(Cell::query()->get(['id', 'name', 'factory']), 'name');
         $models = $this->caseInsensitiveMap(ProductionModel::query()->get(['id', 'name']), 'name');
-        $ctqTypes = $this->caseInsensitiveMap(CtqType::query()->get(['id', 'name']), 'name');
         $orders = PurchaseOrder::query()
             ->get(['id', 'po_number', 'model_id', 'article', 'destination', 'pwi_no'])
             ->keyBy(fn (PurchaseOrder $order): string => mb_strtoupper((string) $order->po_number));
@@ -239,7 +240,6 @@ final class TqcImportService
             $resolved[$key] = $group + [
                 'cell_id' => $cell->getKey(),
                 'purchase_order_id' => $order->getKey(),
-                'ctq_type_ids' => $this->ctqTypeIds($group['defects'], $ctqTypes),
             ];
         }
 
@@ -281,23 +281,6 @@ final class TqcImportService
         $models[$key] = $model;
 
         return (int) $model->getKey();
-    }
-
-    /**
-     * @param  array<string, array<string, mixed>>  $defects
-     * @param  array<string, CtqType>  $ctqTypes
-     * @return array<string, int|null>
-     */
-    private function ctqTypeIds(array $defects, array $ctqTypes): array
-    {
-        $ids = [];
-
-        foreach ($defects as $defectKey => $defect) {
-            $typeKey = mb_strtolower((string) ($defect['type'] ?? ''));
-            $ids[$defectKey] = isset($ctqTypes[$typeKey]) ? (int) $ctqTypes[$typeKey]->getKey() : null;
-        }
-
-        return $ids;
     }
 
     /**
@@ -343,7 +326,7 @@ final class TqcImportService
                 ->whereIn('tqc_inspection_id', $existing->pluck('id'))
                 ->get()
                 ->keyBy(fn (TqcDefect $defect): string => $defect->tqc_inspection_id.'|'.
-                    mb_strtolower((string) $defect->type).'|'.mb_strtolower($defect->defect_name));
+                    mb_strtolower((string) $defect->defect_name));
 
             $newInspections = [];
 
@@ -358,7 +341,6 @@ final class TqcImportService
                     'tqc_import_id' => $import->getKey(),
                     'inspected_date' => $group['inspected_date'],
                     'time_start' => $group['time_start'],
-                    'time_end' => $group['time_end'],
                     'cell_id' => $group['cell_id'],
                     'purchase_order_id' => $group['purchase_order_id'],
                     'seq' => $group['seq'],
@@ -401,9 +383,7 @@ final class TqcImportService
                     if ($stored === null) {
                         $newDefects[] = [
                             'tqc_inspection_id' => $inspection->getKey(),
-                            'type' => $defect['type'] ?? '',
                             'defect_name' => $defect['defect_name'],
-                            'ctq_type_id' => $group['ctq_type_ids'][$defectKey] ?? null,
                             'defect_code' => $defect['defect_code'],
                             'qty' => $qty,
                             'created_at' => now(),
@@ -571,11 +551,35 @@ final class TqcImportService
     public function parseErrorDetail(string $path): ?string
     {
         try {
-            $this->parser->parse($path);
+            $this->parseFile($path);
         } catch (TqcParseException $exception) {
             return $exception->getMessage();
         }
 
         return null;
+    }
+
+    /**
+     * CSV dibaca streaming; XLSX/XLS dibaca dari sheet aktif lalu dinormalisasi
+     * dengan aturan parser yang sama.
+     */
+    private function parseFile(string $path): TqcParseResult
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        if (in_array($extension, ['xlsx', 'xls'], true)) {
+            try {
+                return $this->parser->parseRows($this->spreadsheet->rows($path));
+            } catch (TqcParseException $exception) {
+                // Sebagian export ERP berlabel .xls sebenarnya CSV/HTML.
+                if ($extension !== 'xls') {
+                    throw $exception;
+                }
+
+                return $this->parser->parse($path);
+            }
+        }
+
+        return $this->parser->parse($path);
     }
 }

@@ -70,11 +70,11 @@ class ImportTqc extends Page
         return $schema
             ->statePath('data')
             ->components([
-                Section::make('Berkas CSV')
-                    ->description('Ekspor TQC dari ERP. File .xls dinormalisasi manual menjadi CSV.')
+                Section::make('Berkas TQC')
+                    ->description('Ekspor TQC dari ERP dalam format CSV atau XLSX. Untuk XLSX, sheet pertama yang dibaca.')
                     ->schema([
                         FileUpload::make('file')
-                            ->label('File CSV')
+                            ->label('File CSV/XLSX')
                             ->disk(self::DISK)
                             ->directory(self::DIRECTORY)
                             ->storeFileNamesIn('file_name')
@@ -83,6 +83,7 @@ class ImportTqc extends Page
                                 'text/plain',
                                 'application/csv',
                                 'application/vnd.ms-excel',
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                             ])
                             ->maxSize(51200)
                             ->required(),
