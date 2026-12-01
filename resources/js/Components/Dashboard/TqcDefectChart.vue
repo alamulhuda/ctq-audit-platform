@@ -1,6 +1,6 @@
 <script setup>
-import '@/Support/echarts';
-import { formatNumber, formatPercent } from '@/Support/dashboard';
+import { chartTooltip } from '@/Support/echarts';
+import { formatNumber, formatPercent, truncateLabel } from '@/Support/dashboard';
 import VChart from 'vue-echarts';
 import { computed } from 'vue';
 
@@ -12,12 +12,6 @@ const props = defineProps({
 const rows = computed(() => props.defects ?? []);
 
 const hasData = computed(() => rows.value.length > 0);
-
-function shortName(name) {
-    const text = String(name ?? '');
-
-    return text.length > 18 ? `${text.slice(0, 17).trimEnd()}…` : text;
-}
 
 const option = computed(() => {
     const data = rows.value;
@@ -41,6 +35,7 @@ const option = computed(() => {
             outerBoundsContain: 'axisLabel',
         },
         tooltip: {
+            ...chartTooltip(),
             trigger: 'axis',
             axisPointer: { type: 'none' },
             formatter: (params) => {
@@ -59,7 +54,7 @@ const option = computed(() => {
         },
         xAxis: {
             type: 'category',
-            data: data.map((row) => shortName(row.name)),
+            data: data.map((row) => truncateLabel(row.name)),
             axisTick: { show: true, alignWithLabel: true, lineStyle: { color: '#dadce0' } },
             axisLine: { lineStyle: { color: '#dadce0' } },
             axisLabel: {

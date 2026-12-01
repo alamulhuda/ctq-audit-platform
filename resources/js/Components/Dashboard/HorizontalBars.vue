@@ -1,6 +1,6 @@
 <script setup>
-import '@/Support/echarts';
-import { formatPercent } from '@/Support/dashboard';
+import { chartTooltip } from '@/Support/echarts';
+import { formatPercent, truncateLabel } from '@/Support/dashboard';
 import VChart from 'vue-echarts';
 import { computed } from 'vue';
 
@@ -21,7 +21,7 @@ function onChartClick(params) {
     // Klik pada nama (axis label) juga memfilter, bukan hanya batangnya.
     const row =
         params?.componentType === 'yAxis'
-            ? rows.value.find((item) => item.name === params.value)
+            ? rows.value.find((item) => truncateLabel(item.name) === params.value)
             : rows.value[params?.dataIndex];
 
     if (row?.id !== undefined && row?.id !== null) {
@@ -56,10 +56,12 @@ const option = computed(() => {
             right: 54,
             top: 4,
             bottom: 20,
-            outerBoundsMode: 'same',
+            // Mode auto membiarkan ECharts melebarkan ruang label tanpa
+            // memotong teksnya di tepi kartu.
             outerBoundsContain: 'axisLabel',
         },
         tooltip: {
+            ...chartTooltip(),
             trigger: 'axis',
             axisPointer: { type: 'none' },
             formatter: (params) => {
@@ -82,10 +84,13 @@ const option = computed(() => {
             type: 'value',
             min: 0,
             max: axisMax,
+            // Sedikit tick supaya angka sumbu tidak bertumpuk di kartu sempit.
+            splitNumber: 2,
             minInterval: isCount ? 1 : undefined,
             axisLabel: {
                 color: '#64748b',
                 fontSize: 11,
+                hideOverlap: true,
                 formatter: isCount ? '{value}' : '{value}%',
             },
             splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -94,14 +99,12 @@ const option = computed(() => {
             type: 'category',
             inverse: true,
             triggerEvent: true,
-            data: rows.value.map((row) => row.name),
+            data: rows.value.map((row) => truncateLabel(row.name)),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#e2e8f0' } },
             axisLabel: {
                 color: '#334155',
                 fontSize: 11,
-                width: 150,
-                overflow: 'truncate',
             },
         },
         series: [

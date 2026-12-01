@@ -1,6 +1,6 @@
 <script setup>
-import '@/Support/echarts';
-import { formatPercent } from '@/Support/dashboard';
+import { chartTooltip } from '@/Support/echarts';
+import { formatPercent, truncateLabel } from '@/Support/dashboard';
 import VChart from 'vue-echarts';
 import { computed } from 'vue';
 
@@ -19,7 +19,7 @@ function onChartClick(params) {
     // Klik pada nama proses (axis label) juga memfilter.
     const row =
         params?.componentType === 'yAxis'
-            ? rows.value.find((item) => item.name === params.value)
+            ? rows.value.find((item) => truncateLabel(item.name) === params.value)
             : [...rows.value].reverse()[params?.dataIndex];
 
     if (row?.id !== undefined && row?.id !== null) {
@@ -54,10 +54,12 @@ const option = computed(() => {
             right: 48,
             top: 22,
             bottom: 22,
-            outerBoundsMode: 'same',
+            // Mode auto membiarkan ECharts melebarkan ruang label tanpa
+            // memotong teksnya di tepi kartu.
             outerBoundsContain: 'axisLabel',
         },
         tooltip: {
+            ...chartTooltip(),
             trigger: 'axis',
             axisPointer: { type: 'none' },
             formatter: (params) => {
@@ -79,9 +81,12 @@ const option = computed(() => {
             type: 'value',
             min: 0,
             max: axisMax,
+            // Sedikit tick supaya angka sumbu tidak bertumpuk di kartu sempit.
+            splitNumber: 2,
             axisLabel: {
                 color: '#64748b',
                 fontSize: 11,
+                hideOverlap: true,
                 formatter: '{value}%',
             },
             splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -89,14 +94,12 @@ const option = computed(() => {
         yAxis: {
             type: 'category',
             triggerEvent: true,
-            data: ordered.map((row) => row.name),
+            data: ordered.map((row) => truncateLabel(row.name)),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#e2e8f0' } },
             axisLabel: {
                 color: '#334155',
                 fontSize: 11,
-                width: 170,
-                overflow: 'truncate',
             },
         },
         series: [

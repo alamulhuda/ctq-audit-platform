@@ -1,6 +1,6 @@
 <script setup>
 import { formatPercent } from '@/Support/dashboard';
-import '@/Support/echarts';
+import { chartTooltip } from '@/Support/echarts';
 import VChart from 'vue-echarts';
 import { computed } from 'vue';
 
@@ -34,6 +34,7 @@ const option = computed(() => ({
         outerBoundsContain: 'axisLabel',
     },
     tooltip: {
+        ...chartTooltip(),
         trigger: 'axis',
         axisPointer: { type: 'line', lineStyle: { type: 'dashed' } },
         formatter: (params) => {

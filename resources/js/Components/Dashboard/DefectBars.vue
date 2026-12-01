@@ -1,5 +1,6 @@
 <script setup>
-import '@/Support/echarts';
+import { chartTooltip } from '@/Support/echarts';
+import { truncateLabel } from '@/Support/dashboard';
 import VChart from 'vue-echarts';
 import { computed } from 'vue';
 
@@ -18,10 +19,12 @@ const option = computed(() => {
             right: 32,
             top: 8,
             bottom: 8,
-            outerBoundsMode: 'same',
+            // Mode auto membiarkan ECharts melebarkan ruang label tanpa
+            // memotong teksnya di tepi kartu.
             outerBoundsContain: 'axisLabel',
         },
         tooltip: {
+            ...chartTooltip(),
             trigger: 'axis',
             axisPointer: { type: 'none' },
             formatter: (params) => {
@@ -46,14 +49,12 @@ const option = computed(() => {
         },
         yAxis: {
             type: 'category',
-            data: rows.map((row) => row.name),
+            data: rows.map((row) => truncateLabel(row.name)),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#e5e7eb' } },
             axisLabel: {
                 color: '#374151',
                 fontSize: 10,
-                width: 150,
-                overflow: 'truncate',
             },
         },
         series: [

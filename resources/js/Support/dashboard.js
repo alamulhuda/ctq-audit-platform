@@ -14,6 +14,20 @@ export function formatNumber(value) {
     return new Intl.NumberFormat('id-ID').format(Number(value));
 }
 
+/**
+ * Potong nama panjang (proses/defect) supaya label chart tetap proporsional
+ * dan tidak keluar kartu, mis. "Over cementing/over primer @1.0 - 2.0 mm".
+ */
+export function truncateLabel(value, max = 18) {
+    const text = String(value ?? '').trim();
+
+    if (text.length <= max) {
+        return text;
+    }
+
+    return `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
 export function checkingTimeLabel(value) {
     return value === 'AFTERNOON' ? 'Sore' : value === 'MORNING' ? 'Pagi' : value;
 }
