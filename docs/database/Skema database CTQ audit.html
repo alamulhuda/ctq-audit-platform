@@ -57,8 +57,8 @@ const G=[
 ]],
 ['TQC','impor file xls dari ERP',[
 ['tqc_imports',[['id','bigint','PK'],['user_id','bigint','FK','pengunggah'],['file_name','string'],['rows_read','int'],['status','string'],['imported_at','datetime']]],
-['tqc_inspections',[['id','bigint','PK'],['tqc_import_id','bigint','FK'],['inspected_date','date','','unik bersama jam, cell, PO, seq, PWI'],['time_start','time'],['time_end','time'],['cell_id','bigint','FK'],['purchase_order_id','bigint','FK'],['seq','int'],['category','string','','contoh Assembly']]],
-['tqc_defects',[['id','bigint','PK'],['tqc_inspection_id','bigint','FK','unik bersama defect name'],['defect_name','string'],['defect_code','string','','kolom tanpa judul'],['qty','int']]],
+['tqc_inspections',[['id','bigint','PK'],['tqc_import_id','bigint','FK','null untuk input manual'],['inspected_date','date','','unik bersama jam, cell, PO, seq, PWI'],['time_start','time'],['time_end','time'],['cell_id','bigint','FK'],['purchase_order_id','bigint','FK'],['seq','int'],['category','string','','contoh Assembly']]],
+['tqc_defects',[['id','bigint','PK'],['tqc_inspection_id','bigint','FK','unik bersama defect name'],['defect_name','string'],['defect_code','string','','kolom tanpa judul'],['qty','int'],['origin','string','','import atau manual']]],
 ['tqc_daily_checks',[['id','bigint','PK'],['check_date','date','','unik bersama cell dan model'],['cell_id','bigint','FK'],['model_id','bigint','FK'],['target_per_hour','int','','bawaan 120'],['hours','int','','bawaan 8'],['qty_check','int','','target_per_hour x hours, bawaan 960'],['origin','string','','file atau manual']]]
 ]]
 ];

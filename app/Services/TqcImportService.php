@@ -386,6 +386,7 @@ final class TqcImportService
                             'defect_name' => $defect['defect_name'],
                             'defect_code' => $defect['defect_code'],
                             'qty' => $qty,
+                            'origin' => TqcDefect::ORIGIN_IMPORT,
                             'created_at' => now(),
                             'updated_at' => now(),
                         ];

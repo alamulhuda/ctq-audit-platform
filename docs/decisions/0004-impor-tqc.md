@@ -25,12 +25,14 @@ Status: dipakai F4; layout export ERP Defect Analysis sudah diverifikasi
 | Kalender produksi | Satu baris per tanggal + cell + model, hanya untuk tanggal yang benar-benar berproduksi; hari jeda tidak dicatat |
 | Penyebut | `target_per_hour` × `hours` dari `settings` (bawaan 120 × 8 = 960), bisa beda per tanggal |
 | Input admin | Isi periode + hari kerja + jam bawaan, sistem membuat daftar tanggal aktual; admin menghapus baris hari jeda dan menyesuaikan jam per tanggal. Tidak ada penyimpanan rentang buta |
+| Input manual defect | Tombol **Tambah defect** di Data TQC: tanggal, kode jam, cell, PO, seq, kategori, nama/kode defect, qty. Pemeriksaan dibuat otomatis bila kunci tanggal + jam + cell + PO + seq belum ada (`tqc_import_id` null); defect baru ditandai `origin = manual`. Bila nama defect sudah ada di pemeriksaan yang sama, qty dijumlahkan |
 | Tanggal tanpa baris | Dianggap tidak berproduksi: tidak masuk penyebut maupun tren, bukan 0 defect |
 | Cell sudah punya model lain di tanggal sama | Tanggal itu dilewati dengan peringatan; admin membagi jam lewat ubah baris |
 | Asal hari produksi | `file` (impor) atau `manual` (admin); baris `manual` tidak ditimpa impor |
 | Pratinjau | Tidak menulis apa pun, termasuk master baru; menampilkan pemetaan kolom yang dipakai |
-| Data TQC | Satu halaman datar di `/admin/tqc-inspections`: **satu baris = satu defect**. Kolom mengikuti export ERP (tanggal, jam, building, cell, model, article, PO, seq, destination, kategori, nama defect, kode, qty) dan bisa difilter tanggal/cell/model/kategori/tipe. Tidak ada halaman detail pemeriksaan |
-| Koreksi Data TQC | Aksi **Ubah defect** (nama, kode, qty) dan **Header** (tanggal, kode jam, cell, PO, seq, kategori dengan cek duplikat kunci) langsung dari daftar; koreksi tercatat di activity log dan tidak menimpa file sumber |
+| Data TQC | Satu halaman datar di `/admin/tqc-inspections`: **satu baris = satu defect**. Kolom mengikuti export ERP (tanggal, jam, building, cell, model, article, PO, seq, destination, kategori, nama defect, kode, qty) dan bisa difilter tanggal/cell/model/kategori. Tidak ada halaman detail pemeriksaan |
+| Asal defect | `tqc_defects.origin` = `import` atau `manual`, ditampilkan sebagai badge **Asal** di tab Defect TQC pada halaman detail kalender produksi (bukan di daftar Data TQC) |
+| Koreksi Data TQC | Aksi **Tambah defect** (input manual: header pemeriksaan + defect, `origin = manual`), **Ubah defect** (nama, kode, qty), dan **Header** (tanggal, kode jam, cell, PO, seq, kategori dengan cek duplikat kunci) langsung dari daftar; semuanya tercatat di activity log dan tidak menimpa file sumber |
 | Jam aktual | DB menyimpan kode ERP apa adanya (`A007`) sebagai bagian kunci idempoten, tetapi tabel Data TQC menampilkannya sebagai jam aktual (`07:00`) |
 | Cakupan | Tidak ada widget cakupan; admin melacak sendiri lewat filter model/cell |
 | Hapus unggahan | Riwayat Unggah TQC bisa dihapus admin (satuan atau massal). Pemeriksaan + defect unggahan ikut terhapus lewat cascade, dan baris `tqc_daily_checks` ber-`origin = file` untuk tanggal + cell + model unggahan itu ikut dihapus **hanya bila** tidak ada pemeriksaan lain yang masih memakai kombinasi tersebut. Baris `manual` tidak pernah dihapus |

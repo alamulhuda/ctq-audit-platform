@@ -12,6 +12,7 @@ use App\Filament\Resources\TqcImports\Pages\ListTqcImports;
 use App\Filament\Resources\TqcInspections\Pages\ListTqcInspections;
 use App\Models\Cell;
 use App\Models\Model;
+use App\Models\PurchaseOrder;
 use App\Models\TqcDailyCheck;
 use App\Models\TqcDefect;
 use App\Models\TqcImport;
@@ -409,6 +410,36 @@ class TqcResourcesTest extends TestCase
         ])->assertSuccessful()->assertDontSee('Assembly');
     }
 
+    public function test_calendar_defect_tab_shows_import_and_manual_origin(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $check = $this->importedDay($admin);
+        $inspection = TqcInspection::query()->orderBy('time_start')->firstOrFail();
+
+        Livewire::test(ListTqcInspections::class)
+            ->callAction('createDefect', [
+                'inspected_date' => '2026-01-02',
+                'time_start' => '07:00:00',
+                'cell_id' => $inspection->cell_id,
+                'purchase_order_id' => $inspection->purchase_order_id,
+                'seq' => 1,
+                'defect_name' => 'LEBIH LEM',
+                'defect_code' => 'C001',
+                'qty' => 1,
+            ])
+            ->assertHasNoActionErrors();
+
+        Livewire::test(TqcDefectsRelationManager::class, [
+            'ownerRecord' => $check,
+            'pageClass' => ViewTqcDailyCheck::class,
+        ])
+            ->assertSuccessful()
+            ->assertSee('Impor')
+            ->assertSee('Manual');
+    }
+
     public function test_tqc_time_is_displayed_as_actual_hour(): void
     {
         $admin = User::factory()->admin()->create();
@@ -474,6 +505,73 @@ class TqcResourcesTest extends TestCase
             'subject_type' => TqcDefect::class,
             'event' => 'updated',
         ]);
+    }
+
+    public function test_admin_can_add_manual_defect_with_origin(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $cell = Cell::query()->where('name', 'F1-1')->sole();
+        $order = PurchaseOrder::query()->where('po_number', '902069753')->sole();
+
+        Livewire::test(ListTqcInspections::class)
+            ->callAction('createDefect', [
+                'inspected_date' => '2026-01-05',
+                'time_start' => 'A007',
+                'cell_id' => $cell->id,
+                'purchase_order_id' => $order->id,
+                'seq' => 0,
+                'category' => 'Assembly',
+                'defect_name' => 'LEBIH LEM',
+                'defect_code' => 'C001',
+                'qty' => 3,
+            ])
+            ->assertHasNoActionErrors();
+
+        $inspection = TqcInspection::query()->sole();
+        $defect = TqcDefect::query()->sole();
+
+        $this->assertNull($inspection->tqc_import_id);
+        $this->assertSame('A007', $inspection->time_start);
+        $this->assertSame(TqcDefect::ORIGIN_MANUAL, $defect->origin);
+        $this->assertSame(3, $defect->qty);
+        $this->assertDatabaseHas('activity_log', [
+            'subject_type' => TqcDefect::class,
+            'event' => 'created',
+        ]);
+    }
+
+    public function test_manual_defect_attaches_to_existing_import_inspection(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        $import = $this->importFile(
+            $admin,
+            'manual-attach.csv',
+            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960',
+        );
+
+        $inspection = $import->inspections()->sole();
+
+        Livewire::test(ListTqcInspections::class)
+            ->callAction('createDefect', [
+                'inspected_date' => '2026-01-02',
+                'time_start' => '07:00:00',
+                'cell_id' => $inspection->cell_id,
+                'purchase_order_id' => $inspection->purchase_order_id,
+                'seq' => 1,
+                'defect_name' => 'LINE UP',
+                'defect_code' => 'D001',
+                'qty' => 5,
+            ])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(1, TqcInspection::query()->count());
+        $this->assertSame(1, TqcDefect::query()->count());
+        $this->assertSame(7, (int) TqcDefect::query()->value('qty'));
+        $this->assertSame(TqcDefect::ORIGIN_IMPORT, TqcDefect::query()->sole()->origin);
     }
 
     public function test_auditor_can_not_open_tqc_data(): void

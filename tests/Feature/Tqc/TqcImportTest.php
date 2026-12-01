@@ -84,6 +84,7 @@ class TqcImportTest extends TestCase
         $this->assertCount(2, $inspection->defects);
         $this->assertSame(5, (int) $inspection->defects->sum('qty'));
         $this->assertSame('D001', $inspection->defects->firstWhere('defect_name', 'LINE UP')->defect_code);
+        $this->assertSame(TqcDefect::ORIGIN_IMPORT, $inspection->defects->first()->origin);
 
         $check = TqcDailyCheck::query()->sole();
         $this->assertSame('2026-01-02', $check->check_date->toDateString());
