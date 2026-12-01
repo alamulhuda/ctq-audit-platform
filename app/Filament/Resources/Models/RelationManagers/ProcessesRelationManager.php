@@ -16,6 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -23,6 +24,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
@@ -42,81 +44,108 @@ class ProcessesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema
-            ->columns(2)
             ->components([
-                Select::make('area_id')
-                    ->label('Area')
-                    ->relationship('area', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                TextInput::make('name')
-                    ->label('Nama proses')
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(
-                        ignoreRecord: true,
-                        modifyRuleUsing: fn (Unique $rule, Get $get) => $rule
-                            ->where('model_id', $this->getOwnerRecord()->getKey())
-                            ->where('area_id', $get('area_id')),
-                    ),
-                Select::make('ctq_type_id')
-                    ->label('Tipe CTQ')
-                    ->relationship('ctqType', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                TextInput::make('qty_check_default')
-                    ->label('Qty check per proses')
-                    ->numeric()
-                    ->integer()
-                    ->minValue(1)
-                    ->default(20)
-                    ->required()
-                    ->helperText('Sampel RQC per proses mengikuti nilai ini (bawaan 20 pcs).'),
-                TextInput::make('sort_order')
-                    ->label('Urutan')
-                    ->numeric()
-                    ->integer()
-                    ->minValue(0)
-                    ->default(0)
-                    ->required(),
-                Toggle::make('is_usp')
-                    ->label('USP')
-                    ->helperText('Aktifkan bila proses ini unique selling point')
-                    ->default(false),
-                Toggle::make('is_active')
-                    ->label('Aktif')
-                    ->default(true)
-                    ->required(),
+                Section::make('Lokasi proses')
+                    ->description('Area dan nama proses. Nama harus unik dalam satu area pada model ini.')
+                    ->icon(Heroicon::OutlinedMapPin)
+                    ->columns(2)
+                    ->components([
+                        Select::make('area_id')
+                            ->label('Area')
+                            ->relationship('area', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        TextInput::make('name')
+                            ->label('Nama proses')
+                            ->required()
+                            ->maxLength(255)
+                            ->unique(
+                                ignoreRecord: true,
+                                modifyRuleUsing: fn (Unique $rule, Get $get) => $rule
+                                    ->where('model_id', $this->getOwnerRecord()->getKey())
+                                    ->where('area_id', $get('area_id')),
+                            ),
+                    ]),
+                Section::make('Parameter RQC')
+                    ->description('Tipe CTQ dan qty check menentukan sampel RQC untuk proses ini.')
+                    ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
+                    ->columns(3)
+                    ->components([
+                        Select::make('ctq_type_id')
+                            ->label('Tipe CTQ')
+                            ->relationship('ctqType', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        TextInput::make('qty_check_default')
+                            ->label('Qty check per proses')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->default(20)
+                            ->required()
+                            ->helperText('Bawaan 20 pcs.'),
+                        TextInput::make('sort_order')
+                            ->label('Urutan')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->default(0)
+                            ->required(),
+                    ]),
+                Section::make('Status')
+                    ->description('Proses nonaktif hilang dari input RQC dan dashboard model ini, tetapi riwayatnya tetap tersimpan.')
+                    ->icon(Heroicon::OutlinedCheckBadge)
+                    ->columns(2)
+                    ->components([
+                        Toggle::make('is_usp')
+                            ->label('USP')
+                            ->helperText('Aktifkan bila proses ini unique selling point.')
+                            ->default(false),
+                        Toggle::make('is_active')
+                            ->label('Aktif')
+                            ->default(true)
+                            ->required(),
+                    ]),
             ]);
     }
 
     public function table(Table $table): Table
     {
+        $areaGroup = Group::make('area_id')
+            ->label('Area')
+            ->titlePrefixedWithLabel(false)
+            ->getTitleFromRecordUsing(fn (Model $record): string => $record->area?->name ?? 'Tanpa area')
+            ->getDescriptionFromRecordUsing(fn (Model $record): string => $this->areaSummary($record))
+            ->collapsible();
+
         return $table
             ->recordTitleAttribute('name')
             ->defaultSort('sort_order')
+            ->groups([$areaGroup])
+            ->defaultGroup($areaGroup)
             ->checkIfRecordIsSelectableUsing(
                 fn (Model $record): bool => MasterDeletion::allowed($record),
             )
             ->columns([
-                TextColumn::make('area.name')
-                    ->label('Area')
-                    ->sortable(),
                 TextColumn::make('name')
                     ->label('Nama proses')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->description(fn (ModelProcess $record): ?string => $record->is_usp ? 'USP' : null),
+                TextColumn::make('area.name')
+                    ->label('Area')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('ctqType.name')
                     ->label('Tipe CTQ')
+                    ->badge()
+                    ->color('gray')
                     ->toggleable(),
                 TextColumn::make('qty_check_default')
                     ->label('Qty check')
-                    ->alignCenter(),
-                IconColumn::make('is_usp')
-                    ->label('USP')
-                    ->boolean()
+                    ->suffix(' pcs')
                     ->alignCenter(),
                 TextColumn::make('sort_order')
                     ->label('Urutan')
@@ -125,6 +154,12 @@ class ProcessesRelationManager extends RelationManager
                 TextColumn::make('defects_count')
                     ->label('Defect')
                     ->counts('defects')
+                    ->badge()
+                    ->color(fn (int $state): string => $state > 0 ? 'warning' : 'gray')
+                    ->alignCenter(),
+                IconColumn::make('is_usp')
+                    ->label('USP')
+                    ->boolean()
                     ->alignCenter(),
                 IconColumn::make('is_active')
                     ->label('Aktif')
@@ -199,6 +234,18 @@ class ProcessesRelationManager extends RelationManager
                         ->authorizeIndividualRecords(fn (Model $record): bool => MasterDeletion::allowed($record)),
                 ]),
             ]);
+    }
+
+    private function areaSummary(Model $record): string
+    {
+        $processes = $this->getOwnerRecord()
+            ->processes()
+            ->where('area_id', $record->area_id)
+            ->get(['is_active', 'is_usp']);
+
+        return $processes->count().' proses · '
+            .$processes->where('is_active', true)->count().' aktif · '
+            .$processes->where('is_usp', true)->count().' USP';
     }
 
     protected function canCreate(): bool

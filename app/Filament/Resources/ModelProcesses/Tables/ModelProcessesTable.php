@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ModelProcesses\Tables;
 
+use App\Models\ModelProcess;
 use App\Support\MasterDeletion;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -13,50 +14,80 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 
 class ModelProcessesTable
 {
+    private static function modelSummary(Model $record): string
+    {
+        $processes = ModelProcess::query()
+            ->where('model_id', $record->model_id)
+            ->get(['is_active', 'is_usp', 'area_id']);
+
+        return $processes->count().' proses · '
+            .$processes->pluck('area_id')->unique()->count().' area · '
+            .$processes->where('is_active', true)->count().' aktif';
+    }
+
     public static function configure(Table $table): Table
     {
+        $modelGroup = Group::make('model_id')
+            ->label('Model')
+            ->titlePrefixedWithLabel(false)
+            ->getTitleFromRecordUsing(fn (Model $record): string => $record->model?->name ?? 'Tanpa model')
+            ->getDescriptionFromRecordUsing(fn (Model $record): string => self::modelSummary($record))
+            ->collapsible();
+
         return $table
             ->defaultSort('model.name')
+            ->groups([$modelGroup])
+            ->defaultGroup($modelGroup)
             ->columns([
                 TextColumn::make('model.name')
                     ->label('Model')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('area.name')
                     ->label('Area')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->badge()
+                    ->color('gray'),
                 TextColumn::make('name')
                     ->label('Nama proses')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->description(fn (ModelProcess $record): ?string => $record->is_usp ? 'USP' : null),
                 TextColumn::make('ctqType.name')
                     ->label('Tipe CTQ')
                     ->sortable()
+                    ->badge()
+                    ->color('gray')
                     ->toggleable(),
                 TextColumn::make('qty_check_default')
                     ->label('Qty check')
-                    ->alignCenter(),
-                IconColumn::make('is_usp')
-                    ->label('USP')
-                    ->boolean()
+                    ->suffix(' pcs')
                     ->alignCenter(),
                 TextColumn::make('sort_order')
                     ->label('Urutan')
                     ->alignCenter()
                     ->sortable(),
-                IconColumn::make('is_active')
-                    ->label('Aktif')
-                    ->boolean()
-                    ->alignCenter(),
                 TextColumn::make('defects_count')
                     ->label('Defect')
                     ->counts('defects')
+                    ->badge()
+                    ->color(fn (int $state): string => $state > 0 ? 'warning' : 'gray')
+                    ->alignCenter(),
+                IconColumn::make('is_usp')
+                    ->label('USP')
+                    ->boolean()
+                    ->alignCenter(),
+                IconColumn::make('is_active')
+                    ->label('Aktif')
+                    ->boolean()
                     ->alignCenter(),
             ])
             ->filters([
