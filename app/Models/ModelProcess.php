@@ -20,6 +20,7 @@ class ModelProcess extends EloquentModel
         'name',
         'qty_check_default',
         'is_usp',
+        'usp_group_id',
         'sort_order',
         'is_active',
     ];
@@ -47,6 +48,11 @@ class ModelProcess extends EloquentModel
     public function ctqType(): BelongsTo
     {
         return $this->belongsTo(CtqType::class);
+    }
+
+    public function uspGroup(): BelongsTo
+    {
+        return $this->belongsTo(UspGroup::class);
     }
 
     public function defects(): HasMany

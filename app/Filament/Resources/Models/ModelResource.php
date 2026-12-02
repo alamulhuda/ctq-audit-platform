@@ -8,6 +8,7 @@ use App\Filament\Resources\Models\Pages\EditModel;
 use App\Filament\Resources\Models\Pages\ListModels;
 use App\Filament\Resources\Models\RelationManagers\CellsRelationManager;
 use App\Filament\Resources\Models\RelationManagers\ProcessesRelationManager;
+use App\Filament\Resources\Models\RelationManagers\UspGroupsRelationManager;
 use App\Filament\Resources\Models\Schemas\ModelForm;
 use App\Filament\Resources\Models\Tables\ModelsTable;
 use App\Models\Model;
@@ -48,6 +49,7 @@ class ModelResource extends MasterResource
     {
         return [
             ProcessesRelationManager::class,
+            UspGroupsRelationManager::class,
             CellsRelationManager::class,
         ];
     }

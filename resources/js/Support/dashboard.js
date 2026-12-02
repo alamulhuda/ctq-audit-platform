@@ -58,6 +58,7 @@ export function queryFromFilters(filters, overrides = {}) {
         area_id: filters.area_id,
         checking_time: filters.checking_time,
         ctq_type_id: filters.ctq_type_id,
+        usp_group: filters.usp_group,
         range: filters.range,
         ...overrides,
     };

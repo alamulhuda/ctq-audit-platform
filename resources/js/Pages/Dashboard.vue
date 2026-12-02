@@ -238,13 +238,13 @@ const navButtonClass = {
             </div>
 
             <nav class="flex flex-wrap gap-1.5">
-                <a
-                    :href="href('dashboard', {}, 'defect')"
+                <Link
+                    :href="href('dashboard.defect-ctq')"
                     class="rounded-md px-3 py-2 text-sm font-black uppercase tracking-wide shadow-sm transition"
                     :class="navButtonClass.defect"
                 >
                     Defect CTQ
-                </a>
+                </Link>
                 <Link
                     :href="href('dashboard.rqc')"
                     class="rounded-md px-3 py-2 text-sm font-black uppercase tracking-wide shadow-sm transition"
@@ -368,7 +368,7 @@ const navButtonClass = {
                     <h2 class="text-sm font-black uppercase tracking-wide text-slate-800 sm:text-base">
                         Defect Rate by Weekly
                     </h2>
-                    <span class="rounded-md bg-[#f2a33c] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">
+                    <span class="rounded-md bg-[#f2a33c] px-1.5 py-0.5 text-[12px] font-black uppercase tracking-wide text-white">
                         CAP Defect Trend
                     </span>
                 </div>

@@ -177,9 +177,6 @@ const option = computed(() => {
             <span class="inline-flex items-center gap-1.5">
                 <span class="h-2.5 w-3 rounded-sm bg-[#b91c1c]" /> WEEKLY DEFECT RATE
             </span>
-            <span class="ml-auto text-[10px] font-medium normal-case text-slate-400">
-                Klik batang untuk filter minggu
-            </span>
         </div>
         <div v-if="hasData" class="min-h-0 flex-1 cursor-pointer">
             <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />

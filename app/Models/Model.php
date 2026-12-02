@@ -42,6 +42,14 @@ class Model extends EloquentModel
     }
 
     /**
+     * Grup USP (tab halaman Defect CTQ) milik model ini.
+     */
+    public function uspGroups(): HasMany
+    {
+        return $this->hasMany(UspGroup::class)->orderBy('sort_order')->orderBy('name');
+    }
+
+    /**
      * Penugasan cell untuk filter dashboard model ini.
      */
     public function cellAssignments(): HasMany

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Model as ProductionModel;
 use App\Models\ModelProcess;
+use App\Models\UspGroup;
 use App\Services\AuditDashboardService;
 use App\Services\TqcDashboardService;
 use App\Support\DashboardFilters;
@@ -113,6 +114,75 @@ class DashboardController extends Controller
             'rqcAreas' => $rqcAreas,
             'tqcAreas' => $this->tqc->areaBreakdown($dataFilters),
             'focus' => $this->rqc->focusLabels($dataFilters),
+            'settings' => $this->rqc->settings(),
+        ]);
+    }
+
+    /**
+     * Halaman Defect CTQ: ringkasan RQC + TQC per grup USP model. Tab USP
+     * hanya memuat proses yang dipilih admin; defect TQC mengikuti pemetaan
+     * manual grup tersebut sehingga angka tiap tab berbeda.
+     */
+    public function defectCtq(Request $request): Response
+    {
+        $filters = DashboardFilters::fromRequest($request);
+        $model = $this->rqc->resolveModel($filters);
+        $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
+        $options = $this->rqc->filterOptions($dataFilters);
+
+        $groups = $model
+            ? UspGroup::query()
+                ->where('model_id', $model['id'])
+                ->active()
+                ->with([
+                    'processes' => fn ($query) => $query->active(),
+                    'tqcDefects',
+                ])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        $selectedGroup = $groups->firstWhere('id', $filters->uspGroupId) ?? $groups->first();
+
+        $processIds = $selectedGroup
+            ? $selectedGroup->processes->pluck('id')->map(fn ($id): int => (int) $id)->all()
+            : [];
+
+        $tqcNames = $selectedGroup
+            ? $selectedGroup->tqcDefects->pluck('defect_name')->filter()->values()->all()
+            : [];
+
+        $tqcCodes = $selectedGroup
+            ? $selectedGroup->tqcDefects->pluck('defect_code')->filter()->values()->all()
+            : [];
+
+        return Inertia::render('Dashboard/DefectCtq', [
+            'filters' => $filters->toArray(),
+            'filterOptions' => $options,
+            'selection' => $this->selection($filters, $options),
+            'model' => $model ? [
+                ...$model,
+                'image_url' => $this->modelImageUrl($model['name'], $model['photo_path'] ?? null, $model['updated_at'] ?? null),
+            ] : null,
+            'uspGroups' => $groups
+                ->map(fn (UspGroup $group): array => [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'process_count' => $group->processes->count(),
+                    'tqc_defect_count' => $group->tqcDefects->count(),
+                ])
+                ->values()
+                ->all(),
+            'selectedGroup' => $selectedGroup ? [
+                'id' => $selectedGroup->id,
+                'name' => $selectedGroup->name,
+            ] : null,
+            'rqc' => $this->rqc->uspGroupSummary($dataFilters, $processIds),
+            'rqcProcesses' => $this->rqc->uspProcessRates($dataFilters, $processIds),
+            'rqcDefects' => $this->rqc->uspDefectRates($dataFilters, $processIds),
+            'tqc' => $this->tqc->summaryForDefects($dataFilters, $tqcNames, $tqcCodes),
+            'tqcDefects' => $this->tqc->defectRatesForNames($dataFilters, $tqcNames, $tqcCodes),
             'settings' => $this->rqc->settings(),
         ]);
     }

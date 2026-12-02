@@ -6,6 +6,7 @@ use App\Models\DashboardSetting;
 use App\Models\PurchaseOrder;
 use App\Support\DashboardFilters;
 use App\Support\DashboardPeriods;
+use App\Support\DefectName;
 use App\Support\ModelCellVisibility;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,122 @@ class TqcDashboardService
             'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
             'available' => $sample > 0,
         ];
+    }
+
+    /**
+     * Ringkasan TQC untuk defect yang dipetakan ke satu grup USP. Penyebut
+     * tetap kalender produksi; hanya pembilang yang dipersempit.
+     *
+     * @param  array<int, string>  $names
+     * @param  array<int, string>  $codes
+     * @return array<string, mixed>
+     */
+    public function summaryForDefects(DashboardFilters $filters, array $names, array $codes = []): array
+    {
+        $sample = (int) $this->sampleQuery($filters)->sum('qty_check');
+        [$names, $codes] = $this->normalizeMapping($names, $codes);
+
+        if ($names === [] && $codes === []) {
+            return [
+                'sample' => $sample,
+                'defect' => 0,
+                'defect_rate' => null,
+                'pass_rate' => null,
+                'available' => $sample > 0,
+                'mapped' => false,
+            ];
+        }
+
+        $defect = (int) $this->applyDefectMapping($this->defectQuery($filters), $names, $codes)
+            ->sum('tqc_defects.qty');
+
+        return [
+            'sample' => $sample,
+            'defect' => $defect,
+            'defect_rate' => $sample > 0 ? $defect / $sample : null,
+            'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+            'available' => $sample > 0,
+            'mapped' => true,
+        ];
+    }
+
+    /**
+     * Defect rate TQC per nama defect yang dipetakan ke grup USP.
+     *
+     * @param  array<int, string>  $names
+     * @param  array<int, string>  $codes
+     * @return array<int, array<string, mixed>>
+     */
+    public function defectRatesForNames(DashboardFilters $filters, array $names, array $codes = [], int $limit = 10): array
+    {
+        [$names, $codes] = $this->normalizeMapping($names, $codes);
+
+        if ($names === [] && $codes === []) {
+            return [];
+        }
+
+        $sample = (int) $this->sampleQuery($filters)->sum('qty_check');
+
+        return $this->applyDefectMapping($this->defectQuery($filters), $names, $codes)
+            ->selectRaw('tqc_defects.defect_name as name')
+            ->selectRaw('SUM(tqc_defects.qty) as qty')
+            ->groupBy('tqc_defects.defect_name')
+            ->orderByDesc('qty')
+            ->orderBy('tqc_defects.defect_name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => [
+                'name' => $row->name,
+                'qty' => (int) $row->qty,
+                'rate' => $sample > 0 ? (int) $row->qty / $sample : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, string>  $names
+     * @param  array<int, string>  $codes
+     * @return array{0: array<int, string>, 1: array<int, string>}
+     */
+    private function normalizeMapping(array $names, array $codes): array
+    {
+        $names = collect($names)
+            ->map(fn (string $name): string => DefectName::normalize($name))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $codes = collect($codes)
+            ->map(fn (string $code): string => trim($code))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        return [$names, $codes];
+    }
+
+    /**
+     * Cocokkan defect TQC lewat nama (tanpa beda huruf/spasi) atau kode.
+     *
+     * @param  array<int, string>  $names
+     * @param  array<int, string>  $codes
+     */
+    private function applyDefectMapping(QueryBuilder $query, array $names, array $codes): QueryBuilder
+    {
+        return $query->where(function (QueryBuilder $query) use ($names, $codes): void {
+            if ($names !== []) {
+                $query->whereIn(DB::raw('LOWER(TRIM(tqc_defects.defect_name))'), $names);
+            }
+
+            if ($codes !== []) {
+                $names === []
+                    ? $query->whereIn('tqc_defects.defect_code', $codes)
+                    : $query->orWhereIn('tqc_defects.defect_code', $codes);
+            }
+        });
     }
 
     /**

@@ -185,6 +185,136 @@ class AuditDashboardService
     }
 
     /**
+     * Ringkasan RQC satu grup USP (kumpulan proses) untuk halaman Defect CTQ.
+     *
+     * @param  array<int, int>  $processIds
+     * @return array<string, mixed>
+     */
+    public function uspGroupSummary(DashboardFilters $filters, array $processIds): array
+    {
+        if ($processIds === []) {
+            return [
+                'sessions' => 0,
+                'sample' => 0,
+                'defect' => 0,
+                'defect_rate' => null,
+                'pass_rate' => null,
+            ];
+        }
+
+        $row = $this->itemQuery($filters, $filters->resolvedPeriod(), $processIds)
+            ->selectRaw('COUNT(DISTINCT rqc_inspections.id) as sessions')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_check), 0) as sample')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
+            ->first();
+
+        $sample = (int) ($row->sample ?? 0);
+        $defect = (int) ($row->defect ?? 0);
+
+        return [
+            'sessions' => (int) ($row->sessions ?? 0),
+            'sample' => $sample,
+            'defect' => $defect,
+            'defect_rate' => $sample > 0 ? $defect / $sample : null,
+            'pass_rate' => $sample > 0 ? 1 - ($defect / $sample) : null,
+        ];
+    }
+
+    /**
+     * Defect rate per proses di dalam satu grup USP.
+     *
+     * @param  array<int, int>  $processIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function uspProcessRates(DashboardFilters $filters, array $processIds): array
+    {
+        if ($processIds === []) {
+            return [];
+        }
+
+        $rows = $this->itemQuery($filters, $filters->resolvedPeriod(), $processIds)
+            ->selectRaw('model_processes.id as process_id')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_check), 0) as sample')
+            ->selectRaw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect')
+            ->groupBy('model_processes.id')
+            ->get()
+            ->keyBy('process_id');
+
+        return ModelProcess::query()
+            ->active()
+            ->whereIn('id', $processIds)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(function (ModelProcess $process) use ($rows): array {
+                $row = $rows->get($process->id);
+                $sample = (int) ($row->sample ?? 0);
+                $defect = (int) ($row->defect ?? 0);
+
+                return [
+                    'id' => $process->id,
+                    'name' => $process->name,
+                    'sample' => $sample,
+                    'defect' => $defect,
+                    'defect_rate' => $sample > 0 ? $defect / $sample : null,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Qty defect per nama defect di dalam satu grup USP. Baris "NO DEFECT"
+     * selalu ditampilkan (qty 0) supaya panel tidak kosong saat tidak ada
+     * defect pada rentang itu.
+     *
+     * @param  array<int, int>  $processIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function uspDefectRates(DashboardFilters $filters, array $processIds, int $limit = 10): array
+    {
+        if ($processIds === []) {
+            return [];
+        }
+
+        $rows = $this->itemQuery($filters, $filters->resolvedPeriod(), $processIds)
+            ->join('rqc_item_defects', 'rqc_item_defects.rqc_item_id', '=', 'rqc_items.id')
+            ->join('process_defects', 'process_defects.id', '=', 'rqc_item_defects.process_defect_id')
+            // Gabungkan defect dengan nama sama dari beberapa proses dalam grup.
+            ->selectRaw('MIN(process_defects.id) as defect_id')
+            ->selectRaw('process_defects.name as name')
+            ->selectRaw('SUM(rqc_item_defects.qty) as qty')
+            ->groupBy('process_defects.name')
+            ->orderByDesc('qty')
+            ->orderBy('process_defects.name')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => [
+                'id' => (int) $row->defect_id,
+                'name' => $row->name,
+                'qty' => (int) $row->qty,
+                'rate' => null,
+            ])
+            ->values()
+            ->all();
+
+        $hasNoDefect = collect($rows)->contains(
+            fn (array $row): bool => strcasecmp(trim($row['name']), 'NO DEFECT') === 0,
+        );
+
+        if (! $hasNoDefect) {
+            $rows[] = [
+                'id' => null,
+                'name' => 'NO DEFECT',
+                'qty' => 0,
+                'rate' => null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
      * Detail per tipe CTQ untuk modal dashboard: proses aktif model
      * dikelompokkan per area beserta sampel, defect, pass rate, dan defect
      * rate. Filter area dan tipe CTQ diabaikan karena keduanya justru
@@ -715,7 +845,7 @@ class AuditDashboardService
             ->all();
     }
 
-    private function itemQuery(DashboardFilters $filters, string $period): QueryBuilder
+    private function itemQuery(DashboardFilters $filters, string $period, ?array $processIds = null): QueryBuilder
     {
         $visibleCells = ModelCellVisibility::forModel($filters->modelId);
 
@@ -734,6 +864,7 @@ class AuditDashboardService
             ->when($filters->checkingTime, fn (QueryBuilder $query, string $value) => $query->where('rqc_inspections.checking_time', $value))
             ->when($filters->ctqTypeId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.ctq_type_id', $id))
             ->when($filters->processId, fn (QueryBuilder $query, int $id) => $query->where('rqc_items.model_process_id', $id))
+            ->when($processIds !== null, fn (QueryBuilder $query) => $query->whereIn('model_processes.id', $processIds))
             // Fokus defect menyaring item yang benar-benar memuat defect itu,
             // supaya tren harian hanya menampilkan tanggal defect ditemukan.
             ->when($filters->defectId, fn (QueryBuilder $query, int $id) => $query->whereIn(

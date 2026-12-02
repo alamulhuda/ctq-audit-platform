@@ -55,6 +55,7 @@ final class DashboardFilters
         public readonly ?int $areaId = null,
         public readonly ?string $checkingTime = null,
         public readonly ?int $ctqTypeId = null,
+        public readonly ?int $uspGroupId = null,
         public readonly bool $allDates = false,
     ) {}
 
@@ -103,6 +104,7 @@ final class DashboardFilters
             areaId: self::intOrNull($request->query('area_id')),
             checkingTime: $checkingTime !== '' ? $checkingTime : null,
             ctqTypeId: self::intOrNull($request->query('ctq_type_id')),
+            uspGroupId: self::intOrNull($request->query('usp_group')),
             allDates: $allDates,
         );
     }
@@ -182,6 +184,7 @@ final class DashboardFilters
             areaId: $areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            uspGroupId: $this->uspGroupId,
             allDates: $this->allDates,
         );
     }
@@ -204,6 +207,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            uspGroupId: $this->uspGroupId,
             allDates: $this->allDates,
         );
     }
@@ -222,6 +226,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            uspGroupId: $this->uspGroupId,
             allDates: $this->allDates,
         );
     }
@@ -240,6 +245,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $ctqTypeId,
+            uspGroupId: $this->uspGroupId,
             allDates: $this->allDates,
         );
     }
@@ -262,6 +268,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            uspGroupId: $this->uspGroupId,
             allDates: $this->allDates,
         );
     }
@@ -300,6 +307,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            uspGroupId: $this->uspGroupId,
             allDates: $this->allDates,
         );
     }
@@ -340,6 +348,7 @@ final class DashboardFilters
             areaId: $this->areaId,
             checkingTime: $this->checkingTime,
             ctqTypeId: $this->ctqTypeId,
+            uspGroupId: $this->uspGroupId,
             allDates: false,
         );
     }
@@ -399,6 +408,7 @@ final class DashboardFilters
             'area_id' => $this->areaId,
             'checking_time' => $this->checkingTime,
             'ctq_type_id' => $this->ctqTypeId,
+            'usp_group' => $this->uspGroupId,
             'range' => $this->allDates ? self::RANGE_ALL : null,
         ];
     }
