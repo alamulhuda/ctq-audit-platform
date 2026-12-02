@@ -27,6 +27,11 @@ use Illuminate\Support\Facades\Storage;
  * bukan jumlah sesi dikali angka tetap. Defect dan sampel dijumlahkan lebih
  * dulu sebelum dibagi; persentase tidak pernah dirata-ratakan.
  *
+ * Hanya item milik proses aktif yang dihitung, sama seperti panel area/proses
+ * yang memang dibangun dari setup aktif. Item dari proses yang dinonaktifkan
+ * tetap tersimpan (bisa dikoreksi di panel admin), tetapi tidak lagi menambah
+ * sampel/defect total supaya angka dashboard dan panelnya selalu cocok.
+ *
  * Service ini terpisah dari RqcDashboardService milik panel admin supaya
  * perombakan dashboard Vue tidak mengubah widget admin.
  */
@@ -859,6 +864,9 @@ class AuditDashboardService
         $query = DB::table('rqc_items')
             ->join('rqc_inspections', 'rqc_inspections.id', '=', 'rqc_items.rqc_inspection_id')
             ->join('model_processes', 'model_processes.id', '=', 'rqc_items.model_process_id')
+            // Proses nonaktif hilang dari dashboard (sama seperti input RQC);
+            // riwayat item-nya tetap tersimpan di database.
+            ->where('model_processes.is_active', true)
             ->whereBetween('rqc_inspections.inspected_date', [
                 $filters->dateFrom->toDateString(),
                 $filters->dateTo->toDateString(),

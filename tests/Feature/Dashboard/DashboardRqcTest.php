@@ -176,6 +176,40 @@ class DashboardRqcTest extends TestCase
             );
     }
 
+    public function test_inactive_process_items_are_excluded_from_dashboard_totals(): void
+    {
+        $roving = User::factory()->assignedToAllModels()->create();
+
+        $this->createSession('2026-11-02', RqcInspection::MORNING, $roving, [
+            'LINE UP' => 2,
+        ]);
+        $this->createSession('2026-11-02', RqcInspection::AFTERNOON, $roving, [], null, $this->stitching);
+
+        // Proses Assembly dinonaktifkan setelah punya riwayat: item lamanya
+        // tetap tersimpan, tetapi tidak boleh menambah total dashboard.
+        $this->assemblyProcess->update(['is_active' => false]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?'.http_build_query([
+                'model_id' => $this->purchaseOrder->model_id,
+                'date_from' => '2026-11-02',
+                'date_to' => '2026-11-02',
+                'period' => 'daily',
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->where('rqc.sessions', 1)
+                ->where('rqc.sample', 20)
+                ->where('rqc.defect', 0)
+                ->where('rqc.pass_rate', 1)
+                ->has('rqcAreas', 1)
+                ->where('rqcAreas.0.name', 'Stitching')
+                ->where('rqcAreas.0.sample', 20)
+                ->where('rqcAreas.0.defect', 0)
+                ->where('dailySeries.0.sample', 20)
+                ->where('dailySeries.0.defect', 0)
+            );
+    }
+
     public function test_dashboard_process_filter_narrows_totals_and_exposes_focus(): void
     {
         $roving = User::factory()->assignedToAllModels()->create();
