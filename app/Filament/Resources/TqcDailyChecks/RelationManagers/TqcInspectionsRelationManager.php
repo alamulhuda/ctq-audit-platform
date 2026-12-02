@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TqcDailyChecks\RelationManagers;
 
+use App\Models\TqcInspection;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -35,6 +36,9 @@ class TqcInspectionsRelationManager extends RelationManager
                 TextColumn::make('category')
                     ->label('Kategori')
                     ->placeholder('-'),
+                TextColumn::make('article.code')
+                    ->label('Artikel')
+                    ->placeholder(fn (TqcInspection $record): ?string => $record->purchaseOrder?->article),
                 TextColumn::make('defects_count')
                     ->label('Jenis defect')
                     ->alignCenter(),

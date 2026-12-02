@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Area;
+use App\Models\Article;
 use App\Models\Cell;
 use App\Models\CtqType;
 use App\Models\DashboardSetting;
@@ -44,6 +45,18 @@ class MasterSeeder extends Seeder
         $galaxy = Model::query()->firstOrCreate(['name' => 'GALAXY 8 M']);
         $duramo = Model::query()->firstOrCreate(['name' => 'DURAMO SL2 M']);
 
+        $galaxyArticle = Article::query()->firstOrCreate(
+            ['code' => 'KZ8978'],
+            ['is_active' => true],
+        );
+        $duramoArticle = Article::query()->firstOrCreate(
+            ['code' => 'ID9474'],
+            ['is_active' => true],
+        );
+
+        $galaxy->articles()->syncWithoutDetaching([$galaxyArticle->id]);
+        $duramo->articles()->syncWithoutDetaching([$duramoArticle->id]);
+
         $backHeight = ModelProcess::query()->firstOrCreate(
             [
                 'model_id' => $galaxy->id,
@@ -84,26 +97,36 @@ class MasterSeeder extends Seeder
             );
         }
 
-        PurchaseOrder::query()->firstOrCreate(
+        $galaxyOrder = PurchaseOrder::query()->firstOrCreate(
             ['po_number' => '902069753'],
             [
                 'pwi_no' => '202512120727',
                 'model_id' => $galaxy->id,
+                'article_id' => $galaxyArticle->id,
                 'article' => 'KZ8978',
                 'qty_order' => 1218,
                 'destination' => 'U.S.A',
             ],
         );
 
-        PurchaseOrder::query()->firstOrCreate(
+        if ($galaxyOrder->article_id === null) {
+            $galaxyOrder->update(['article_id' => $galaxyArticle->id]);
+        }
+
+        $duramoOrder = PurchaseOrder::query()->firstOrCreate(
             ['po_number' => 'MTF-0046039874'],
             [
                 'model_id' => $duramo->id,
+                'article_id' => $duramoArticle->id,
                 'article' => 'ID9474',
                 'qty_order' => 990,
                 'destination' => 'Indonesia',
             ],
         );
+
+        if ($duramoOrder->article_id === null) {
+            $duramoOrder->update(['article_id' => $duramoArticle->id]);
+        }
 
         $settings = [
             'master_weight_rqc' => 50,

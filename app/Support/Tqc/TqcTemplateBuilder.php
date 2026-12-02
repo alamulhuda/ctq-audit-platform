@@ -81,7 +81,7 @@ final class TqcTemplateBuilder
         ['Nama cell', 'Isi kolom Cell seperti master, mis. F1-13. Huruf besar/kecil dan spasi berlebih diabaikan agar tidak membuat cell ganda.'],
         ['Nomor PO', 'Alfanumerik apa adanya, mis. 0903397258 atau MTF-0046039874.'],
         ['Qty defect', 'Isi di kolom Defect. Baris dengan qty 0 dilewati; satu baris = satu defect.'],
-        ['Penggabungan', 'Baris dengan Date + Time + Cell + PO + Seq sama menjadi satu pemeriksaan; defect bernama sama dijumlahkan.'],
+        ['Penggabungan', 'Baris dengan Date + Time + Cell + PO + Article + Seq sama menjadi satu pemeriksaan; defect bernama sama dijumlahkan.'],
         ['Baris contoh', 'Baris 2 sampai 4 hanya contoh. Ganti dengan data asli sebelum diunggah.'],
         ['Format file', 'XLSX (template ini), XLS, atau CSV, maksimal 50 MB.'],
     ];

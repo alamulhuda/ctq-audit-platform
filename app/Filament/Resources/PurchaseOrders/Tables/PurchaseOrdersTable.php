@@ -51,7 +51,8 @@ class PurchaseOrdersTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('article')
-                    ->label('Article')
+                    ->label('Artikel')
+                    ->state(fn (PurchaseOrder $record): ?string => $record->articleMaster?->code ?? $record->article)
                     ->searchable()
                     ->toggleable(),
                 TextColumn::make('pwi_no')

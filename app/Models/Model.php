@@ -36,6 +36,15 @@ class Model extends EloquentModel
         return $this->hasMany(PurchaseOrder::class);
     }
 
+    /**
+     * Artikel/SKU yang dipetakan admin ke model ini. TQC memakai kode artikel
+     * untuk menentukan model, bukan nama model pada file ERP.
+     */
+    public function articles(): BelongsToMany
+    {
+        return $this->belongsToMany(Article::class, 'article_model')->withTimestamps();
+    }
+
     public function processes(): HasMany
     {
         return $this->hasMany(ModelProcess::class);

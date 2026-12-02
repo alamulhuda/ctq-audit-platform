@@ -2,15 +2,15 @@
 
 namespace App\Services;
 
+use App\Models\Article;
 use App\Models\Cell;
 use App\Models\Model as ProductionModel;
 use App\Models\PurchaseOrder;
-use App\Models\Setting;
-use App\Models\TqcDailyCheck;
 use App\Models\TqcDefect;
 use App\Models\TqcImport;
 use App\Models\TqcInspection;
 use App\Models\User;
+use App\Support\ArticleCode;
 use App\Support\FactoryName;
 use App\Support\Tqc\TqcCsvParser;
 use App\Support\Tqc\TqcParseException;
@@ -21,12 +21,16 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Impor TQC dari CSV/XLSX ERP: pratinjau, upsert idempoten, dan hari produksi.
+ * Impor TQC dari CSV/XLSX ERP: pratinjau dan upsert idempoten.
  *
  * Kunci idempoten mengikuti keputusan 0001: satu baris pemeriksaan per
- * tanggal + jam mulai + cell + PO + seq; defect unik per nama defect (TQC
- * tidak memakai tipe CTQ). Duplikat persis diabaikan, qty yang berbeda
+ * tanggal + jam mulai + cell + PO + artikel + seq; defect unik per nama defect
+ * (TQC tidak memakai tipe CTQ). Duplikat persis diabaikan, qty yang berbeda
  * dijumlahkan.
+ *
+ * Impor tidak menyentuh kalender produksi. Artikel yang belum dipetakan ke
+ * model tetap disimpan; admin memetakan artikel lalu menjalankan sinkronisasi
+ * kalender secara manual.
  */
 final class TqcImportService
 {
@@ -67,7 +71,6 @@ final class TqcImportService
             ]);
 
             [$created, $defectQty] = $this->persistGroups($record, $resolved['groups']);
-            $this->syncDailyChecks($resolved['groups']);
 
             $failures = array_slice(
                 array_merge($parsed->failures, $resolved['failures']),
@@ -121,6 +124,7 @@ final class TqcImportService
                 $row['time_start'],
                 mb_strtolower($row['cell']),
                 $row['po_number'],
+                ArticleCode::normalize($row['article'] ?? null) ?? '',
                 $row['seq'],
             ]);
 
@@ -163,7 +167,7 @@ final class TqcImportService
 
     /**
      * @param  array<string, array<string, mixed>>  $groups
-     * @return array{groups: array<string, array<string, mixed>>, failures: array<int, array{row: int, reason: string}>, skipped: int, created: array<string, int>}
+     * @return array{groups: array<string, array<string, mixed>>, failures: array<int, array{row: int, reason: string}>, warnings: array<int, array{row: int, reason: string}>, unmapped_articles: array<int, string>, skipped: int, created: array<string, int>}
      */
     private function resolveMasters(array $groups, bool $persist): array
     {
@@ -183,14 +187,29 @@ final class TqcImportService
 
         $models = $this->caseInsensitiveMap(ProductionModel::query()->get(['id', 'name']), 'name');
         $orders = PurchaseOrder::query()
-            ->get(['id', 'po_number', 'model_id', 'article', 'destination', 'pwi_no'])
+            ->get(['id', 'po_number', 'model_id', 'article_id', 'article', 'destination', 'pwi_no'])
             ->keyBy(fn (PurchaseOrder $order): string => mb_strtoupper((string) $order->po_number));
+
+        $articles = [];
+
+        foreach (Article::query()->get(['id', 'code']) as $article) {
+            $code = ArticleCode::normalize($article->code);
+
+            if ($code !== null) {
+                $articles[$code] = $article;
+            }
+        }
+
+        $articleModels = DB::table('article_model')->pluck('model_id', 'article_id');
 
         // Kumpulan unik supaya pratinjau tidak menghitung master baru per baris.
         $newCells = [];
         $newModels = [];
         $newOrders = [];
+        $newArticles = [];
         $failures = [];
+        $warnings = [];
+        $unmapped = [];
         $skipped = 0;
         $resolved = [];
 
@@ -216,10 +235,44 @@ final class TqcImportService
                 }
             }
 
-            $order = $orders[$group['po_number']] ?? null;
+            $code = ArticleCode::normalize($group['article'] ?? null);
+            $article = $code !== null ? ($articles[$code] ?? null) : null;
+            $articleId = $article?->getKey();
+            $mappedModelId = $articleId !== null ? ($articleModels[$articleId] ?? null) : null;
+
+            if ($code !== null && $article === null) {
+                $newArticles[$code] = true;
+
+                if ($persist) {
+                    $article = Article::query()->create([
+                        'code' => $code,
+                        'is_active' => true,
+                    ]);
+                    $articles[$code] = $article;
+                    $articleId = $article->getKey();
+                }
+            }
+
+            if ($code !== null && $mappedModelId === null) {
+                $unmapped[$code] = true;
+            }
+
+            $order = $orders[mb_strtoupper($group['po_number'])] ?? null;
 
             if ($order === null) {
-                $modelId = $this->resolveModelId($group['model'] ?? null, $models, $persist, $newModels);
+                // Model diambil dari artikel yang sudah dipetakan. Nama model
+                // di file TQC hanya fallback saat artikel belum dipetakan.
+                $modelId = $mappedModelId !== null
+                    ? (int) $mappedModelId
+                    : $this->resolveModelId(
+                        $group['model'] ?? null,
+                        $models,
+                        $persist,
+                        $newModels,
+                        // Artikel yang sudah dikenal tetapi belum dipetakan
+                        // tidak layak membuat model aktif baru.
+                        active: $code === null,
+                    );
 
                 if ($modelId === null) {
                     $failures[] = [
@@ -231,6 +284,13 @@ final class TqcImportService
                     continue;
                 }
 
+                if ($code !== null && $mappedModelId === null) {
+                    $warnings[] = [
+                        'row' => $group['row'],
+                        'reason' => 'Artikel '.$code.' belum dipetakan ke model. Data TQC disimpan, tetapi belum masuk dashboard sampai artikel dipetakan.',
+                    ];
+                }
+
                 $newOrders[$group['po_number']] = true;
 
                 if ($persist) {
@@ -238,7 +298,8 @@ final class TqcImportService
                         'po_number' => $group['po_number'],
                         'pwi_no' => $group['pwi_no'],
                         'model_id' => $modelId,
-                        'article' => $group['article'] ?? '',
+                        'article_id' => $articleId,
+                        'article' => $code ?? (string) ($group['article'] ?? ''),
                         'qty_order' => 0,
                         'destination' => $group['destination'],
                     ]);
@@ -246,12 +307,38 @@ final class TqcImportService
                 }
             } elseif ($persist) {
                 $this->fillEmptyOrderFields($order, $group);
+
+                if ($articleId !== null && $order->article_id === null) {
+                    $order->update(['article_id' => $articleId]);
+                } elseif ($articleId !== null && (int) $order->article_id !== (int) $articleId) {
+                    $warnings[] = [
+                        'row' => $group['row'],
+                        'reason' => 'PO '.$order->po_number.' sudah memakai artikel '
+                            .($order->articleMaster?->code ?? $order->article ?? '-')
+                            .', sedangkan file menulis '.$code.'. Artikel PO tidak ditimpa.',
+                    ];
+                }
+
+                $articleId ??= $order->article_id;
+            } else {
+                $articleId ??= $order->article_id;
+            }
+
+            if ($articleId !== null && $mappedModelId === null) {
+                $article = $article ?? Article::query()->find($articleId);
+                $code ??= $article?->code;
+                $mappedModelId = $articleModels[$articleId] ?? null;
+
+                if ($code !== null) {
+                    $unmapped[$code] = true;
+                }
             }
 
             if (! $persist) {
                 $resolved[$key] = $group + [
                     'cell_id' => $cell?->getKey(),
                     'purchase_order_id' => $order?->getKey(),
+                    'article_id' => $articleId,
                 ];
 
                 continue;
@@ -260,17 +347,24 @@ final class TqcImportService
             $resolved[$key] = $group + [
                 'cell_id' => $cell->getKey(),
                 'purchase_order_id' => $order->getKey(),
+                'article_id' => $articleId,
             ];
         }
+
+        $unmappedCodes = array_keys($unmapped);
+        sort($unmappedCodes);
 
         return [
             'groups' => $resolved,
             'failures' => $failures,
+            'warnings' => $warnings,
+            'unmapped_articles' => $unmappedCodes,
             'skipped' => $skipped,
             'created' => [
                 'cells' => count($newCells),
                 'models' => count($newModels),
                 'orders' => count($newOrders),
+                'articles' => count($newArticles),
             ],
         ];
     }
@@ -279,7 +373,7 @@ final class TqcImportService
      * @param  array<string, ProductionModel>  $models
      * @param  array<string, bool>  $newModels
      */
-    private function resolveModelId(?string $name, array &$models, bool $persist, array &$newModels): ?int
+    private function resolveModelId(?string $name, array &$models, bool $persist, array &$newModels, bool $active = true): ?int
     {
         if ($name === null || trim($name) === '') {
             return null;
@@ -297,7 +391,10 @@ final class TqcImportService
             return -1;
         }
 
-        $model = ProductionModel::query()->create(['name' => $name]);
+        $model = ProductionModel::query()->create([
+            'name' => $name,
+            'is_active' => $active,
+        ]);
         $models[$key] = $model;
 
         return (int) $model->getKey();
@@ -310,7 +407,15 @@ final class TqcImportService
     {
         $changes = [];
 
-        foreach (['pwi_no' => 'pwi_no', 'article' => 'article', 'destination' => 'destination'] as $column => $field) {
+        $fields = ['pwi_no' => 'pwi_no', 'destination' => 'destination'];
+
+        // Kolom article adalah mirror kode artikel master. Jangan diisi dari
+        // file bila PO sudah punya article_id.
+        if ($order->article_id === null) {
+            $fields['article'] = 'article';
+        }
+
+        foreach ($fields as $column => $field) {
             if (blank($order->{$column}) && filled($group[$field] ?? null)) {
                 $changes[$column] = $group[$field];
             }
@@ -363,6 +468,7 @@ final class TqcImportService
                     'time_start' => $group['time_start'],
                     'cell_id' => $group['cell_id'],
                     'purchase_order_id' => $group['purchase_order_id'],
+                    'article_id' => $group['article_id'] ?? null,
                     'seq' => $group['seq'],
                     'category' => $group['category'],
                     'created_at' => now(),
@@ -431,64 +537,7 @@ final class TqcImportService
     }
 
     /**
-     * Hari produksi TQC: satu baris per tanggal + cell + model. Baris manual
-     * tidak ditimpa. Hanya tanggal yang muncul di file yang dibuat.
-     *
-     * @param  array<string, array<string, mixed>>  $groups
-     */
-    private function syncDailyChecks(array $groups): void
-    {
-        $targetPerHour = max(1, (int) Setting::get('tqc_target_per_hour', 120));
-        $hours = max(1, (int) Setting::get('tqc_hours', 8));
-
-        $wanted = [];
-        $modelIds = PurchaseOrder::query()
-            ->whereIn('id', array_values(array_unique(array_column(array_values($groups), 'purchase_order_id'))))
-            ->pluck('model_id', 'id');
-
-        foreach ($groups as $group) {
-            $modelId = $modelIds[$group['purchase_order_id']] ?? null;
-
-            if ($modelId === null) {
-                continue;
-            }
-
-            $wanted[$group['inspected_date'].'|'.$group['cell_id'].'|'.$modelId] = [
-                'check_date' => $group['inspected_date'],
-                'cell_id' => $group['cell_id'],
-                'model_id' => (int) $modelId,
-            ];
-        }
-
-        if ($wanted === []) {
-            return;
-        }
-
-        $existing = TqcDailyCheck::query()
-            ->whereIn('check_date', array_values(array_unique(array_column($wanted, 'check_date'))))
-            ->get()
-            ->keyBy(fn (TqcDailyCheck $check): string => $check->check_date->toDateString().'|'.$check->cell_id.'|'.$check->model_id);
-
-        foreach ($wanted as $key => $attributes) {
-            $check = $existing->get($key);
-
-            if ($check !== null && $check->origin === TqcDailyCheck::ORIGIN_MANUAL) {
-                continue;
-            }
-
-            TqcDailyCheck::query()->updateOrCreate(
-                $attributes,
-                [
-                    'target_per_hour' => $targetPerHour,
-                    'hours' => $hours,
-                    'origin' => TqcDailyCheck::ORIGIN_FILE,
-                ],
-            );
-        }
-    }
-
-    /**
-     * @param  array{groups: array<string, array<string, mixed>>, failures: array<int, array{row: int, reason: string}>, skipped: int, created: array<string, int>}  $resolved
+     * @param  array{groups: array<string, array<string, mixed>>, failures: array<int, array{row: int, reason: string}>, warnings: array<int, array{row: int, reason: string}>, unmapped_articles: array<int, string>, skipped: int, created: array<string, int>}  $resolved
      * @return array<string, mixed>
      */
     private function report(TqcParseResult $parsed, array $resolved): array
@@ -529,6 +578,8 @@ final class TqcImportService
             'header' => $parsed->hasHeader() ? $parsed->header : null,
             'mapping' => $parsed->mapping,
             'failures' => array_slice($failures, 0, self::FAILURE_LIMIT),
+            'warnings' => array_slice($resolved['warnings'], 0, self::FAILURE_LIMIT),
+            'unmapped_articles' => array_slice($resolved['unmapped_articles'], 0, 10),
             'sample' => $this->sampleRows($groupList),
             'defect_summary' => $this->defectSummary($groupList),
             'date_summary' => $this->dateSummary($groupList),
@@ -678,6 +729,7 @@ final class TqcImportService
             $group['time_start'],
             $group['cell_id'],
             $group['purchase_order_id'],
+            $group['article_id'] ?? 'null',
             $group['seq'],
         ]);
     }
@@ -688,6 +740,7 @@ final class TqcImportService
             $inspection->time_start,
             $inspection->cell_id,
             $inspection->purchase_order_id,
+            $inspection->article_id ?? 'null',
             $inspection->seq,
         ]);
     }

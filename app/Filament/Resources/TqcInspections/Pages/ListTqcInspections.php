@@ -35,7 +35,7 @@ class ListTqcInspections extends ListRecords
                 ->label('Tambah defect')
                 ->icon(Heroicon::OutlinedPlus)
                 ->modalWidth('4xl')
-                ->modalDescription('Pemeriksaan dibuat otomatis bila kombinasi tanggal, jam, cell, PO, dan seq belum ada.')
+                ->modalDescription('Pemeriksaan dibuat otomatis bila kombinasi tanggal, jam, cell, PO, artikel, dan seq belum ada.')
                 ->form([
                     Section::make('Pemeriksaan')
                         ->columns(3)
@@ -96,12 +96,17 @@ class ListTqcInspections extends ListRecords
                 ])
                 ->action(function (array $data): void {
                     $created = DB::transaction(function () use ($data): bool {
+                        $articleId = PurchaseOrder::query()
+                            ->whereKey($data['purchase_order_id'])
+                            ->value('article_id');
+
                         $inspection = TqcInspection::query()->firstOrCreate(
                             [
                                 'inspected_date' => $data['inspected_date'],
                                 'time_start' => $data['time_start'],
                                 'cell_id' => $data['cell_id'],
                                 'purchase_order_id' => $data['purchase_order_id'],
+                                'article_id' => $articleId,
                                 'seq' => $data['seq'],
                             ],
                             [

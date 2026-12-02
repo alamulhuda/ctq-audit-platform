@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Cell;
+use App\Services\TqcCalendarSyncService;
 use App\Services\TqcImportService;
 use App\Support\Tqc\TqcParseException;
 use App\Support\Tqc\TqcTemplateBuilder;
@@ -191,6 +192,8 @@ class ImportTqc extends Page
             'rows_skipped' => $import->rows_skipped,
             'rows_failed' => $import->rows_failed,
             'defect_qty' => $import->defect_qty,
+            'unmapped_articles' => app(TqcCalendarSyncService::class)->unmappedArticleCodes(10),
+            'pending_calendar' => app(TqcCalendarSyncService::class)->pendingCount(),
         ];
 
         Storage::disk(self::DISK)->delete($relative);
@@ -198,7 +201,7 @@ class ImportTqc extends Page
 
         Notification::make()
             ->title('Impor TQC selesai')
-            ->body($import->rows_imported.' baris diproses, '.$import->rows_created.' pemeriksaan baru.')
+            ->body($import->rows_imported.' baris diproses, '.$import->rows_created.' pemeriksaan baru. Kalender TQC tidak diubah otomatis; sinkronkan setelah artikel dipetakan ke model.')
             ->success()
             ->send();
     }

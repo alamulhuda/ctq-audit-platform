@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Area;
+use App\Models\Article;
 use App\Models\Cell;
 use App\Models\CtqType;
 use App\Models\Model as ProductionModel;
@@ -47,6 +48,10 @@ final class MasterDeletion
         PurchaseOrder::class => [
             'sesi RQC' => ['rqc_inspections', 'purchase_order_id'],
             'pemeriksaan TQC' => ['tqc_inspections', 'purchase_order_id'],
+        ],
+        Article::class => [
+            'PO' => ['purchase_orders', 'article_id'],
+            'pemeriksaan TQC' => ['tqc_inspections', 'article_id'],
         ],
         ModelProcess::class => [
             'item RQC' => ['rqc_items', 'model_process_id'],

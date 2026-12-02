@@ -290,10 +290,21 @@ class TqcDashboardService
                 $filters->dateTo->toDateString(),
             ])
             ->when($filters->cellId, fn (QueryBuilder $query, int $id) => $query->where('tqc_inspections.cell_id', $id))
-            ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->whereIn(
-                'tqc_inspections.purchase_order_id',
-                PurchaseOrder::query()->where('model_id', $id)->select('id'),
-            ))
+            ->when($filters->modelId, fn (QueryBuilder $query, int $id) => $query->where(function (QueryBuilder $query) use ($id): void {
+                $query->whereIn(
+                    'tqc_inspections.article_id',
+                    DB::table('article_model')
+                        ->where('model_id', $id)
+                        ->select('article_id'),
+                )->orWhere(function (QueryBuilder $query) use ($id): void {
+                    // Data lama sebelum artikel disimpan: fallback ke PO.
+                    $query->whereNull('tqc_inspections.article_id')
+                        ->whereIn(
+                            'tqc_inspections.purchase_order_id',
+                            PurchaseOrder::query()->where('model_id', $id)->select('id'),
+                        );
+                });
+            }))
             ->when($visibleCells !== null, fn (QueryBuilder $query) => $query->whereIn('tqc_inspections.cell_id', $visibleCells));
 
         if (($period ?? $filters->resolvedPeriod()) === DashboardFilters::WEEKLY) {

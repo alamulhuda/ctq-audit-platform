@@ -16,6 +16,7 @@ use App\Models\TqcDefect;
 use App\Models\TqcImport;
 use App\Models\TqcInspection;
 use App\Models\User;
+use App\Services\TqcCalendarSyncService;
 use App\Services\TqcImportService;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -147,6 +148,10 @@ class TqcResourcesTest extends TestCase
 
         $this->assertSame(1, TqcInspection::query()->count());
         $this->assertSame(2, TqcDefect::query()->count());
+        $this->assertSame(0, TqcDailyCheck::query()->count());
+
+        app(TqcCalendarSyncService::class)->sync();
+
         $this->assertSame(1, TqcDailyCheck::query()->count());
         Storage::disk('local')->assertMissing($path);
     }
@@ -516,7 +521,10 @@ class TqcResourcesTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'tqc').'.csv';
         file_put_contents($path, implode("\r\n", array_merge([self::HEADER], $rows))."\r\n");
 
-        return app(TqcImportService::class)->import($path, $fileName, $admin);
+        $import = app(TqcImportService::class)->import($path, $fileName, $admin);
+        app(TqcCalendarSyncService::class)->sync();
+
+        return $import;
     }
 
     private function importedInspection(User $admin): TqcInspection
@@ -540,6 +548,7 @@ class TqcResourcesTest extends TestCase
         ])."\r\n");
 
         app(TqcImportService::class)->import($path, 'view.csv', $admin);
+        app(TqcCalendarSyncService::class)->sync();
 
         return TqcDailyCheck::query()->sole();
     }

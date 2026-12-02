@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Models\Concerns\LogsMasterActivity;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class TqcInspection extends Model
 {
@@ -17,6 +19,7 @@ class TqcInspection extends Model
         'time_start',
         'cell_id',
         'purchase_order_id',
+        'article_id',
         'seq',
         'category',
     ];
@@ -44,9 +47,38 @@ class TqcInspection extends Model
         return $this->belongsTo(PurchaseOrder::class);
     }
 
+    public function article(): BelongsTo
+    {
+        return $this->belongsTo(Article::class);
+    }
+
     public function defects(): HasMany
     {
         return $this->hasMany(TqcDefect::class);
+    }
+
+    /**
+     * Batasi pemeriksaan TQC ke model RQC. Artikel menjadi kunci utama;
+     * PO dipakai sebagai fallback untuk data lama yang belum punya artikel.
+     */
+    public function scopeForModel(Builder $query, int $modelId): Builder
+    {
+        return $query->where(function (Builder $query) use ($modelId): void {
+            $query->whereIn(
+                'tqc_inspections.article_id',
+                DB::table('article_model')
+                    ->where('model_id', $modelId)
+                    ->select('article_id'),
+            )->orWhere(function (Builder $query) use ($modelId): void {
+                $query->whereNull('tqc_inspections.article_id')
+                    ->whereIn(
+                        'tqc_inspections.purchase_order_id',
+                        PurchaseOrder::query()
+                            ->where('model_id', $modelId)
+                            ->select('id'),
+                    );
+            });
+        });
     }
 
     /**

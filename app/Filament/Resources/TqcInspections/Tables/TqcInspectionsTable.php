@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TqcInspections\Tables;
 
 use App\Filament\Resources\TqcInspections\Schemas\TqcDefectForm;
+use App\Models\Article;
 use App\Models\Cell;
 use App\Models\Model as ProductionModel;
 use App\Models\PurchaseOrder;
@@ -43,19 +44,31 @@ class TqcInspectionsTable
                 TextColumn::make('source_cell')
                     ->label('Cell')
                     ->description(fn (TqcDefect $record): ?string => $record->source_building ?: null)
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
+                        'cells.name',
+                        'like',
+                        "%{$search}%",
+                    ))
                     ->sortable(),
                 TextColumn::make('source_model')
-                    ->label('Model')
+                    ->label('Model RQC')
                     ->description(fn (TqcDefect $record): ?string => $record->source_article ?: null)
                     ->placeholder('-')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
+                        fn (Builder $query) => $query
+                            ->where('assigned_models.name', 'like', "%{$search}%")
+                            ->orWhere('po_models.name', 'like', "%{$search}%"),
+                    ))
                     ->sortable(),
                 TextColumn::make('source_po')
                     ->label('PO')
                     ->description(fn (TqcDefect $record): string => trim('Seq '.$record->source_seq.' · '.($record->source_category ?? ''), ' ·'))
                     ->fontFamily('mono')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
+                        'purchase_orders.po_number',
+                        'like',
+                        "%{$search}%",
+                    ))
                     ->sortable(),
                 TextColumn::make('defect_name')
                     ->label('Nama defect')
@@ -82,8 +95,13 @@ class TqcInspectionsTable
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('source_article')
-                    ->label('Article')
+                    ->label('Artikel')
                     ->placeholder('-')
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(
+                        fn (Builder $query) => $query
+                            ->where('articles.code', 'like', "%{$search}%")
+                            ->orWhere('purchase_orders.article', 'like', "%{$search}%"),
+                    ))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('source_seq')
                     ->label('Seq')
@@ -110,10 +128,21 @@ class TqcInspectionsTable
                     ->query(fn (Builder $query, array $data): Builder => $query
                         ->when($data['value'] ?? null, fn (Builder $q, $cellId): Builder => $q->where('tqc_inspections.cell_id', $cellId))),
                 SelectFilter::make('model_id')
-                    ->label('Model')
+                    ->label('Model RQC')
                     ->options(fn (): array => ProductionModel::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['value'] ?? null, fn (Builder $q, $modelId): Builder => $q->where('purchase_orders.model_id', $modelId))),
+                        ->when($data['value'] ?? null, fn (Builder $q, $modelId): Builder => $q->where(function (Builder $q) use ($modelId): void {
+                            $q->where('article_model.model_id', $modelId)
+                                ->orWhere(function (Builder $q) use ($modelId): void {
+                                    $q->whereNull('tqc_inspections.article_id')
+                                        ->where('purchase_orders.model_id', $modelId);
+                                });
+                        }))),
+                SelectFilter::make('article_id')
+                    ->label('Artikel')
+                    ->options(fn (): array => Article::query()->orderBy('code')->pluck('code', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when($data['value'] ?? null, fn (Builder $q, $articleId): Builder => $q->where('tqc_inspections.article_id', $articleId))),
                 SelectFilter::make('category')
                     ->label('Kategori')
                     ->options(fn (): array => TqcInspection::query()
@@ -204,6 +233,12 @@ class TqcInspectionsTable
                     return;
                 }
 
+                $purchaseOrder = PurchaseOrder::query()->find($data['purchase_order_id'], ['id', 'article_id']);
+                $poChanged = (int) $inspection->purchase_order_id !== (int) $data['purchase_order_id'];
+                $articleId = $poChanged || $inspection->article_id === null
+                    ? $purchaseOrder?->article_id
+                    : $inspection->article_id;
+
                 $duplicate = TqcInspection::query()
                     ->whereKeyNot($inspection->getKey())
                     ->whereDate('inspected_date', $data['inspected_date'])
@@ -211,12 +246,17 @@ class TqcInspectionsTable
                     ->where('cell_id', $data['cell_id'])
                     ->where('purchase_order_id', $data['purchase_order_id'])
                     ->where('seq', $data['seq'])
+                    ->when(
+                        $articleId === null,
+                        fn (Builder $query) => $query->whereNull('article_id'),
+                        fn (Builder $query) => $query->where('article_id', $articleId),
+                    )
                     ->exists();
 
                 if ($duplicate) {
                     Notification::make()
                         ->title('Pemeriksaan sudah ada')
-                        ->body('Kombinasi tanggal, jam, cell, PO, dan seq ini sudah dipakai.')
+                        ->body('Kombinasi tanggal, jam, cell, PO, artikel, dan seq ini sudah dipakai.')
                         ->danger()
                         ->send();
 
@@ -228,6 +268,7 @@ class TqcInspectionsTable
                     'time_start' => $data['time_start'],
                     'cell_id' => $data['cell_id'],
                     'purchase_order_id' => $data['purchase_order_id'],
+                    'article_id' => $articleId,
                     'seq' => $data['seq'],
                     'category' => $data['category'],
                 ]);

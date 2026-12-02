@@ -12,7 +12,7 @@ use Filament\Tables\Table;
 
 class TqcImportsTable
 {
-    private const DELETE_DESCRIPTION = 'Pemeriksaan TQC, defect, dan baris kalender produksi yang dibuat unggahan ini ikut dihapus. Baris kalender manual tidak dihapus.';
+    private const DELETE_DESCRIPTION = 'Pemeriksaan TQC dan defect unggahan ini ikut dihapus. Baris kalender file yang tidak lagi dipakai pemeriksaan lain ikut dibersihkan; baris kalender manual tetap.';
 
     public static function configure(Table $table): Table
     {

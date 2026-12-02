@@ -83,10 +83,7 @@ class TqcDailyCheck extends Model
             ->where('inspected_date', $this->checkDateString())
             ->when(
                 $this->model_id !== null,
-                fn (Builder $query) => $query->whereHas(
-                    'purchaseOrder',
-                    fn (Builder $order) => $order->where('model_id', $this->model_id),
-                ),
+                fn (Builder $query) => $query->forModel((int) $this->model_id),
             );
     }
 
@@ -107,8 +104,8 @@ class TqcDailyCheck extends Model
             ->when(
                 $this->model_id !== null,
                 fn (Builder $query) => $query->whereHas(
-                    'inspection.purchaseOrder',
-                    fn (Builder $order) => $order->where('model_id', $this->model_id),
+                    'inspection',
+                    fn (Builder $inspection) => $inspection->forModel((int) $this->model_id),
                 ),
             );
     }

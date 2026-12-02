@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tqc;
 
+use App\Models\Article;
 use App\Models\Cell;
 use App\Models\Model;
 use App\Models\PurchaseOrder;
@@ -10,6 +11,7 @@ use App\Models\TqcDefect;
 use App\Models\TqcImport;
 use App\Models\TqcInspection;
 use App\Models\User;
+use App\Services\TqcCalendarSyncService;
 use App\Services\TqcImportService;
 use App\Support\Tqc\TqcCsvParser;
 use App\Support\Tqc\TqcParseException;
@@ -66,8 +68,8 @@ class TqcImportTest extends TestCase
     {
         $path = $this->csv([
             self::HEADER,
-            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960',
-            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,HEEL HEIGHT,,,ID9474,,D002,3,960',
+            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,KZ8978,,D001,2,960',
+            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,HEEL HEIGHT,,,KZ8978,,D002,3,960',
         ]);
 
         $import = $this->service->import($path, 'tqc-januari.csv', $this->admin());
@@ -79,14 +81,20 @@ class TqcImportTest extends TestCase
         $this->assertSame(0, $import->rows_failed);
         $this->assertNotNull($import->imported_at);
 
-        $inspection = TqcInspection::query()->with('defects')->sole();
+        $inspection = TqcInspection::query()->with(['defects', 'article'])->sole();
         $this->assertSame('2026-01-02', $inspection->inspected_date->toDateString());
         $this->assertSame('07:00:00', $inspection->time_start);
         $this->assertSame('Assembly', $inspection->category);
+        $this->assertSame('KZ8978', $inspection->article?->code);
         $this->assertCount(2, $inspection->defects);
         $this->assertSame(5, (int) $inspection->defects->sum('qty'));
         $this->assertSame('D001', $inspection->defects->firstWhere('defect_name', 'LINE UP')->defect_code);
         $this->assertSame(TqcDefect::ORIGIN_IMPORT, $inspection->defects->first()->origin);
+
+        // Impor tidak membuat kalender; kalender dibuat lewat sinkronisasi.
+        $this->assertSame(0, TqcDailyCheck::query()->count());
+
+        app(TqcCalendarSyncService::class)->sync();
 
         $check = TqcDailyCheck::query()->sole();
         $this->assertSame('2026-01-02', $check->check_date->toDateString());
@@ -184,9 +192,16 @@ class TqcImportTest extends TestCase
         $this->assertSame('ART-9', $order->article);
         $this->assertSame('Indonesia', $order->destination);
 
-        $inspection = TqcInspection::query()->sole();
+        $inspection = TqcInspection::query()->with('article')->sole();
         $this->assertSame($cell->id, $inspection->cell_id);
         $this->assertSame($order->id, $inspection->purchase_order_id);
+        $this->assertSame('ART-9', $inspection->article?->code);
+
+        // Artikel belum dipetakan: kalender belum dibuat.
+        $this->assertSame(0, TqcDailyCheck::query()->count());
+
+        $model->articles()->attach($inspection->article_id);
+        app(TqcCalendarSyncService::class)->sync();
 
         $this->assertSame(1, TqcDailyCheck::query()->where('cell_id', $cell->id)->where('model_id', $model->id)->count());
     }
@@ -201,7 +216,7 @@ class TqcImportTest extends TestCase
 
         $preview = $this->service->preview($path);
 
-        $this->assertSame(['cells' => 1, 'models' => 1, 'orders' => 1], $preview['new']);
+        $this->assertSame(['cells' => 1, 'models' => 1, 'orders' => 1, 'articles' => 0], $preview['new']);
         $this->assertSame(0, Cell::query()->where('name', 'F9-9')->count());
         $this->assertSame(0, Model::query()->where('name', 'MODEL BARU')->count());
     }
@@ -235,8 +250,10 @@ class TqcImportTest extends TestCase
 
         $this->service->import($this->csv([
             self::HEADER,
-            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,ID9474,,D001,2,960',
+            '02 Januari 2026,07:00,08:00,F1-1,902069753,1,Assembly,APPEARANCE,LINE UP,,,KZ8978,,D001,2,960',
         ]), 'manual.csv', $this->admin());
+
+        app(TqcCalendarSyncService::class)->sync();
 
         $manual->refresh();
 
@@ -336,8 +353,14 @@ class TqcImportTest extends TestCase
         $this->assertSame('Factory 1', $inspection->cell->factory);
         $this->assertSame('903397258', $inspection->purchaseOrder->po_number);
         $this->assertSame('DURAMO SL2 M', $inspection->purchaseOrder->model->name);
+        $this->assertSame('IH8218', $inspection->article?->code);
         $this->assertSame('Midsole to Upper', $inspection->defects->sole()->defect_name);
         $this->assertSame(1, (int) $inspection->defects->sum('qty'));
+
+        $this->assertSame(0, TqcDailyCheck::query()->count());
+
+        $inspection->article->models()->attach($inspection->purchaseOrder->model_id);
+        app(TqcCalendarSyncService::class)->sync();
 
         $this->assertSame(1, TqcDailyCheck::query()->count());
     }
@@ -456,6 +479,15 @@ class TqcImportTest extends TestCase
         $this->assertSame(3, TqcDefect::query()->count());
         $this->assertSame(4, (int) TqcDefect::query()->sum('qty'));
         $this->assertNull(TqcDefect::query()->where('defect_name', 'Midsole to Upper')->value('defect_code'));
+
+        $this->assertSame(0, TqcDailyCheck::query()->count());
+
+        $article = Article::query()->where('code', 'IH8218')->sole();
+        $model = Model::query()->where('name', 'DURAMO SL2 M')->sole();
+        $article->models()->attach($model->id);
+
+        app(TqcCalendarSyncService::class)->sync();
+
         $this->assertSame(1, TqcDailyCheck::query()->count());
     }
 

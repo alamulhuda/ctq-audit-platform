@@ -637,8 +637,15 @@ class AuditDashboardService
                         ->select('cell_id')
                         ->union(
                             DB::table('tqc_inspections')
-                                ->join('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
-                                ->where('purchase_orders.model_id', $filters->modelId)
+                                ->leftJoin('article_model', 'article_model.article_id', '=', 'tqc_inspections.article_id')
+                                ->leftJoin('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
+                                ->where(function ($query) use ($filters): void {
+                                    $query->where('article_model.model_id', $filters->modelId)
+                                        ->orWhere(function ($query) use ($filters): void {
+                                            $query->whereNull('tqc_inspections.article_id')
+                                                ->where('purchase_orders.model_id', $filters->modelId);
+                                        });
+                                })
                                 ->select('tqc_inspections.cell_id'),
                         ),
                 );

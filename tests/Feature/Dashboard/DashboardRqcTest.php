@@ -3,6 +3,7 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Models\Area;
+use App\Models\Article;
 use App\Models\Cell;
 use App\Models\CtqType;
 use App\Models\Model as ProductionModel;
@@ -567,6 +568,51 @@ class DashboardRqcTest extends TestCase
                 ->where(
                     'filterOptions.cells',
                     fn ($cells) => collect($cells)->pluck('name')->all() === ['F1-1', 'F2-1'],
+                )
+            );
+    }
+
+    public function test_cell_filter_options_include_cells_from_article_mapped_tqc(): void
+    {
+        // Model dashboard: Galaxy. TQC diimpor di bawah PO Duramo, tetapi
+        // artikelnya dipetakan ke Galaxy.
+        $article = Article::query()->create(['code' => 'MAP-1']);
+        ProductionModel::query()->findOrFail($this->purchaseOrder->model_id)
+            ->articles()
+            ->attach($article);
+
+        $duramoOrder = PurchaseOrder::query()->where('po_number', 'MTF-0046039874')->firstOrFail();
+        $tqcCell = Cell::query()->where('name', 'F2-2')->firstOrFail();
+
+        $importId = DB::table('tqc_imports')->insertGetId([
+            'user_id' => User::factory()->create()->id,
+            'file_name' => 'tqc-map.csv',
+            'status' => 'completed',
+            'rows_read' => 1,
+            'imported_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tqc_inspections')->insert([
+            'tqc_import_id' => $importId,
+            'inspected_date' => '2026-11-02',
+            'time_start' => '08:00:00',
+            'cell_id' => $tqcCell->id,
+            'purchase_order_id' => $duramoOrder->id,
+            'article_id' => $article->id,
+            'seq' => 1,
+            'category' => 'Assembly',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?model_id='.$this->purchaseOrder->model_id)
+            ->assertInertia(fn ($page) => $page
+                ->where(
+                    'filterOptions.cells',
+                    fn ($cells) => collect($cells)->pluck('name')->all() === ['F2-2'],
                 )
             );
     }

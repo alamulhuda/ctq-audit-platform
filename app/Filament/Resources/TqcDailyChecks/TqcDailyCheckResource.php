@@ -19,9 +19,9 @@ use Illuminate\Database\Eloquent\Model as EloquentModel;
 /**
  * Kalender produksi TQC: penyebut per cell per tanggal (target/jam x jam kerja).
  *
- * Baris dibuat otomatis oleh impor untuk tanggal yang punya baris defect.
- * Tidak ada input manual hari; admin hanya mengoreksi target/jam kerja atau
- * menghapus baris yang bukan hari produksi.
+ * Baris dibuat lewat tombol Sinkronkan dari pemeriksaan TQC yang artikelnya
+ * sudah dipetakan ke model. Impor TQC tidak mengubah kalender. Admin hanya
+ * mengoreksi target/jam kerja atau menghapus baris yang bukan hari produksi.
  */
 class TqcDailyCheckResource extends Resource
 {

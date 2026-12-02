@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -102,12 +101,13 @@ class TqcImport extends Model
     private function calendarTargets(): array
     {
         return $this->inspections()
-            ->join('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
-            ->whereNotNull('purchase_orders.model_id')
+            ->leftJoin('article_model', 'article_model.article_id', '=', 'tqc_inspections.article_id')
+            ->leftJoin('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
+            ->whereRaw('COALESCE(article_model.model_id, purchase_orders.model_id) IS NOT NULL')
             ->get([
                 'tqc_inspections.inspected_date',
                 'tqc_inspections.cell_id',
-                'purchase_orders.model_id',
+                DB::raw('COALESCE(article_model.model_id, purchase_orders.model_id) as model_id'),
             ])
             ->map(fn (TqcInspection $inspection): array => [
                 'date' => $inspection->inspected_date->toDateString(),
@@ -130,10 +130,7 @@ class TqcImport extends Model
             $stillInspected = TqcInspection::query()
                 ->whereDate('inspected_date', $target['date'])
                 ->where('cell_id', $target['cell_id'])
-                ->whereHas(
-                    'purchaseOrder',
-                    fn (Builder $query): Builder => $query->where('model_id', $target['model_id']),
-                )
+                ->forModel($target['model_id'])
                 ->exists();
 
             if ($stillInspected) {

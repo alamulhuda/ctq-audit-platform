@@ -105,6 +105,17 @@
                     </tbody>
                 </table>
             </div>
+
+            <p class="tqc-p">
+                Kalender produksi TQC <span class="strong">tidak diubah otomatis</span>.
+                @if (! empty($result['unmapped_articles']))
+                    Artikel yang belum dipetakan: <span class="strong">{{ implode(', ', $result['unmapped_articles']) }}</span>.
+                @endif
+                @if (! empty($result['pending_calendar']))
+                    <span class="strong">{{ $result['pending_calendar'] }}</span> kombinasi tanggal/cell/model belum masuk kalender.
+                @endif
+                Sinkronkan kalender dari menu <span class="strong">Kalender Produksi TQC</span> setelah artikel dipetakan ke model.
+            </p>
         </div>
     @endif
 
@@ -195,7 +206,24 @@
                 &nbsp; Cell baru: <span class="strong">{{ $preview['new']['cells'] }}</span>
                 &nbsp; PO baru: <span class="strong">{{ $preview['new']['orders'] }}</span>
                 &nbsp; Model baru: <span class="strong">{{ $preview['new']['models'] }}</span>
+                &nbsp; Artikel baru: <span class="strong">{{ $preview['new']['articles'] ?? 0 }}</span>
             </p>
+
+            @if (! empty($preview['unmapped_articles']))
+                <p class="tqc-p">
+                    <span class="tqc-chip">Artikel belum dipetakan ke model: {{ implode(', ', $preview['unmapped_articles']) }}</span>
+                    Data TQC tetap diimpor, tetapi baru muncul di dashboard setelah artikel dipetakan dan kalender disinkronkan.
+                </p>
+            @endif
+
+            @if (! empty($preview['warnings']))
+                <p class="tqc-p">
+                    <span class="tqc-chip">Peringatan: {{ $preview['warnings'][0]['reason'] }}</span>
+                    @if (count($preview['warnings']) > 1)
+                        dan {{ count($preview['warnings']) - 1 }} peringatan lain.
+                    @endif
+                </p>
+            @endif
         </div>
 
         <div class="tqc-section">

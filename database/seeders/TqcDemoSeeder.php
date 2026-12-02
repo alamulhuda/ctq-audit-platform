@@ -10,6 +10,7 @@ use App\Models\TqcDefect;
 use App\Models\TqcImport;
 use App\Models\TqcInspection;
 use App\Models\User;
+use App\Services\TqcCalendarSyncService;
 use App\Services\TqcImportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -64,6 +65,12 @@ class TqcDemoSeeder extends Seeder
 
         $galaxy = PurchaseOrder::query()->where('po_number', '902069753')->with('model')->firstOrFail();
         $duramo = PurchaseOrder::query()->where('po_number', 'MTF-0046039874')->with('model')->firstOrFail();
+
+        foreach ([$galaxy, $duramo] as $order) {
+            if ($order->article_id !== null && $order->model !== null) {
+                $order->model->articles()->syncWithoutDetaching([$order->article_id]);
+            }
+        }
 
         $today = CarbonImmutable::today();
         $lastMonth = $today->subMonthNoOverflow()->startOfMonth();
@@ -132,6 +139,8 @@ class TqcDemoSeeder extends Seeder
                 );
             }
         }
+
+        app(TqcCalendarSyncService::class)->sync();
 
         $this->command?->info(sprintf(
             'Demo TQC: %d unggahan, %d pemeriksaan, %d defect, %d hari produksi.',

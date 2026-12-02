@@ -36,7 +36,7 @@ a{color:inherit;text-decoration:underline dotted}
 <div id="app"></div>
 </main>
 <script>
-const R={user:'users',model:'models',area:'areas',cell:'cells',ctq_type:'ctq_types',model_process:'model_processes',process_defect:'process_defects',purchase_order:'purchase_orders',rqc_inspection:'rqc_inspections',rqc_item:'rqc_items',tqc_import:'tqc_imports',tqc_inspection:'tqc_inspections'};
+const R={user:'users',model:'models',area:'areas',cell:'cells',ctq_type:'ctq_types',model_process:'model_processes',process_defect:'process_defects',article:'articles',purchase_order:'purchase_orders',rqc_inspection:'rqc_inspections',rqc_item:'rqc_items',tqc_import:'tqc_imports',tqc_inspection:'tqc_inspections'};
 const G=[
 ['Master dan setup','dikelola di Filament',[
 ['users',[['id','bigint','PK'],['nik','string','UK'],['name','string'],['email','string','','untuk login'],['password','string'],['role','string','','roving, admin, atau auditor'],['is_active','bool']]],
@@ -44,7 +44,9 @@ const G=[
 ['areas',[['id','bigint','PK'],['name','string','UK']]],
 ['cells',[['id','bigint','PK'],['name','string','','unik bersama factory'],['factory','string','','boleh kosong']]],
 ['ctq_types',[['id','bigint','PK'],['name','string','UK']]],
-['purchase_orders',[['id','bigint','PK'],['po_number','string','UK','tanpa nol di depan'],['pwi_no','string','','asumsi satu per PO'],['model_id','bigint','FK'],['article','string'],['qty_order','int'],['destination','string','','dari TQC, boleh kosong']]],
+['purchase_orders',[['id','bigint','PK'],['po_number','string','UK','tanpa nol di depan'],['pwi_no','string','','asumsi satu per PO'],['model_id','bigint','FK'],['article_id','bigint','FK, null','artikel master; dipakai RQC dan tampilan'],['article','string','','legacy mirror kode artikel'],['qty_order','int'],['destination','string','','dari TQC, boleh kosong']]],
+['articles',[['id','bigint','PK'],['code','string','UK','kode artikel dari ERP/TQC'],['name','string','','opsional'],['is_active','bool']]],
+['article_model',[['id','bigint','PK'],['article_id','bigint','FK, UK','satu artikel hanya satu model'],['model_id','bigint','FK']]],
 ['model_processes',[['id','bigint','PK'],['model_id','bigint','FK'],['area_id','bigint','FK'],['name','string','','unik bersama model dan area'],['ctq_type_id','bigint','FK'],['qty_check_default','int','','bawaan 20'],['is_usp','bool','','bawaan false, unique selling point'],['sort_order','int'],['is_active','bool','','nonaktifkan, jangan hapus']]],
 ['process_defects',[['id','bigint','PK'],['model_process_id','bigint','FK'],['name','string','','unik bersama proses'],['sort_order','int'],['is_active','bool','','nonaktifkan, jangan hapus']]],
 ['settings',[['key','string','PK'],['value','json','','parameter domain: bobot master, sampel RQC, jam TQC']]],
@@ -57,7 +59,7 @@ const G=[
 ]],
 ['TQC','impor file xls dari ERP',[
 ['tqc_imports',[['id','bigint','PK'],['user_id','bigint','FK','pengunggah'],['file_name','string'],['rows_read','int'],['status','string'],['imported_at','datetime']]],
-['tqc_inspections',[['id','bigint','PK'],['tqc_import_id','bigint','FK','null untuk input manual'],['inspected_date','date','','unik bersama jam, cell, PO, seq, PWI'],['time_start','time'],['time_end','time'],['cell_id','bigint','FK'],['purchase_order_id','bigint','FK'],['seq','int'],['category','string','','contoh Assembly']]],
+['tqc_inspections',[['id','bigint','PK'],['tqc_import_id','bigint','FK','null untuk input manual'],['inspected_date','date','','unik bersama jam, cell, PO, artikel, seq'],['time_start','time'],['time_end','time'],['cell_id','bigint','FK'],['purchase_order_id','bigint','FK'],['article_id','bigint','FK, null','penentu model dashboard'],['seq','int'],['category','string','','contoh Assembly']]],
 ['tqc_defects',[['id','bigint','PK'],['tqc_inspection_id','bigint','FK','unik bersama defect name'],['defect_name','string'],['defect_code','string','','kolom tanpa judul'],['qty','int'],['origin','string','','import atau manual']]],
 ['tqc_daily_checks',[['id','bigint','PK'],['check_date','date','','unik bersama cell dan model'],['cell_id','bigint','FK'],['model_id','bigint','FK'],['target_per_hour','int','','bawaan 120'],['hours','int','','bawaan 8'],['qty_check','int','','target_per_hour x hours, bawaan 960'],['origin','string','','file atau manual']]]
 ]]
