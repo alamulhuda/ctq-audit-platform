@@ -111,17 +111,6 @@ function applyCell(event) {
     navigate({ cell_id: value === '' ? null : Number(value) });
 }
 
-function applyPeriod(event) {
-    navigate({ period: event.target.value || 'auto' });
-}
-
-const resolvedPeriodLabel = computed(
-    () =>
-        props.options.periods?.find(
-            (period) => period.value === props.filters.resolved_period,
-        )?.label ?? '',
-);
-
 function applyCheckingTime(event) {
     const value = event.target.value;
 
@@ -225,29 +214,6 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutside));
                 </button>
             </div>
         </div>
-
-        <select
-            :value="filters.period ?? 'auto'"
-            aria-label="Periode tampilan"
-            title="Periode tampilan"
-            class="min-w-[128px] rounded-md border border-slate-300 bg-white px-2 py-1 text-sm font-semibold text-slate-700 shadow-sm"
-            @change="applyPeriod"
-        >
-            <option
-                v-for="period in options.periods ?? []"
-                :key="period.value"
-                :value="period.value"
-            >
-                {{ period.label }}
-            </option>
-        </select>
-        <span
-            v-if="filters.period === 'auto' && resolvedPeriodLabel"
-            class="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-slate-500"
-            title="Periode hasil mode otomatis"
-        >
-            {{ resolvedPeriodLabel }}
-        </span>
 
         <select
             v-if="showCell"
