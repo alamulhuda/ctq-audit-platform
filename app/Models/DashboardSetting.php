@@ -12,13 +12,22 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DashboardSetting extends Model
 {
+    /**
+     * Minggu laporan dikunci Senin-Jumat (docs/decisions/0001).
+     *
+     * @var array<int, int>
+     */
+    public const WEEK_DAYS = [1, 2, 3, 4, 5];
+
+    /**
+     * Rentang cadangan saat belum ada data RQC/TQC sama sekali.
+     */
+    public const FALLBACK_RANGE_DAYS = 30;
+
     protected $fillable = [
-        'default_range_days',
         'max_range_days',
-        'default_period',
         'daily_defect_threshold',
         'weekly_defect_threshold',
-        'week_days',
         'top_defect_limit',
         'findings_limit',
         'summary_widgets',
@@ -28,11 +37,9 @@ class DashboardSetting extends Model
     protected function casts(): array
     {
         return [
-            'default_range_days' => 'integer',
             'max_range_days' => 'integer',
             'daily_defect_threshold' => 'float',
             'weekly_defect_threshold' => 'float',
-            'week_days' => 'array',
             'top_defect_limit' => 'integer',
             'findings_limit' => 'integer',
             'summary_widgets' => 'array',
@@ -46,12 +53,9 @@ class DashboardSetting extends Model
     public static function defaults(): array
     {
         return [
-            'default_range_days' => 30,
             'max_range_days' => 0,
-            'default_period' => 'auto',
             'daily_defect_threshold' => 20,
             'weekly_defect_threshold' => 5,
-            'week_days' => [1, 2, 3, 4, 5],
             'top_defect_limit' => 10,
             'findings_limit' => 20,
             'summary_widgets' => DashboardWidgets::defaults('summary'),

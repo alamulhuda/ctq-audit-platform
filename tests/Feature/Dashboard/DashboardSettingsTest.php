@@ -45,12 +45,9 @@ class DashboardSettingsTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-15 10:00:00'));
 
         DashboardSetting::query()->firstOrFail()->update([
-            'default_range_days' => 7,
             'max_range_days' => 30,
-            'default_period' => 'weekly',
             'daily_defect_threshold' => 35,
             'weekly_defect_threshold' => 3,
-            'week_days' => [1, 2, 3, 4, 5, 6],
             'top_defect_limit' => 1,
             'findings_limit' => 1,
             'summary_widgets' => ['stats', 'trend'],
@@ -66,7 +63,7 @@ class DashboardSettingsTest extends TestCase
         ]);
 
         $this->actingAs(User::factory()->auditor()->create())
-            ->get('/dashboard')
+            ->get('/dashboard?period=weekly')
             ->assertInertia(fn ($page) => $page
                 ->where('filters.date_from', '2026-11-09')
                 ->where('filters.date_to', '2026-11-15')
@@ -117,26 +114,17 @@ class DashboardSettingsTest extends TestCase
 
         $page->fillForm([
             'max_range_days' => 45,
-            'default_period' => 'monthly',
             'daily_defect_threshold' => 18,
             'weekly_defect_threshold' => 4,
-            'week_days' => [1, 2, 3, 4, 5],
             'top_defect_limit' => 5,
             'findings_limit' => 12,
-            'summary_widgets' => [
-                ['key' => 'daily_pass_rate', 'visible' => true],
-                ['key' => 'weekly_defect_rate', 'visible' => false],
-            ],
-            'rqc_widgets' => [
-                ['key' => 'immediate_action', 'visible' => true],
-                ['key' => 'consistency', 'visible' => true],
-            ],
+            'summary_widgets' => ['daily_pass_rate'],
+            'rqc_widgets' => ['immediate_action', 'consistency'],
         ])->call('save');
 
         $settings = DashboardSetting::query()->firstOrFail();
 
         $this->assertSame(45, $settings->max_range_days);
-        $this->assertSame('monthly', $settings->default_period);
         $this->assertSame(18.0, $settings->daily_defect_threshold);
         $this->assertSame(['daily_pass_rate'], $settings->summary_widgets);
         $this->assertSame(['immediate_action', 'consistency'], $settings->rqc_widgets);
@@ -148,10 +136,8 @@ class DashboardSettingsTest extends TestCase
 
         DashboardSetting::query()->firstOrFail()->update([
             'max_range_days' => 90,
-            'default_period' => 'weekly',
             'daily_defect_threshold' => 35,
             'weekly_defect_threshold' => 3,
-            'week_days' => [1, 2, 3, 4, 5, 6],
             'top_defect_limit' => 1,
             'findings_limit' => 1,
             'summary_widgets' => ['weekly_defect_rate'],
@@ -168,12 +154,9 @@ class DashboardSettingsTest extends TestCase
 
         $settings = DashboardSetting::query()->firstOrFail();
 
-        $this->assertSame(30, $settings->default_range_days);
         $this->assertSame(0, $settings->max_range_days);
-        $this->assertSame('auto', $settings->default_period);
         $this->assertSame(20.0, $settings->daily_defect_threshold);
         $this->assertSame(5.0, $settings->weekly_defect_threshold);
-        $this->assertSame([1, 2, 3, 4, 5], $settings->week_days);
         $this->assertSame(10, $settings->top_defect_limit);
         $this->assertSame(20, $settings->findings_limit);
         $this->assertSame(DashboardSetting::defaults()['summary_widgets'], $settings->summary_widgets);
@@ -295,30 +278,6 @@ class DashboardSettingsTest extends TestCase
                 ->where('rqcAreas.0.name', 'Assembly')
                 ->has('rqcAreas.0.top_processes', 1)
                 ->where('rqcAreas.0.top_processes.0.name', $this->assemblyProcessName())
-            );
-    }
-
-    public function test_saturday_is_still_excluded_when_week_days_include_it(): void
-    {
-        $this->seed(MasterSeeder::class);
-
-        DashboardSetting::query()->firstOrFail()->update([
-            'week_days' => [1, 2, 3, 4, 5, 6],
-        ]);
-
-        $this->createSession('2026-11-07', User::factory()->assignedToAllModels()->create(), [
-            'LINE UP' => 1,
-        ]);
-
-        $this->actingAs(User::factory()->auditor()->create())
-            ->get('/dashboard?'.http_build_query([
-                'date_from' => '2026-11-02',
-                'date_to' => '2026-11-08',
-                'period' => 'weekly',
-            ]))
-            ->assertInertia(fn ($page) => $page
-                ->where('rqc.sessions', 0)
-                ->where('rqc.sample', 0)
             );
     }
 

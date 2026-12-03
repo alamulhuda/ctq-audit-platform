@@ -3,14 +3,10 @@
 namespace App\Filament\Pages;
 
 use App\Models\DashboardSetting;
-use App\Support\DashboardFilters;
 use App\Support\DashboardWidgets;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
@@ -76,7 +72,7 @@ class ManageDashboardSettings extends Page
                 ->color('gray')
                 ->requiresConfirmation()
                 ->modalHeading('Kembalikan pengaturan ke bawaan?')
-                ->modalDescription('Nilai di formulir akan diganti dengan bawaan, termasuk urutan dan visibilitas widget. Klik Simpan pengaturan untuk menerapkan.')
+                ->modalDescription('Nilai di formulir akan diganti dengan bawaan, termasuk visibilitas widget. Klik Simpan pengaturan untuk menerapkan.')
                 ->modalSubmitActionLabel('Muat bawaan')
                 ->action(function (): void {
                     $this->form->fill($this->formState(new DashboardSetting(DashboardSetting::defaults())));
@@ -95,9 +91,9 @@ class ManageDashboardSettings extends Page
         return $schema
             ->statePath('data')
             ->components([
-                Section::make('Rentang dan periode')
-                    ->icon(Heroicon::OutlinedCalendarDays)
-                    ->description('Periode bawaan dashboard auditor. Rentang tanggalnya otomatis memakai seluruh data yang tersedia, lalu dipotong oleh batas grafik.')
+                Section::make('Skala grafik')
+                    ->icon(Heroicon::OutlinedChartBar)
+                    ->description('Batas sumbu X chart garis/batang. Donut dan ringkasan tetap memakai seluruh rentang filter.')
                     ->schema([
                         TextInput::make('max_range_days')
                             ->label('Batas maksimum grafik (hari)')
@@ -105,14 +101,8 @@ class ManageDashboardSettings extends Page
                             ->minValue(0)
                             ->maxValue(3650)
                             ->required()
-                            ->helperText('0 = semua tanggal. Hanya memotong sumbu X chart garis/batang; donut dan ringkasan tetap memakai seluruh rentang filter.'),
-                        Select::make('default_period')
-                            ->label('Tampilan bawaan')
-                            ->options(DashboardFilters::PERIODS)
-                            ->helperText('Otomatis memilih harian, mingguan, atau bulanan sesuai panjang rentang.')
-                            ->required(),
-                    ])
-                    ->columns(2),
+                            ->helperText('0 = semua tanggal. Hanya memotong sumbu X chart garis/batang; donut dan ringkasan tidak terpengaruh.'),
+                    ]),
                 Section::make('Ambang defect')
                     ->icon(Heroicon::OutlinedExclamationTriangle)
                     ->description('Garis batas pada grafik dan warna peringatan. Nilai dalam persen.')
@@ -133,21 +123,9 @@ class ManageDashboardSettings extends Page
                             ->step(0.1)
                             ->required()
                             ->suffix('%'),
-                        CheckboxList::make('week_days')
-                            ->label('Hari kerja untuk mode mingguan')
-                            ->options([
-                                1 => 'Senin',
-                                2 => 'Selasa',
-                                3 => 'Rabu',
-                                4 => 'Kamis',
-                                5 => 'Jumat',
-                            ])
-                            ->columns(5)
-                            ->required()
-                            ->helperText('Minggu laporan dikunci Senin-Jumat; data Sabtu/Minggu diabaikan dari agregasi mingguan.'),
                     ])
                     ->columns(2),
-                Section::make('Daftar dan temuan')
+                Section::make('Batas baris')
                     ->icon(Heroicon::OutlinedListBullet)
                     ->description('Banyak baris pada panel top defect/proses dan daftar temuan Immediate Action.')
                     ->schema([
@@ -167,45 +145,25 @@ class ManageDashboardSettings extends Page
                     ->columns(2),
                 Section::make('Widget Ringkasan')
                     ->icon(Heroicon::OutlinedSquares2x2)
-                    ->description('Nyalakan atau matikan panel di /dashboard. Urutan mengikuti layout tetap.')
+                    ->description('Panel yang ditampilkan di /dashboard. Urutan mengikuti layout tetap.')
                     ->collapsible()
                     ->schema([
-                        Repeater::make('summary_widgets')
-                            ->label('')
-                            ->schema([
-                                Select::make('key')
-                                    ->label('Widget')
-                                    ->options(DashboardWidgets::summary())
-                                    ->required(),
-                                Toggle::make('visible')
-                                    ->label('Tampilkan')
-                                    ->default(true),
-                            ])
+                        CheckboxList::make('summary_widgets')
+                            ->label('Panel yang ditampilkan')
+                            ->options(DashboardWidgets::summary())
                             ->columns(2)
-                            ->addable(false)
-                            ->deletable(false)
-                            ->itemLabel(fn (array $state): ?string => DashboardWidgets::summary()[$state['key'] ?? ''] ?? null),
+                            ->helperText('Panel yang tidak dicentang disembunyikan dari dashboard.'),
                     ]),
                 Section::make('Widget RQC')
                     ->icon(Heroicon::OutlinedClipboardDocumentCheck)
-                    ->description('Nyalakan atau matikan panel di /dashboard/rqc. Urutan mengikuti layout tetap.')
+                    ->description('Panel yang ditampilkan di /dashboard/rqc. Urutan mengikuti layout tetap.')
                     ->collapsible()
                     ->schema([
-                        Repeater::make('rqc_widgets')
-                            ->label('')
-                            ->schema([
-                                Select::make('key')
-                                    ->label('Widget')
-                                    ->options(DashboardWidgets::rqc())
-                                    ->required(),
-                                Toggle::make('visible')
-                                    ->label('Tampilkan')
-                                    ->default(true),
-                            ])
+                        CheckboxList::make('rqc_widgets')
+                            ->label('Panel yang ditampilkan')
+                            ->options(DashboardWidgets::rqc())
                             ->columns(2)
-                            ->addable(false)
-                            ->deletable(false)
-                            ->itemLabel(fn (array $state): ?string => DashboardWidgets::rqc()[$state['key'] ?? ''] ?? null),
+                            ->helperText('Panel yang tidak dicentang disembunyikan dari RQC Inline.'),
                     ]),
             ]);
     }
@@ -216,14 +174,12 @@ class ManageDashboardSettings extends Page
 
         DashboardSetting::stored()->update([
             'max_range_days' => max(0, (int) $data['max_range_days']),
-            'default_period' => $data['default_period'],
             'daily_defect_threshold' => (float) $data['daily_defect_threshold'],
             'weekly_defect_threshold' => (float) $data['weekly_defect_threshold'],
-            'week_days' => array_map('intval', $data['week_days'] ?? []),
             'top_defect_limit' => max(1, (int) $data['top_defect_limit']),
             'findings_limit' => max(1, (int) $data['findings_limit']),
-            'summary_widgets' => $this->visibleKeys($data['summary_widgets'] ?? []),
-            'rqc_widgets' => $this->visibleKeys($data['rqc_widgets'] ?? []),
+            'summary_widgets' => DashboardWidgets::normalize('summary', (array) ($data['summary_widgets'] ?? [])),
+            'rqc_widgets' => DashboardWidgets::normalize('rqc', (array) ($data['rqc_widgets'] ?? [])),
         ]);
 
         Notification::make()
@@ -239,56 +195,12 @@ class ManageDashboardSettings extends Page
     {
         return [
             'max_range_days' => $settings->max_range_days ?? 0,
-            'default_period' => $settings->default_period ?? 'auto',
             'daily_defect_threshold' => $settings->daily_defect_threshold ?? 20,
             'weekly_defect_threshold' => $settings->weekly_defect_threshold ?? 5,
-            'week_days' => $settings->week_days ?? [1, 2, 3, 4, 5],
             'top_defect_limit' => $settings->top_defect_limit ?? 10,
             'findings_limit' => $settings->findings_limit ?? 20,
-            'summary_widgets' => $this->widgetRows($settings->summary_widgets, 'summary'),
-            'rqc_widgets' => $this->widgetRows($settings->rqc_widgets, 'rqc'),
+            'summary_widgets' => DashboardWidgets::normalize('summary', $settings->summary_widgets),
+            'rqc_widgets' => DashboardWidgets::normalize('rqc', $settings->rqc_widgets),
         ];
-    }
-
-    /**
-     * @param  array<int, string>|null  $stored
-     * @return array<int, array{key: string, visible: bool}>
-     */
-    private function widgetRows(?array $stored, string $group): array
-    {
-        $options = DashboardWidgets::options($group);
-        $configured = is_array($stored);
-        $visible = DashboardWidgets::normalize($group, $stored);
-        $order = $visible;
-
-        // Widget yang ditambahkan setelah pengaturan disimpan tetap muncul.
-        foreach (array_keys($options) as $key) {
-            if (! in_array($key, $order, true)) {
-                $order[] = $key;
-            }
-        }
-
-        return collect($order)
-            ->filter(fn (string $key): bool => isset($options[$key]))
-            ->map(fn (string $key): array => [
-                'key' => $key,
-                'visible' => $configured ? in_array($key, $visible, true) : true,
-            ])
-            ->values()
-            ->all();
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $rows
-     * @return array<int, string>
-     */
-    private function visibleKeys(array $rows): array
-    {
-        return collect($rows)
-            ->filter(fn (array $row): bool => (bool) ($row['visible'] ?? false) && filled($row['key'] ?? null))
-            ->pluck('key')
-            ->unique()
-            ->values()
-            ->all();
     }
 }

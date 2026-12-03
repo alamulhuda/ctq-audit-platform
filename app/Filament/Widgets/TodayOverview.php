@@ -55,7 +55,7 @@ class TodayOverview extends StatsOverviewWidget
         $recordedDays = $this->tqcSampleQuery($filters, $monthStart, $today)
             ->distinct()
             ->count('check_date');
-        $workDays = $this->workDaysSoFar($monthStart, $today, $dashboard->week_days);
+        $workDays = $this->workDaysSoFar($monthStart, $today, DashboardSetting::WEEK_DAYS);
         $coverage = $workDays > 0 ? $recordedDays / $workDays : null;
         $trend = $this->sevenDayTrend($filters);
 

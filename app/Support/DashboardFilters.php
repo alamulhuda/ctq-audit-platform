@@ -61,9 +61,6 @@ final class DashboardFilters
 
     public static function fromRequest(Request $request): self
     {
-        $dashboard = DashboardSetting::current();
-        $defaultDays = max(1, $dashboard->default_range_days);
-
         $explicitFrom = self::parseDate($request->query('date_from'));
         $explicitTo = self::parseDate($request->query('date_to'));
         $rangeParam = $request->query('range') === self::RANGE_ALL ? self::RANGE_ALL : null;
@@ -74,13 +71,14 @@ final class DashboardFilters
             || ($rangeParam === null && $explicitFrom === null && $explicitTo === null);
 
         $dateTo = $explicitTo ?? CarbonImmutable::today();
-        $dateFrom = $explicitFrom ?? self::earliestDate() ?? $dateTo->subDays($defaultDays - 1);
+        $dateFrom = $explicitFrom ?? self::earliestDate()
+            ?? $dateTo->subDays(DashboardSetting::FALLBACK_RANGE_DAYS - 1);
 
         if ($dateFrom->greaterThan($dateTo)) {
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
 
-        $period = (string) $request->query('period', $dashboard->default_period);
+        $period = (string) $request->query('period', self::AUTO);
 
         if (! array_key_exists($period, self::PERIODS)) {
             $period = self::AUTO;
@@ -406,30 +404,17 @@ final class DashboardFilters
     /**
      * Index WEEKDAY() MySQL untuk hari kerja (Senin=0 ... Minggu=6).
      *
-     * Minggu laporan dikunci Senin-Jumat (docs/decisions/0001). Nilai Sabtu/
-     * Minggu yang tersimpan pada data lama diabaikan supaya bucket mingguan
-     * dan drilldown tetap sinkron.
+     * Minggu laporan dikunci Senin-Jumat (docs/decisions/0001), sehingga
+     * bucket mingguan dan drilldown selalu sinkron.
      *
      * @return array<int, int>
      */
     public function weekdayIndexes(): array
     {
-        $days = DashboardSetting::current()->week_days;
-
-        if (! is_array($days) || $days === []) {
-            $days = [1, 2, 3, 4, 5];
-        }
-
-        $indexes = collect($days)
-            ->map(fn (mixed $day): int => (int) $day)
-            ->filter(fn (int $day): bool => $day >= 1 && $day <= 5)
-            ->unique()
-            ->sort()
-            ->map(fn (int $day): int => $day - 1)
-            ->values()
-            ->all();
-
-        return $indexes === [] ? [0, 1, 2, 3, 4] : $indexes;
+        return array_map(
+            fn (int $day): int => $day - 1,
+            DashboardSetting::WEEK_DAYS,
+        );
     }
 
     /**

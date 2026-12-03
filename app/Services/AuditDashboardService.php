@@ -803,10 +803,7 @@ class AuditDashboardService
         return [
             'daily_threshold' => max(0.0, (float) $dashboard->daily_defect_threshold) / 100,
             'weekly_threshold' => max(0.0, (float) $dashboard->weekly_defect_threshold) / 100,
-            'default_range_days' => max(1, (int) $dashboard->default_range_days),
             'max_range_days' => max(0, (int) $dashboard->max_range_days),
-            'default_period' => $dashboard->default_period,
-            'week_days' => $this->weekDays(),
             'top_defect_limit' => max(1, (int) $dashboard->top_defect_limit),
             'findings_limit' => max(1, (int) $dashboard->findings_limit),
             'summary_widgets' => $this->widgets($dashboard->summary_widgets, 'summary'),
@@ -823,28 +820,6 @@ class AuditDashboardService
             : $dashboard->weekly_defect_threshold;
 
         return max(0.0, (float) $percent) / 100;
-    }
-
-    /**
-     * @return array<int, int>
-     */
-    private function weekDays(): array
-    {
-        $days = DashboardSetting::current()->week_days;
-
-        if (! is_array($days) || $days === []) {
-            $days = [1, 2, 3, 4, 5];
-        }
-
-        $weekdays = collect($days)
-            ->map(fn (mixed $day): int => (int) $day)
-            ->filter(fn (int $day): bool => $day >= 1 && $day <= 5)
-            ->unique()
-            ->sort()
-            ->values()
-            ->all();
-
-        return $weekdays === [] ? [1, 2, 3, 4, 5] : $weekdays;
     }
 
     /**
