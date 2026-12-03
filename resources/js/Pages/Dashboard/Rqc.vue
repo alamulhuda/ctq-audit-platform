@@ -25,6 +25,7 @@ const props = defineProps({
     processRates: { type: Array, required: true },
     defectRates: { type: Array, required: true },
     qtyChecking: { type: Array, required: true },
+    chartRange: { type: Object, default: null },
     settings: { type: Object, required: true },
 });
 
@@ -112,14 +113,25 @@ function toggleDefect(id) {
 const areaLabel = computed(() => props.selectedArea?.name ?? 'Area');
 
 const consistencySpan = computed(() =>
-    hasWidget('summary_stats') ? 'col-span-12 lg:col-span-3' : 'hidden',
+    hasWidget('consistency') ? 'col-span-12 lg:col-span-3' : 'hidden',
 );
 const passRateSpan = computed(() =>
-    hasWidget('summary_stats') ? 'col-span-12 lg:col-span-9' : 'col-span-12',
+    hasWidget('consistency') ? 'col-span-12 lg:col-span-9' : 'col-span-12',
 );
 
 const lowerCount = computed(
-    () => [hasWidget('area_panels'), hasWidget('top_defects'), true].filter(Boolean).length,
+    () =>
+        [
+            hasWidget('process_chart'),
+            hasWidget('detail_defect'),
+            hasWidget('qty_checking'),
+        ].filter(Boolean).length,
+);
+
+const gridRows = computed(() =>
+    lowerCount.value === 0
+        ? 'grid-rows-[minmax(0,0.46fr)_auto]'
+        : 'grid-rows-[minmax(0,0.42fr)_auto_minmax(0,0.54fr)]',
 );
 
 function lowerSpan(key) {
@@ -161,6 +173,13 @@ function lowerSpan(key) {
                     :show-checking-time="true"
                     :show-cell="true"
                 />
+                <span
+                    v-if="chartRange?.clamped"
+                    class="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-slate-600"
+                    :title="`Grafik hanya memakai ${chartRange.label}`"
+                >
+                    Grafik: maks {{ chartRange.max_days }} hari
+                </span>
                 <button
                     v-if="activeDate"
                     type="button"
@@ -253,7 +272,8 @@ function lowerSpan(key) {
 
         <div
             v-else
-            class="mt-1.5 grid min-h-0 flex-1 grid-cols-12 grid-rows-[minmax(0,0.42fr)_auto_minmax(0,0.54fr)] gap-2"
+            class="mt-1.5 grid min-h-0 flex-1 grid-cols-12 gap-2"
+            :class="gridRows"
         >
             <section
                 :class="consistencySpan"
@@ -304,7 +324,7 @@ function lowerSpan(key) {
                     </div>
 
                     <Link
-                        v-if="hasWidget('findings')"
+                        v-if="hasWidget('immediate_action')"
                         :href="immediateActionHref"
                         class="rounded-md bg-[#22c55e] px-4 py-1.5 text-xs font-black uppercase tracking-wide text-white shadow transition hover:bg-[#16a34a]"
                     >
@@ -314,7 +334,7 @@ function lowerSpan(key) {
             </section>
 
             <section
-                v-if="hasWidget('area_panels')"
+                v-if="hasWidget('process_chart')"
                 :class="lowerSpan('process')"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
@@ -339,7 +359,7 @@ function lowerSpan(key) {
             </section>
 
             <section
-                v-if="hasWidget('top_defects')"
+                v-if="hasWidget('detail_defect')"
                 :class="lowerSpan('detail')"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
@@ -366,6 +386,7 @@ function lowerSpan(key) {
             </section>
 
             <section
+                v-if="hasWidget('qty_checking')"
                 :class="lowerSpan('qty')"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >

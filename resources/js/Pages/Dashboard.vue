@@ -24,6 +24,7 @@ const props = defineProps({
     rqcAreas: { type: Array, required: true },
     tqcAreas: { type: Array, required: true },
     focus: { type: Object, default: null },
+    chartRange: { type: Object, default: null },
     settings: { type: Object, required: true },
 });
 
@@ -70,16 +71,21 @@ function hasWidget(key) {
 }
 
 const visible = computed(() => ({
-    total: hasWidget('gauges'),
-    daily: hasWidget('trend'),
-    weekly: hasWidget('stats'),
-    rqc: hasWidget('top_defects'),
-    tqc: hasWidget('tqc_notice'),
+    total: hasWidget('master_pass_rate'),
+    daily: hasWidget('daily_pass_rate'),
+    weekly: hasWidget('weekly_defect_rate'),
+    rqc: hasWidget('rqc_area_panel'),
+    tqc: hasWidget('tqc_area_panel'),
 }));
 
 const ctqTypes = computed(() => props.filterOptions.ctq_types ?? []);
-const ctqVisible = computed(() => ctqTypes.value.length > 0);
-const leftPanelVisible = computed(() => Boolean(props.model));
+const showPhoto = computed(() => hasWidget('model_photo'));
+const ctqVisible = computed(
+    () => ctqTypes.value.length > 0 && hasWidget('ctq_types'),
+);
+const leftPanelVisible = computed(
+    () => Boolean(props.model) && (showPhoto.value || ctqVisible.value),
+);
 
 const rowOneKeys = computed(() =>
     [
@@ -208,6 +214,13 @@ const navButtonClass = {
                     :filters="filters"
                     :options="filterOptions"
                 />
+                <span
+                    v-if="chartRange?.clamped"
+                    class="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-slate-600"
+                    :title="`Grafik hanya memakai ${chartRange.label}`"
+                >
+                    Grafik: maks {{ chartRange.max_days }} hari
+                </span>
                 <button
                     v-if="activeDate"
                     type="button"
@@ -296,7 +309,14 @@ const navButtonClass = {
                 :class="rowOneSpan('ctq')"
                 class="flex h-full min-h-0 flex-col gap-1"
             >
-                <div class="flex min-h-0 flex-[1.25] items-center justify-center">
+                <div
+                    v-if="showPhoto"
+                    :class="
+                        ctqVisible
+                            ? 'flex min-h-0 flex-[1.25] items-center justify-center'
+                            : 'flex min-h-0 flex-1 items-center justify-center'
+                    "
+                >
                     <ModelImage
                         :image-url="model.image_url"
                         :name="model.name"

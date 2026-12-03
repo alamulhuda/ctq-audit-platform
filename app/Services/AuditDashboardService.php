@@ -804,6 +804,7 @@ class AuditDashboardService
             'daily_threshold' => max(0.0, (float) $dashboard->daily_defect_threshold) / 100,
             'weekly_threshold' => max(0.0, (float) $dashboard->weekly_defect_threshold) / 100,
             'default_range_days' => max(1, (int) $dashboard->default_range_days),
+            'max_range_days' => max(0, (int) $dashboard->max_range_days),
             'default_period' => $dashboard->default_period,
             'week_days' => $this->weekDays(),
             'top_defect_limit' => max(1, (int) $dashboard->top_defect_limit),
@@ -835,7 +836,15 @@ class AuditDashboardService
             $days = [1, 2, 3, 4, 5];
         }
 
-        return collect($days)->map(fn (mixed $day): int => (int) $day)->unique()->sort()->values()->all();
+        $weekdays = collect($days)
+            ->map(fn (mixed $day): int => (int) $day)
+            ->filter(fn (int $day): bool => $day >= 1 && $day <= 5)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        return $weekdays === [] ? [1, 2, 3, 4, 5] : $weekdays;
     }
 
     /**
@@ -844,17 +853,7 @@ class AuditDashboardService
      */
     private function widgets(?array $stored, string $group): array
     {
-        $allowed = array_keys(DashboardWidgets::options($group));
-
-        if ($stored === null) {
-            return DashboardWidgets::defaults($group);
-        }
-
-        return collect($stored)
-            ->filter(fn (mixed $key): bool => is_string($key) && in_array($key, $allowed, true))
-            ->unique()
-            ->values()
-            ->all();
+        return DashboardWidgets::normalize($group, $stored);
     }
 
     private function itemQuery(DashboardFilters $filters, string $period, ?array $processIds = null): QueryBuilder

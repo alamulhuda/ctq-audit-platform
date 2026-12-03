@@ -97,15 +97,15 @@ class ManageDashboardSettings extends Page
             ->components([
                 Section::make('Rentang dan periode')
                     ->icon(Heroicon::OutlinedCalendarDays)
-                    ->description('Periode bawaan dashboard auditor. Rentang tanggalnya otomatis memakai seluruh data yang tersedia.')
+                    ->description('Periode bawaan dashboard auditor. Rentang tanggalnya otomatis memakai seluruh data yang tersedia, lalu dipotong oleh batas grafik.')
                     ->schema([
-                        TextInput::make('default_range_days')
-                            ->label('Rentang cadangan (hari)')
+                        TextInput::make('max_range_days')
+                            ->label('Batas maksimum grafik (hari)')
                             ->integer()
-                            ->minValue(1)
+                            ->minValue(0)
                             ->maxValue(3650)
                             ->required()
-                            ->helperText('Hanya dipakai bila belum ada data RQC/TQC sama sekali. Contoh 30: dari hari ini sampai 29 hari ke belakang.'),
+                            ->helperText('0 = semua tanggal. Hanya memotong sumbu X chart garis/batang; donut dan ringkasan tetap memakai seluruh rentang filter.'),
                         Select::make('default_period')
                             ->label('Tampilan bawaan')
                             ->options(DashboardFilters::PERIODS)
@@ -141,35 +141,33 @@ class ManageDashboardSettings extends Page
                                 3 => 'Rabu',
                                 4 => 'Kamis',
                                 5 => 'Jumat',
-                                6 => 'Sabtu',
-                                7 => 'Minggu',
                             ])
-                            ->columns(4)
+                            ->columns(5)
                             ->required()
-                            ->helperText('Data di luar hari kerja diabaikan saat mode mingguan.'),
+                            ->helperText('Minggu laporan dikunci Senin-Jumat; data Sabtu/Minggu diabaikan dari agregasi mingguan.'),
                     ])
                     ->columns(2),
                 Section::make('Daftar dan temuan')
                     ->icon(Heroicon::OutlinedListBullet)
-                    ->description('Banyak baris yang ditampilkan pada top defect dan temuan terbaru.')
+                    ->description('Banyak baris pada panel top defect/proses dan daftar temuan Immediate Action.')
                     ->schema([
                         TextInput::make('top_defect_limit')
-                            ->label('Jumlah top defect')
+                            ->label('Jumlah baris panel (proses/defect)')
                             ->integer()
                             ->minValue(1)
                             ->maxValue(50)
                             ->required(),
                         TextInput::make('findings_limit')
-                            ->label('Jumlah temuan terbaru')
+                            ->label('Jumlah temuan Immediate Action')
                             ->integer()
                             ->minValue(1)
-                            ->maxValue(100)
+                            ->maxValue(500)
                             ->required(),
                     ])
                     ->columns(2),
                 Section::make('Widget Ringkasan')
                     ->icon(Heroicon::OutlinedSquares2x2)
-                    ->description('Seret untuk mengubah urutan, matikan untuk menyembunyikan.')
+                    ->description('Nyalakan atau matikan panel di /dashboard. Urutan mengikuti layout tetap.')
                     ->collapsible()
                     ->schema([
                         Repeater::make('summary_widgets')
@@ -184,14 +182,13 @@ class ManageDashboardSettings extends Page
                                     ->default(true),
                             ])
                             ->columns(2)
-                            ->reorderable()
                             ->addable(false)
                             ->deletable(false)
                             ->itemLabel(fn (array $state): ?string => DashboardWidgets::summary()[$state['key'] ?? ''] ?? null),
                     ]),
                 Section::make('Widget RQC')
                     ->icon(Heroicon::OutlinedClipboardDocumentCheck)
-                    ->description('Urutan dan visibilitas panel di halaman /dashboard/rqc.')
+                    ->description('Nyalakan atau matikan panel di /dashboard/rqc. Urutan mengikuti layout tetap.')
                     ->collapsible()
                     ->schema([
                         Repeater::make('rqc_widgets')
@@ -206,7 +203,6 @@ class ManageDashboardSettings extends Page
                                     ->default(true),
                             ])
                             ->columns(2)
-                            ->reorderable()
                             ->addable(false)
                             ->deletable(false)
                             ->itemLabel(fn (array $state): ?string => DashboardWidgets::rqc()[$state['key'] ?? ''] ?? null),
@@ -219,7 +215,7 @@ class ManageDashboardSettings extends Page
         $data = $this->form->getState();
 
         DashboardSetting::stored()->update([
-            'default_range_days' => max(1, (int) $data['default_range_days']),
+            'max_range_days' => max(0, (int) $data['max_range_days']),
             'default_period' => $data['default_period'],
             'daily_defect_threshold' => (float) $data['daily_defect_threshold'],
             'weekly_defect_threshold' => (float) $data['weekly_defect_threshold'],
@@ -242,7 +238,7 @@ class ManageDashboardSettings extends Page
     private function formState(DashboardSetting $settings): array
     {
         return [
-            'default_range_days' => $settings->default_range_days ?? 30,
+            'max_range_days' => $settings->max_range_days ?? 0,
             'default_period' => $settings->default_period ?? 'auto',
             'daily_defect_threshold' => $settings->daily_defect_threshold ?? 20,
             'weekly_defect_threshold' => $settings->weekly_defect_threshold ?? 5,
@@ -261,32 +257,25 @@ class ManageDashboardSettings extends Page
     private function widgetRows(?array $stored, string $group): array
     {
         $options = DashboardWidgets::options($group);
-        $order = is_array($stored) ? $stored : DashboardWidgets::defaults($group);
-        $visible = array_values(array_intersect($order, array_keys($options)));
+        $configured = is_array($stored);
+        $visible = DashboardWidgets::normalize($group, $stored);
+        $order = $visible;
 
         // Widget yang ditambahkan setelah pengaturan disimpan tetap muncul.
         foreach (array_keys($options) as $key) {
-            if (! in_array($key, $visible, true)) {
-                $visible[] = $key;
+            if (! in_array($key, $order, true)) {
+                $order[] = $key;
             }
         }
 
-        $rows = [];
-
-        foreach ($visible as $key) {
-            if (! isset($options[$key])) {
-                continue;
-            }
-
-            $rows[] = [
+        return collect($order)
+            ->filter(fn (string $key): bool => isset($options[$key]))
+            ->map(fn (string $key): array => [
                 'key' => $key,
-                'visible' => is_array($stored)
-                    ? in_array($key, $stored, true)
-                    : true,
-            ];
-        }
-
-        return $rows;
+                'visible' => $configured ? in_array($key, $visible, true) : true,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

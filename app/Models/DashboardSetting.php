@@ -14,6 +14,7 @@ class DashboardSetting extends Model
 {
     protected $fillable = [
         'default_range_days',
+        'max_range_days',
         'default_period',
         'daily_defect_threshold',
         'weekly_defect_threshold',
@@ -28,6 +29,7 @@ class DashboardSetting extends Model
     {
         return [
             'default_range_days' => 'integer',
+            'max_range_days' => 'integer',
             'daily_defect_threshold' => 'float',
             'weekly_defect_threshold' => 'float',
             'week_days' => 'array',
@@ -45,6 +47,7 @@ class DashboardSetting extends Model
     {
         return [
             'default_range_days' => 30,
+            'max_range_days' => 0,
             'default_period' => 'auto',
             'daily_defect_threshold' => 20,
             'weekly_defect_threshold' => 5,

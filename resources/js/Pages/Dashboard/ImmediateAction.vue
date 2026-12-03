@@ -20,6 +20,7 @@ const props = defineProps({
     selectedArea: { type: Object, default: null },
     processFocus: { type: Object, default: null },
     rows: { type: Array, required: true },
+    findingsLimit: { type: Number, default: 500 },
 });
 
 const defects = computed(() => props.filterOptions.defects ?? []);
@@ -135,7 +136,7 @@ function formatDate(value) {
             <p class="mt-0.5 text-[11px] font-semibold text-white/80">
                 {{ selection.range_label }}
                 <span v-if="selection.cell_name"> · {{ selection.cell_name }}</span>
-                · {{ defectCount }} temuan
+                · {{ defectCount }} temuan<span v-if="defectCount >= findingsLimit"> (maks. {{ findingsLimit }})</span>
             </p>
         </div>
 
