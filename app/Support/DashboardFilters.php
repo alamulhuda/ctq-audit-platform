@@ -351,40 +351,6 @@ final class DashboardFilters
         );
     }
 
-    /**
-     * Salinan filter dengan jendela chart maksimum. Dipakai chart garis/batang
-     * supaya sumbu X tidak terlalu padat; donut dan ringkasan tetap memakai
-     * rentang penuh. Nilai 0 berarti tanpa batas.
-     */
-    public function withMaxRange(int $maxDays): self
-    {
-        if ($maxDays < 1) {
-            return $this;
-        }
-
-        $from = $this->dateTo->subDays($maxDays - 1)->startOfDay();
-
-        if ($from->lessThanOrEqualTo($this->dateFrom)) {
-            return $this;
-        }
-
-        return new self(
-            dateFrom: $from,
-            dateTo: $this->dateTo,
-            period: $this->period,
-            modelId: $this->modelId,
-            cellId: $this->cellId,
-            purchaseOrderId: $this->purchaseOrderId,
-            processId: $this->processId,
-            defectId: $this->defectId,
-            areaId: $this->areaId,
-            checkingTime: $this->checkingTime,
-            ctqTypeId: $this->ctqTypeId,
-            uspGroupId: $this->uspGroupId,
-            allDates: $this->allDates,
-        );
-    }
-
     public function days(): int
     {
         return (int) $this->dateFrom->diffInDays($this->dateTo) + 1;

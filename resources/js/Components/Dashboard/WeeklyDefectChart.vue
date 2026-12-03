@@ -11,6 +11,8 @@ const props = defineProps({
     // Saat fokus proses/defect, hanya minggu dengan sampel RQC yang tampil
     // dan nilainya memakai defect rate RQC (TQC tidak punya dimensi proses).
     focusMode: { type: Boolean, default: false },
+    // Lebar minimum per minggu; chart bisa digeser horizontal kalau tidak muat.
+    pointWidth: { type: Number, default: 32 },
 });
 
 const emit = defineEmits(['select-period']);
@@ -47,6 +49,10 @@ const hasData = computed(() => visibleRows.value.some((row) =>
     props.focusMode ? Number(row.sample ?? 0) > 0 : row.combined_sample > 0,
 ));
 
+const chartWidth = computed(
+    () => visibleRows.value.length * Math.max(props.pointWidth, 56),
+);
+
 const option = computed(() => {
     const rows = visibleRows.value;
     const values = rows.map((row) => {
@@ -55,6 +61,7 @@ const option = computed(() => {
         return rate === null ? null : Number((rate * 100).toFixed(2));
     });
     const thresholdPercent = Number((props.threshold * 100).toFixed(1));
+    const rotate = rows.length > 8 ? 45 : 0;
     const max = Math.max(
         thresholdPercent * 1.25,
         ...values.filter((value) => value !== null),
@@ -66,7 +73,7 @@ const option = computed(() => {
             left: 42,
             right: 18,
             top: 30,
-            bottom: 44,
+            bottom: rotate ? 64 : 44,
             outerBoundsMode: 'same',
             outerBoundsContain: 'axisLabel',
         },
@@ -108,7 +115,7 @@ const option = computed(() => {
             data: rows.map((row) => `${row.label}\n${row.year}`),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#cbd5e1' } },
-            axisLabel: { color: '#475569', fontSize: 10 },
+            axisLabel: { color: '#475569', fontSize: 10, rotate, align: rotate ? 'right' : 'center', verticalAlign: rotate ? 'middle' : 'top' },
         },
         yAxis: {
             type: 'value',
@@ -178,8 +185,13 @@ const option = computed(() => {
                 <span class="h-2.5 w-3 rounded-sm bg-[#b91c1c]" /> WEEKLY DEFECT RATE
             </span>
         </div>
-        <div v-if="hasData" class="min-h-0 flex-1 cursor-pointer">
-            <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
+        <div v-if="hasData" class="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+            <div
+                class="h-full cursor-pointer"
+                :style="{ minWidth: `max(100%, ${chartWidth}px)` }"
+            >
+                <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
+            </div>
         </div>
         <div v-else class="flex min-h-0 flex-1 items-center justify-center text-sm text-slate-400">
             Belum ada data mingguan.

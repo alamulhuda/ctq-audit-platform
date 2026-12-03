@@ -93,15 +93,15 @@ class ManageDashboardSettings extends Page
             ->components([
                 Section::make('Skala grafik')
                     ->icon(Heroicon::OutlinedChartBar)
-                    ->description('Batas sumbu X chart garis/batang. Donut dan ringkasan tetap memakai seluruh rentang filter.')
+                    ->description('Lebar chart mengikuti jumlah tanggal/bar. Chart bisa digeser horizontal bila tidak muat di kartu; tanggal tidak disembunyikan.')
                     ->schema([
-                        TextInput::make('max_range_days')
-                            ->label('Batas maksimum grafik (hari)')
+                        TextInput::make('chart_point_width')
+                            ->label('Jarak per tanggal/bar (px)')
                             ->integer()
-                            ->minValue(0)
-                            ->maxValue(3650)
+                            ->minValue(DashboardSetting::CHART_POINT_WIDTH_MIN)
+                            ->maxValue(DashboardSetting::CHART_POINT_WIDTH_MAX)
                             ->required()
-                            ->helperText('0 = semua tanggal. Hanya memotong sumbu X chart garis/batang; donut dan ringkasan tidak terpengaruh.'),
+                            ->helperText('Semakin besar, semakin lega jarak antar tanggal/bar. Chart tetap bisa digeser dan semua tanggal tetap tampil.'),
                     ]),
                 Section::make('Ambang defect')
                     ->icon(Heroicon::OutlinedExclamationTriangle)
@@ -173,9 +173,12 @@ class ManageDashboardSettings extends Page
         $data = $this->form->getState();
 
         DashboardSetting::stored()->update([
-            'max_range_days' => max(0, (int) $data['max_range_days']),
             'daily_defect_threshold' => (float) $data['daily_defect_threshold'],
             'weekly_defect_threshold' => (float) $data['weekly_defect_threshold'],
+            'chart_point_width' => min(
+                max((int) $data['chart_point_width'], DashboardSetting::CHART_POINT_WIDTH_MIN),
+                DashboardSetting::CHART_POINT_WIDTH_MAX,
+            ),
             'top_defect_limit' => max(1, (int) $data['top_defect_limit']),
             'findings_limit' => max(1, (int) $data['findings_limit']),
             'summary_widgets' => DashboardWidgets::normalize('summary', (array) ($data['summary_widgets'] ?? [])),
@@ -194,9 +197,9 @@ class ManageDashboardSettings extends Page
     private function formState(DashboardSetting $settings): array
     {
         return [
-            'max_range_days' => $settings->max_range_days ?? 0,
             'daily_defect_threshold' => $settings->daily_defect_threshold ?? 20,
             'weekly_defect_threshold' => $settings->weekly_defect_threshold ?? 5,
+            'chart_point_width' => $settings->chart_point_width ?? DashboardSetting::CHART_POINT_WIDTH,
             'top_defect_limit' => $settings->top_defect_limit ?? 10,
             'findings_limit' => $settings->findings_limit ?? 20,
             'summary_widgets' => DashboardWidgets::normalize('summary', $settings->summary_widgets),

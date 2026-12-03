@@ -11,6 +11,8 @@ const props = defineProps({
     // Saat fokus proses/defect RQC aktif, TQC tidak punya dimensi yang sama
     // sehingga grafik memakai nilai RQC saja dan tanggal tanpa RQC disembunyikan.
     focusMode: { type: Boolean, default: false },
+    // Lebar minimum per tanggal; chart bisa digeser horizontal kalau tidak muat.
+    pointWidth: { type: Number, default: 32 },
 });
 
 const emit = defineEmits(['select-date']);
@@ -45,6 +47,10 @@ const visibleRows = computed(() =>
 );
 
 const hasData = computed(() => visibleRows.value.length > 0);
+
+const chartWidth = computed(
+    () => visibleRows.value.length * props.pointWidth,
+);
 
 const isSelected = (row) => Boolean(props.selectedDate) && row.start === props.selectedDate;
 
@@ -262,8 +268,13 @@ const option = computed(() => {
             </span>
         </div>
 
-        <div v-if="hasData" class="min-h-0 flex-1 cursor-pointer">
-            <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
+        <div v-if="hasData" class="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+            <div
+                class="h-full cursor-pointer"
+                :style="{ minWidth: `max(100%, ${chartWidth}px)` }"
+            >
+                <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
+            </div>
         </div>
         <div v-else class="flex min-h-0 flex-1 items-center justify-center text-sm text-slate-400">
             Belum ada data RQC/TQC pada rentang ini.

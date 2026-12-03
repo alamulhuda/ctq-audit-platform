@@ -45,7 +45,7 @@ class DashboardSettingsTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-15 10:00:00'));
 
         DashboardSetting::query()->firstOrFail()->update([
-            'max_range_days' => 30,
+            'chart_point_width' => 40,
             'daily_defect_threshold' => 35,
             'weekly_defect_threshold' => 3,
             'top_defect_limit' => 1,
@@ -70,7 +70,7 @@ class DashboardSettingsTest extends TestCase
                 ->where('filters.period', 'weekly')
                 ->where('filters.resolved_period', 'weekly')
                 ->where('rqc.threshold', 0.03)
-                ->where('settings.max_range_days', 30)
+                ->where('settings.chart_point_width', 40)
                 ->where('settings.summary_widgets', ['weekly_defect_rate', 'daily_pass_rate'])
                 ->where('settings.rqc_widgets', ['immediate_action', 'consistency'])
                 ->where('settings.top_defect_limit', 1)
@@ -113,7 +113,7 @@ class DashboardSettingsTest extends TestCase
             ->assertOk();
 
         $page->fillForm([
-            'max_range_days' => 45,
+            'chart_point_width' => 36,
             'daily_defect_threshold' => 18,
             'weekly_defect_threshold' => 4,
             'top_defect_limit' => 5,
@@ -124,7 +124,7 @@ class DashboardSettingsTest extends TestCase
 
         $settings = DashboardSetting::query()->firstOrFail();
 
-        $this->assertSame(45, $settings->max_range_days);
+        $this->assertSame(36, $settings->chart_point_width);
         $this->assertSame(18.0, $settings->daily_defect_threshold);
         $this->assertSame(['daily_pass_rate'], $settings->summary_widgets);
         $this->assertSame(['immediate_action', 'consistency'], $settings->rqc_widgets);
@@ -135,7 +135,7 @@ class DashboardSettingsTest extends TestCase
         $this->seed(MasterSeeder::class);
 
         DashboardSetting::query()->firstOrFail()->update([
-            'max_range_days' => 90,
+            'chart_point_width' => 90,
             'daily_defect_threshold' => 35,
             'weekly_defect_threshold' => 3,
             'top_defect_limit' => 1,
@@ -154,51 +154,13 @@ class DashboardSettingsTest extends TestCase
 
         $settings = DashboardSetting::query()->firstOrFail();
 
-        $this->assertSame(0, $settings->max_range_days);
+        $this->assertSame(32, $settings->chart_point_width);
         $this->assertSame(20.0, $settings->daily_defect_threshold);
         $this->assertSame(5.0, $settings->weekly_defect_threshold);
         $this->assertSame(10, $settings->top_defect_limit);
         $this->assertSame(20, $settings->findings_limit);
         $this->assertSame(DashboardSetting::defaults()['summary_widgets'], $settings->summary_widgets);
         $this->assertSame(DashboardSetting::defaults()['rqc_widgets'], $settings->rqc_widgets);
-    }
-
-    public function test_chart_range_limits_series_but_not_summary(): void
-    {
-        $this->seed(MasterSeeder::class);
-        $this->travelTo(Carbon::parse('2026-11-15 10:00:00'));
-
-        DashboardSetting::query()->firstOrFail()->update(['max_range_days' => 7]);
-
-        $this->createSession('2026-10-01', User::factory()->assignedToAllModels()->create(), [
-            'LINE UP' => 2,
-        ]);
-        $this->createSession('2026-11-09', User::factory()->assignedToAllModels()->create(), [
-            'LINE UP' => 3,
-        ]);
-
-        $modelId = PurchaseOrder::query()->where('po_number', '902069753')->value('model_id');
-
-        $this->actingAs(User::factory()->auditor()->create())
-            ->get('/dashboard?'.http_build_query([
-                'model_id' => $modelId,
-                'date_from' => '2026-10-01',
-                'date_to' => '2026-11-15',
-                'period' => 'daily',
-            ]))
-            ->assertInertia(fn ($page) => $page
-                // Ringkasan tetap memakai rentang penuh.
-                ->where('rqc.sample', 40)
-                ->where('rqc.defect', 5)
-                // Chart dipotong ke 7 hari terakhir.
-                ->where('chartRange.clamped', true)
-                ->where('chartRange.max_days', 7)
-                ->where('chartRange.date_from', '2026-11-09')
-                ->where('chartRange.date_to', '2026-11-15')
-                ->has('dailySeries', 7)
-                ->where('dailySeries.0.sample', 20)
-                ->where('dailySeries.0.defect', 3)
-            );
     }
 
     public function test_findings_limit_limits_immediate_action_rows(): void

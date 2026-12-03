@@ -16,7 +16,6 @@ const props = defineProps({
     tqc: { type: Object, required: true },
     dailySeries: { type: Array, required: true },
     defects: { type: Array, required: true },
-    chartRange: { type: Object, default: null },
     settings: { type: Object, required: true },
 });
 
@@ -46,13 +45,6 @@ const { activeDate, filterByDate } = useDateDrilldown(props, 'dashboard.tqc');
                     :filters="filters"
                     :options="filterOptions"
                 />
-                <span
-                    v-if="chartRange?.clamped"
-                    class="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-slate-600"
-                    :title="`Grafik hanya memakai ${chartRange.label}`"
-                >
-                    Grafik: maks {{ chartRange.max_days }} hari
-                </span>
                 <button
                     v-if="activeDate"
                     type="button"
@@ -118,6 +110,7 @@ const { activeDate, filterByDate } = useDateDrilldown(props, 'dashboard.tqc');
                     <TqcPassRateChart
                         :series="dailySeries"
                         :selected-date="activeDate"
+                        :point-width="settings.chart_point_width"
                         @select-date="filterByDate"
                     />
                 </div>

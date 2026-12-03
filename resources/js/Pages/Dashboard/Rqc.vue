@@ -25,7 +25,6 @@ const props = defineProps({
     processRates: { type: Array, required: true },
     defectRates: { type: Array, required: true },
     qtyChecking: { type: Array, required: true },
-    chartRange: { type: Object, default: null },
     settings: { type: Object, required: true },
 });
 
@@ -173,13 +172,6 @@ function lowerSpan(key) {
                     :show-checking-time="true"
                     :show-cell="true"
                 />
-                <span
-                    v-if="chartRange?.clamped"
-                    class="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-slate-600"
-                    :title="`Grafik hanya memakai ${chartRange.label}`"
-                >
-                    Grafik: maks {{ chartRange.max_days }} hari
-                </span>
                 <button
                     v-if="activeDate"
                     type="button"
@@ -303,6 +295,7 @@ function lowerSpan(key) {
                     <PassRateLineChart
                         :series="dailySeries"
                         :selected-date="activeDate"
+                        :point-width="settings.chart_point_width"
                         @select-date="filterByDate"
                     />
                 </div>

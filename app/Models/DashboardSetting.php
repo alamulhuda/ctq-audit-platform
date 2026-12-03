@@ -24,10 +24,19 @@ class DashboardSetting extends Model
      */
     public const FALLBACK_RANGE_DAYS = 30;
 
+    /**
+     * Jarak bawaan per tanggal/bar chart (piksel).
+     */
+    public const CHART_POINT_WIDTH = 32;
+
+    public const CHART_POINT_WIDTH_MIN = 16;
+
+    public const CHART_POINT_WIDTH_MAX = 120;
+
     protected $fillable = [
-        'max_range_days',
         'daily_defect_threshold',
         'weekly_defect_threshold',
+        'chart_point_width',
         'top_defect_limit',
         'findings_limit',
         'summary_widgets',
@@ -37,9 +46,9 @@ class DashboardSetting extends Model
     protected function casts(): array
     {
         return [
-            'max_range_days' => 'integer',
             'daily_defect_threshold' => 'float',
             'weekly_defect_threshold' => 'float',
+            'chart_point_width' => 'integer',
             'top_defect_limit' => 'integer',
             'findings_limit' => 'integer',
             'summary_widgets' => 'array',
@@ -53,9 +62,9 @@ class DashboardSetting extends Model
     public static function defaults(): array
     {
         return [
-            'max_range_days' => 0,
             'daily_defect_threshold' => 20,
             'weekly_defect_threshold' => 5,
+            'chart_point_width' => self::CHART_POINT_WIDTH,
             'top_defect_limit' => 10,
             'findings_limit' => 20,
             'summary_widgets' => DashboardWidgets::defaults('summary'),

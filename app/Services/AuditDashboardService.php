@@ -803,7 +803,10 @@ class AuditDashboardService
         return [
             'daily_threshold' => max(0.0, (float) $dashboard->daily_defect_threshold) / 100,
             'weekly_threshold' => max(0.0, (float) $dashboard->weekly_defect_threshold) / 100,
-            'max_range_days' => max(0, (int) $dashboard->max_range_days),
+            'chart_point_width' => min(
+                max((int) $dashboard->chart_point_width, DashboardSetting::CHART_POINT_WIDTH_MIN),
+                DashboardSetting::CHART_POINT_WIDTH_MAX,
+            ),
             'top_defect_limit' => max(1, (int) $dashboard->top_defect_limit),
             'findings_limit' => max(1, (int) $dashboard->findings_limit),
             'summary_widgets' => $this->widgets($dashboard->summary_widgets, 'summary'),

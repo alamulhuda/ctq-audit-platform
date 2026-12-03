@@ -24,7 +24,6 @@ const props = defineProps({
     rqcAreas: { type: Array, required: true },
     tqcAreas: { type: Array, required: true },
     focus: { type: Object, default: null },
-    chartRange: { type: Object, default: null },
     settings: { type: Object, required: true },
 });
 
@@ -214,13 +213,6 @@ const navButtonClass = {
                     :filters="filters"
                     :options="filterOptions"
                 />
-                <span
-                    v-if="chartRange?.clamped"
-                    class="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-slate-600"
-                    :title="`Grafik hanya memakai ${chartRange.label}`"
-                >
-                    Grafik: maks {{ chartRange.max_days }} hari
-                </span>
                 <button
                     v-if="activeDate"
                     type="button"
@@ -373,6 +365,7 @@ const navButtonClass = {
                         :threshold="settings.daily_threshold"
                         :selected-date="activeDate"
                         :focus-mode="focusMode"
+                        :point-width="settings.chart_point_width"
                         @select-date="filterByDate"
                     />
                 </div>
@@ -398,6 +391,7 @@ const navButtonClass = {
                         :threshold="settings.weekly_threshold"
                         :active-range="{ start: filters.date_from, end: filters.date_to }"
                         :focus-mode="focusMode"
+                        :point-width="settings.chart_point_width"
                         @select-period="filterByWeek"
                     />
                 </div>

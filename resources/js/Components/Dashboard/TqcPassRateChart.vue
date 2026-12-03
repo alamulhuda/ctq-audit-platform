@@ -7,6 +7,8 @@ import { computed } from 'vue';
 const props = defineProps({
     series: { type: Array, required: true },
     selectedDate: { type: String, default: null },
+    // Lebar minimum per tanggal; chart bisa digeser horizontal kalau tidak muat.
+    pointWidth: { type: Number, default: 32 },
 });
 
 const emit = defineEmits(['select-date']);
@@ -35,6 +37,8 @@ const rows = computed(() =>
 );
 
 const hasData = computed(() => rows.value.length > 0);
+
+const chartWidth = computed(() => rows.value.length * props.pointWidth);
 
 const isSelected = (row) => Boolean(props.selectedDate) && row.start === props.selectedDate;
 
@@ -134,8 +138,13 @@ const option = computed(() => {
 
 <template>
     <div class="flex h-full min-h-0 w-full flex-col">
-        <div v-if="hasData" class="min-h-0 flex-1 cursor-pointer">
-            <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
+        <div v-if="hasData" class="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+            <div
+                class="h-full cursor-pointer"
+                :style="{ minWidth: `max(100%, ${chartWidth}px)` }"
+            >
+                <VChart :option="option" autoresize class="h-full w-full" @click="onChartClick" />
+            </div>
         </div>
         <div
             v-else

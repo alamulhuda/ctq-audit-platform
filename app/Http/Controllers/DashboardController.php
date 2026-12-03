@@ -74,16 +74,15 @@ class DashboardController extends Controller
         $rqcSummary = $model ? $this->rqc->summary($dataFilters) : null;
         $tqcSummary = $this->tqc->summary($dataFilters);
         $settings = $this->rqc->settings();
-        $chart = $this->chartFilters($dataFilters, $settings);
 
         $dailySeries = $this->mergeSeries(
-            $this->rqc->series($chart['filters'], DashboardFilters::DAILY),
-            $this->tqc->series($chart['filters'], DashboardFilters::DAILY),
+            $this->rqc->series($dataFilters, DashboardFilters::DAILY),
+            $this->tqc->series($dataFilters, DashboardFilters::DAILY),
         );
 
         $weeklySeries = $this->mergeSeries(
-            $this->rqc->series($chart['filters'], DashboardFilters::WEEKLY),
-            $this->tqc->series($chart['filters'], DashboardFilters::WEEKLY),
+            $this->rqc->series($dataFilters, DashboardFilters::WEEKLY),
+            $this->tqc->series($dataFilters, DashboardFilters::WEEKLY),
         );
 
         $rqcAreas = [];
@@ -117,7 +116,6 @@ class DashboardController extends Controller
             'rqcAreas' => $rqcAreas,
             'tqcAreas' => $this->tqc->areaBreakdown($dataFilters),
             'focus' => $this->rqc->focusLabels($dataFilters),
-            'chartRange' => $chart['meta'],
             'settings' => $settings,
         ]);
     }
@@ -250,7 +248,6 @@ class DashboardController extends Controller
         $areaFilters = ($selectedAreaId ? $dataFilters->withArea($selectedAreaId) : $dataFilters)
             ->withProcess($processFocus['id'] ?? null);
         $settings = $this->rqc->settings();
-        $chart = $this->chartFilters($areaFilters, $settings);
         $selectedArea = $selectedAreaId
             ? collect($areas)->firstWhere('id', $selectedAreaId)
             : null;
@@ -271,7 +268,7 @@ class DashboardController extends Controller
                 : null,
             'consistency' => $selectedAreaId ? $this->rqc->summary($areaFilters) : null,
             'dailySeries' => $selectedAreaId
-                ? $this->rqc->series($chart['filters'], DashboardFilters::DAILY)
+                ? $this->rqc->series($areaFilters, DashboardFilters::DAILY)
                 : [],
             'processRates' => $selectedAreaId && $model
                 ? $this->rqc->processRates($areaFilters, $model['id'], $selectedAreaId)
@@ -282,7 +279,6 @@ class DashboardController extends Controller
             'qtyChecking' => $selectedAreaId && $model
                 ? $this->rqc->checkingTimeBreakdown($areaFilters, $model['id'], $selectedAreaId)
                 : [],
-            'chartRange' => $chart['meta'],
             'settings' => $settings,
         ]);
     }
@@ -352,7 +348,6 @@ class DashboardController extends Controller
         $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
 
         $settings = $this->rqc->settings();
-        $chart = $this->chartFilters($dataFilters, $settings);
 
         return Inertia::render('Dashboard/Tqc', [
             'filters' => $filters->toArray(),
@@ -363,9 +358,8 @@ class DashboardController extends Controller
                 'image_url' => $this->modelImageUrl($model['name'], $model['photo_path'] ?? null, $model['updated_at'] ?? null),
             ] : null,
             'tqc' => $this->tqc->summary($dataFilters),
-            'dailySeries' => $this->tqc->series($chart['filters'], DashboardFilters::DAILY),
+            'dailySeries' => $this->tqc->series($dataFilters, DashboardFilters::DAILY),
             'defects' => $this->tqc->defectRates($dataFilters),
-            'chartRange' => $chart['meta'],
             'settings' => $settings,
         ]);
     }
@@ -445,31 +439,6 @@ class DashboardController extends Controller
         }
 
         return ($rqcPass + $tqcPass) / 2;
-    }
-
-    /**
-     * Jendela chart garis/batang. Donut dan ringkasan tetap memakai filter
-     * penuh; hanya sumbu X chart yang dipotong agar tidak terlalu padat.
-     *
-     * @param  array<string, mixed>  $settings
-     * @return array{filters: DashboardFilters, meta: array<string, mixed>}
-     */
-    private function chartFilters(DashboardFilters $filters, array $settings): array
-    {
-        $maxDays = max(0, (int) ($settings['max_range_days'] ?? 0));
-        $chart = $filters->withMaxRange($maxDays);
-        $clamped = $maxDays > 0 && $chart->dateFrom->greaterThan($filters->dateFrom);
-
-        return [
-            'filters' => $chart,
-            'meta' => [
-                'date_from' => $chart->dateFrom->toDateString(),
-                'date_to' => $chart->dateTo->toDateString(),
-                'max_days' => $maxDays,
-                'clamped' => $clamped,
-                'label' => $chart->dateFrom->format('d M Y').' – '.$chart->dateTo->format('d M Y'),
-            ],
-        ];
     }
 
     /**
