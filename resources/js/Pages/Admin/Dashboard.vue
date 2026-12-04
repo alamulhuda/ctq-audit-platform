@@ -438,20 +438,20 @@ function initials(name) {
                     </Link>
                 </div>
 
-                <div class="grid grid-cols-4 gap-2 border-b border-border bg-muted/20 p-3 text-center">
-                    <div class="rounded-md bg-card p-2 shadow-sm">
+                <div class="grid grid-cols-4 divide-x divide-border border-b border-border py-3 text-center">
+                    <div class="px-2">
                         <div class="text-base font-bold tabular-nums text-foreground">{{ access.summary.admin }}</div>
                         <div class="text-[11px] text-muted-foreground">Admin</div>
                     </div>
-                    <div class="rounded-md bg-card p-2 shadow-sm">
+                    <div class="px-2">
                         <div class="text-base font-bold tabular-nums text-foreground">{{ access.summary.roving }}</div>
                         <div class="text-[11px] text-muted-foreground">Roving</div>
                     </div>
-                    <div class="rounded-md bg-card p-2 shadow-sm">
+                    <div class="px-2">
                         <div class="text-base font-bold tabular-nums text-foreground">{{ access.summary.auditor }}</div>
                         <div class="text-[11px] text-muted-foreground">Auditor</div>
                     </div>
-                    <div class="rounded-md bg-card p-2 shadow-sm">
+                    <div class="px-2">
                         <div class="text-base font-bold tabular-nums text-muted-foreground">{{ access.summary.inactive }}</div>
                         <div class="text-[11px] text-muted-foreground">Nonaktif</div>
                     </div>

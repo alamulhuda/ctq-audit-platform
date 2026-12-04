@@ -164,20 +164,20 @@ function submitDuplicate() {
                         {{ model.name }}
                     </h2>
 
-                    <div class="mt-3 grid grid-cols-3 gap-2 text-center">
-                        <div class="rounded-md border border-border/70 bg-muted/20 px-2 py-1.5">
+                    <div class="mt-3 grid grid-cols-3 divide-x divide-border border-y border-border/70 py-2 text-center">
+                        <div class="px-2">
                             <div class="text-sm font-bold tabular-nums text-foreground">
                                 {{ model.active_processes_count }}
                             </div>
                             <div class="text-[11px] text-muted-foreground">Proses Aktif</div>
                         </div>
-                        <div class="rounded-md border border-border/70 bg-muted/20 px-2 py-1.5">
+                        <div class="px-2">
                             <div class="text-sm font-bold tabular-nums text-foreground">
                                 {{ model.articles_count }}
                             </div>
                             <div class="text-[11px] text-muted-foreground">Artikel</div>
                         </div>
-                        <div class="rounded-md border border-border/70 bg-muted/20 px-2 py-1.5">
+                        <div class="px-2">
                             <div class="text-sm font-bold tabular-nums text-foreground">
                                 {{ model.usp_groups_count }}
                             </div>

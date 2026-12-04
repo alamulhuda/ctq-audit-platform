@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
             >
                 <div class="flex items-center justify-between border-b border-border px-4 py-3">
                     <div class="flex items-center gap-2">
-                        <span class="text-sm font-semibold text-foreground">Notifikasi RQC</span>
+                        <span class="text-sm font-semibold text-foreground">Notifikasi</span>
                         <Badge v-if="unreadCount > 0" variant="destructive">{{ unreadCount }} baru</Badge>
                     </div>
                     <button
