@@ -129,7 +129,9 @@ function confirmDelete() {
             </template>
 
             <template #cell-processes_count="{ row }">
-                <Badge variant="outline" class="tabular-nums">{{ row.processes_count }} proses</Badge>
+                <Badge :variant="row.processes_count > 0 ? 'violet' : 'secondary'" class="tabular-nums">
+                    {{ row.processes_count }} proses
+                </Badge>
             </template>
 
             <template #cell-actions="{ row }">

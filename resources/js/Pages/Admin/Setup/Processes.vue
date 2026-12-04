@@ -67,6 +67,13 @@ function bulkToggle(isActive) {
     );
 }
 
+function ctqTypeVariant(name) {
+    const val = (name || '').toLowerCase();
+    if (val.includes('appearance')) return 'success';
+    if (val.includes('function')) return 'warning';
+    return 'destructive';
+}
+
 const columns = [
     { key: 'name', label: 'Proses' },
     { key: 'model_name', label: 'Model' },
@@ -124,8 +131,13 @@ const columns = [
             <template #cell-name="{ row }">
                 <div class="flex items-center gap-1.5">
                     <span class="font-medium text-foreground">{{ row.name }}</span>
-                    <Badge v-if="row.is_usp" variant="default" class="text-[10px]">USP</Badge>
+                    <Badge v-if="row.is_usp" variant="destructive" class="text-[10px]">USP</Badge>
                 </div>
+            </template>
+
+            <template #cell-ctq_type_name="{ row }">
+                <Badge v-if="row.ctq_type_name" :variant="ctqTypeVariant(row.ctq_type_name)">{{ row.ctq_type_name }}</Badge>
+                <span v-else class="text-xs text-muted-foreground">—</span>
             </template>
 
             <template #cell-qty_check_default="{ row }">
@@ -133,7 +145,7 @@ const columns = [
             </template>
 
             <template #cell-defects_count="{ row }">
-                <Badge variant="outline" class="tabular-nums">{{ row.defects_count }}</Badge>
+                <Badge variant="destructive" class="tabular-nums">{{ row.defects_count }}</Badge>
             </template>
 
             <template #cell-status="{ row }">

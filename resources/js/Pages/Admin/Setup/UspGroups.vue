@@ -192,16 +192,16 @@ function confirmDelete() {
             </template>
 
             <template #cell-model_name="{ row }">
-                <Badge variant="outline">{{ row.model_name }}</Badge>
+                <Badge variant="info">{{ row.model_name }}</Badge>
             </template>
 
             <template #cell-processes_count="{ row }">
-                <Badge variant="secondary" class="tabular-nums">{{ row.processes_count }} proses</Badge>
+                <Badge :variant="row.processes_count > 0 ? 'default' : 'secondary'" class="tabular-nums">{{ row.processes_count }} proses</Badge>
             </template>
 
             <template #cell-tqc_defects="{ row }">
                 <div v-if="row.tqc_defects.length" class="flex flex-wrap gap-1">
-                    <Badge v-for="d in row.tqc_defects.slice(0, 3)" :key="d.defect_name" variant="outline" class="text-[11px]">
+                    <Badge v-for="d in row.tqc_defects.slice(0, 3)" :key="d.defect_name" variant="warning" class="text-[11px]">
                         {{ d.defect_name }}
                     </Badge>
                     <Badge v-if="row.tqc_defects.length > 3" variant="secondary" class="text-[11px]">

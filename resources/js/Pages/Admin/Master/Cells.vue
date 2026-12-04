@@ -173,7 +173,7 @@ function confirmDelete() {
             </template>
 
             <template #cell-factory="{ row }">
-                <Badge v-if="row.factory" variant="outline">{{ row.factory }}</Badge>
+                <Badge v-if="row.factory" variant="info">{{ row.factory }}</Badge>
                 <span v-else class="text-xs text-muted-foreground">—</span>
             </template>
 

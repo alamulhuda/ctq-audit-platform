@@ -33,6 +33,13 @@ const props = defineProps({
     options: { type: Object, required: true },
 });
 
+function ctqTypeVariant(name) {
+    const val = (name || '').toLowerCase();
+    if (val.includes('appearance')) return 'success';
+    if (val.includes('function')) return 'warning';
+    return 'destructive';
+}
+
 const activeTab = ref('processes');
 
 // --- Tab 1: Profil & Artikel ---
@@ -332,7 +339,7 @@ function confirmDelete() {
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-5 py-3">
                         <div class="flex items-center gap-2">
                             <h2 class="text-base font-semibold text-foreground">{{ group.area_name }}</h2>
-                            <Badge variant="outline">{{ group.items.length }} proses</Badge>
+                            <Badge variant="info">{{ group.items.length }} proses</Badge>
                         </div>
                         <div class="flex items-center gap-1.5">
                             <Button variant="outline" size="sm" @click="toggleAreaStatus(group.area_id, true)">
@@ -358,11 +365,11 @@ function confirmDelete() {
                                         <span class="font-medium text-foreground" :class="!proc.is_active && 'line-through opacity-60'">
                                             {{ proc.name }}
                                         </span>
-                                        <Badge variant="outline">{{ proc.ctq_type_name }}</Badge>
+                                        <Badge :variant="ctqTypeVariant(proc.ctq_type_name)">{{ proc.ctq_type_name }}</Badge>
                                         <Badge variant="secondary" class="font-mono text-[11px]">{{ proc.qty_check_default }} pcs</Badge>
-                                        <Badge v-if="proc.is_usp" variant="default">USP</Badge>
-                                        <Badge v-if="proc.usp_group_name" variant="outline">{{ proc.usp_group_name }}</Badge>
-                                        <Badge v-if="!proc.is_active" variant="destructive">Nonaktif</Badge>
+                                        <Badge v-if="proc.is_usp" variant="destructive">USP</Badge>
+                                        <Badge v-if="proc.usp_group_name" variant="warning">{{ proc.usp_group_name }}</Badge>
+                                        <Badge v-if="!proc.is_active" variant="secondary">Nonaktif</Badge>
                                     </div>
                                 </div>
 

@@ -182,7 +182,7 @@ function confirmDelete() {
             </template>
 
             <template #cell-model_name="{ row }">
-                <Badge v-if="row.model_name" variant="outline">{{ row.model_name }}</Badge>
+                <Badge v-if="row.model_name" variant="info">{{ row.model_name }}</Badge>
                 <span v-else class="text-xs text-muted-foreground">—</span>
             </template>
 
