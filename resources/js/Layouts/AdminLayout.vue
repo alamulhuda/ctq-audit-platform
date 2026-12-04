@@ -258,8 +258,8 @@ function handleUserMenu(item) {
                                     cn(
                                         'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
                                         isActive(item)
-                                            ? 'bg-accent text-accent-foreground'
-                                            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                                            ? 'bg-primary text-primary-foreground shadow-sm'
+                                            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                                     )
                                 "
                                 @click="mobileOpen = false"

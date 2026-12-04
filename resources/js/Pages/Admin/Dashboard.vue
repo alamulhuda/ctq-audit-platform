@@ -71,6 +71,12 @@ function applyFilters() {
     });
 }
 
+const activePreset = computed(() => {
+    if (!form.from || !form.to) return null;
+    const diff = Math.round((new Date(form.to) - new Date(form.from)) / 86400000) + 1;
+    return [7, 14, 30].includes(diff) ? diff : null;
+});
+
 function applyPreset(days) {
     const end = new Date();
     const start = new Date();
@@ -119,27 +125,20 @@ function initials(name) {
                     </p>
                 </div>
 
-                <div class="flex items-center gap-1.5 rounded-lg border border-border bg-card p-1 shadow-sm">
+                <div class="flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
                     <button
+                        v-for="days in [7, 14, 30]"
+                        :key="days"
                         type="button"
-                        class="rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                        @click="applyPreset(7)"
+                        class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+                        :class="
+                            activePreset === days
+                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                        "
+                        @click="applyPreset(days)"
                     >
-                        7H
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                        @click="applyPreset(14)"
-                    >
-                        14H
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                        @click="applyPreset(30)"
-                    >
-                        30H
+                        {{ days }}H
                     </button>
                 </div>
             </div>
@@ -302,7 +301,7 @@ function initials(name) {
             </Card>
         </div>
 
-        <!-- Row 2: Side-by-side Trend Charts -->
+        <!-- Row 2: Side-by-side Trend Charts (shadcn-vue Unovis) -->
         <div class="mt-6 grid gap-4 lg:grid-cols-2">
             <DefectTrendChart
                 title="Tren Defect Rate Harian — RQC"
@@ -310,7 +309,7 @@ function initials(name) {
                 :labels="charts.rqc.labels"
                 :values="charts.rqc.values"
                 :threshold="threshold"
-                accent-color="#0057b8"
+                accent-color="#3b82f6"
             />
             <DefectTrendChart
                 title="Tren Defect Rate Harian — TQC"
@@ -318,7 +317,7 @@ function initials(name) {
                 :labels="charts.tqc.labels"
                 :values="charts.tqc.values"
                 :threshold="threshold"
-                accent-color="#0284c7"
+                accent-color="#60a5fa"
             />
         </div>
 
