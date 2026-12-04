@@ -17,6 +17,7 @@ import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
+import Checkbox from '@/Components/ui/Checkbox.vue';
 import Dialog from '@/Components/ui/Dialog.vue';
 import Input from '@/Components/ui/Input.vue';
 import Label from '@/Components/ui/Label.vue';
@@ -458,9 +459,9 @@ function confirmDelete() {
                             class="block w-full rounded-md border border-input bg-transparent px-3 py-1.5 text-xs text-foreground file:mr-3 file:rounded file:border-0 file:bg-primary file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary-foreground"
                             @change="(e) => (profileForm.photo = e.target.files?.[0] ?? null)"
                         />
-                        <label v-if="model.photo_url" class="mt-1 inline-flex items-center gap-2 text-xs text-muted-foreground">
-                            <input v-model="profileForm.remove_photo" type="checkbox" class="rounded border-input" />
-                            Hapus foto saat ini
+                        <label v-if="model.photo_url" class="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                            <Checkbox v-model="profileForm.remove_photo" />
+                            <span>Hapus foto saat ini</span>
                         </label>
                     </div>
 

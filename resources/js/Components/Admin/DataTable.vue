@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import Card from '@/Components/ui/Card.vue';
+import Checkbox from '@/Components/ui/Checkbox.vue';
 import { cn } from '@/lib/utils';
 
 const props = defineProps({
@@ -19,19 +20,22 @@ const props = defineProps({
 
 const emit = defineEmits(['sort', 'update:selectedIds']);
 
-const allSelected = computed(() => {
+const headerCheckState = computed(() => {
     if (!props.rows.length) return false;
-    return props.rows.every((row) => props.selectedIds.includes(row[props.rowKey]));
+    const count = props.rows.filter((row) => props.selectedIds.includes(row[props.rowKey])).length;
+    if (count === 0) return false;
+    if (count === props.rows.length) return true;
+    return 'indeterminate';
 });
 
-function toggleAll() {
-    if (allSelected.value) {
-        emit('update:selectedIds', []);
-    } else {
+function toggleAll(val) {
+    if (val === true) {
         emit(
             'update:selectedIds',
             props.rows.map((row) => row[props.rowKey]),
         );
+    } else {
+        emit('update:selectedIds', []);
     }
 }
 
@@ -64,12 +68,10 @@ function handleSort(column) {
                 <thead>
                     <tr class="border-b border-border bg-muted/40 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                         <th v-if="selectable" class="w-10 px-4 py-2.5">
-                            <input
-                                type="checkbox"
-                                :checked="allSelected"
-                                class="size-4 rounded border-input text-primary focus:ring-primary"
+                            <Checkbox
+                                :model-value="headerCheckState"
                                 aria-label="Pilih semua"
-                                @change="toggleAll"
+                                @update:model-value="toggleAll"
                             />
                         </th>
                         <th
@@ -103,11 +105,9 @@ function handleSort(column) {
                         class="transition-colors hover:bg-muted/30"
                     >
                         <td v-if="selectable" class="px-4 py-2.5">
-                            <input
-                                type="checkbox"
-                                :checked="selectedIds.includes(row[rowKey])"
-                                class="size-4 rounded border-input text-primary focus:ring-primary"
-                                @change="toggleRow(row[rowKey])"
+                            <Checkbox
+                                :model-value="selectedIds.includes(row[rowKey])"
+                                @update:model-value="() => toggleRow(row[rowKey])"
                             />
                         </td>
                         <td
