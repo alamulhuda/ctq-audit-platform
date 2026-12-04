@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\DashboardSetting;
 use App\Models\Model as ProductionModel;
 use App\Models\Setting;
+use App\Models\TqcImport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -25,6 +26,29 @@ class AdminPhaseOneTest extends TestCase
             'role' => UserRole::Admin,
             'is_active' => true,
         ]);
+    }
+
+    public function test_dashboard_renders_with_tqc_import_rows(): void
+    {
+        TqcImport::query()->create([
+            'user_id' => $this->admin->getKey(),
+            'file_name' => 'tqc-sample.xlsx',
+            'status' => TqcImport::STATUS_COMPLETED,
+            'rows_read' => 10,
+            'rows_imported' => 10,
+            'rows_created' => 5,
+            'rows_skipped' => 0,
+            'rows_failed' => 0,
+            'defect_qty' => 12,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get('/admin-v2')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Dashboard')
+                ->where('recentImports.rows.0.file_name', 'tqc-sample.xlsx')
+                ->where('recentImports.rows.0.uploader', $this->admin->name));
     }
 
     public function test_admin_can_manage_users_and_roving_model_assignments(): void

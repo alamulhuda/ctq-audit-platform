@@ -1,15 +1,17 @@
 <script setup>
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Pencil, Plus, Search, Trash2, UserCheck, UserX } from 'lucide-vue-next';
+import { MoreHorizontal, Pencil, Plus, Search, Trash2 } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import PageHeader from '@/Components/Admin/PageHeader.vue';
 import DataTable from '@/Components/Admin/DataTable.vue';
 import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
+import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
 import Input from '@/Components/ui/Input.vue';
 import Label from '@/Components/ui/Label.vue';
+import Select from '@/Components/ui/Select.vue';
 import Sheet from '@/Components/ui/Sheet.vue';
 import Switch from '@/Components/ui/Switch.vue';
 
@@ -24,8 +26,27 @@ const props = defineProps({
 const filterForm = reactive({
     search: props.filters.search ?? '',
     role: props.filters.role ?? '',
-    model_id: props.filters.model_id ?? '',
+    model_id: props.filters.model_id ? String(props.filters.model_id) : '',
 });
+
+const modelFilterOptions = computed(() => [
+    { value: '', label: 'Model roving: Semua' },
+    ...props.models.map((m) => ({ value: String(m.id), label: m.name })),
+]);
+
+function rowMenuItems(row) {
+    const items = [{ key: 'edit', label: 'Edit pengguna', icon: Pencil }];
+    if (!row.is_self) {
+        items.push({ separator: true });
+        items.push({ key: 'delete', label: 'Hapus pengguna', icon: Trash2, destructive: true });
+    }
+    return items;
+}
+
+function handleRowMenu(row, item) {
+    if (item.key === 'edit') openEdit(row);
+    else if (item.key === 'delete') askDelete(row);
+}
 
 let searchTimer = null;
 watch(
@@ -220,16 +241,14 @@ const roleTabs = [
                         />
                     </div>
 
-                    <select
-                        v-model="filterForm.model_id"
-                        class="h-9 rounded-md border border-input bg-card px-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30 sm:w-56"
-                        @change="applyFilters"
-                    >
-                        <option value="">Filter model roving: Semua</option>
-                        <option v-for="m in models" :key="m.id" :value="m.id">
-                            {{ m.name }}
-                        </option>
-                    </select>
+                    <div class="w-full sm:w-56">
+                        <Select
+                            v-model="filterForm.model_id"
+                            :options="modelFilterOptions"
+                            placeholder="Model roving: Semua"
+                            @change="applyFilters"
+                        />
+                    </div>
                 </div>
             </template>
 
@@ -293,21 +312,13 @@ const roleTabs = [
             </template>
 
             <template #cell-actions="{ row }">
-                <div class="inline-flex items-center justify-end gap-1">
-                    <Button variant="ghost" size="icon" title="Edit pengguna" @click="openEdit(row)">
-                        <Pencil class="size-4" />
-                    </Button>
-                    <Button
-                        v-if="!row.is_self"
-                        variant="ghost"
-                        size="icon"
-                        class="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        title="Hapus pengguna"
-                        @click="askDelete(row)"
-                    >
-                        <Trash2 class="size-4" />
-                    </Button>
-                </div>
+                <DropdownMenu :items="rowMenuItems(row)" @select="(item) => handleRowMenu(row, item)">
+                    <template #trigger>
+                        <Button variant="ghost" size="icon" aria-label="Menu aksi">
+                            <MoreHorizontal class="size-4" />
+                        </Button>
+                    </template>
+                </DropdownMenu>
             </template>
         </DataTable>
 

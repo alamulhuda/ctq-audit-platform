@@ -31,6 +31,7 @@ import {
 } from 'lucide-vue-next';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
+import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
 import { cn } from '@/lib/utils';
 
 const props = defineProps({
@@ -149,6 +150,22 @@ function isActive(item) {
 function logout() {
     router.post('/logout');
 }
+
+const userMenuItems = computed(() => [
+    { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
+    { key: 'filament', label: 'Panel Filament (Lama)', icon: Layers },
+    { separator: true },
+    { key: 'theme', label: isDark.value ? 'Mode Terang' : 'Mode Gelap', icon: isDark.value ? Sun : Moon },
+    { separator: true },
+    { key: 'logout', label: 'Keluar', icon: LogOut, destructive: true },
+]);
+
+function handleUserMenu(item) {
+    if (item.key === 'auditor') router.visit('/');
+    else if (item.key === 'filament') window.location.href = '/admin';
+    else if (item.key === 'theme') toggleTheme();
+    else if (item.key === 'logout') logout();
+}
 </script>
 
 <template>
@@ -241,8 +258,8 @@ function logout() {
                                     cn(
                                         'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
                                         isActive(item)
-                                            ? 'bg-primary/10 text-primary'
-                                            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                                            ? 'bg-accent text-accent-foreground'
+                                            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                                     )
                                 "
                                 @click="mobileOpen = false"
@@ -294,15 +311,21 @@ function logout() {
                         <Moon v-else class="size-4" />
                     </Button>
 
-                    <div v-if="user" class="hidden items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-xs sm:flex">
-                        <span class="font-medium text-foreground">{{ user.name }}</span>
-                        <span class="text-muted-foreground">&middot; Admin</span>
-                    </div>
-
-                    <Button variant="outline" size="sm" @click="logout">
-                        <LogOut class="size-3.5" />
-                        <span class="hidden sm:inline">Keluar</span>
-                    </Button>
+                    <DropdownMenu
+                        v-if="user"
+                        :label="`${user.name} · Admin`"
+                        :items="userMenuItems"
+                        @select="handleUserMenu"
+                    >
+                        <template #trigger>
+                            <Button variant="outline" size="sm" class="gap-2">
+                                <span class="flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
+                                    {{ user.name?.slice(0, 1)?.toUpperCase() || 'A' }}
+                                </span>
+                                <span class="hidden max-w-[120px] truncate sm:inline">{{ user.name }}</span>
+                            </Button>
+                        </template>
+                    </DropdownMenu>
                 </div>
             </header>
 

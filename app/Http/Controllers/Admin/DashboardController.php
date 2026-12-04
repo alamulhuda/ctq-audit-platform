@@ -93,7 +93,7 @@ class DashboardController extends Controller
 
         // 4. Recent TQC imports
         $recentImports = TqcImport::query()
-            ->with('uploader:id,name')
+            ->with('user:id,name')
             ->latest('id')
             ->limit(6)
             ->get()
@@ -104,7 +104,7 @@ class DashboardController extends Controller
                 'rows_imported' => (int) $imp->rows_imported,
                 'rows_failed' => (int) $imp->rows_failed,
                 'defect_qty' => (int) $imp->defect_qty,
-                'uploader' => $imp->uploader?->name ?? 'Sistem',
+                'uploader' => $imp->user?->name ?? 'Sistem',
                 'created_at' => $imp->created_at?->format('d M Y H:i'),
             ])
             ->all();

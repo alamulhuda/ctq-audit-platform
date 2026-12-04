@@ -1,5 +1,5 @@
 <script setup>
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     Activity,
@@ -19,6 +19,8 @@ import MiniSparkline from '@/Components/Admin/Dashboard/MiniSparkline.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
+import Input from '@/Components/ui/Input.vue';
+import Select from '@/Components/ui/Select.vue';
 
 const props = defineProps({
     filters: { type: Object, required: true },
@@ -35,9 +37,25 @@ const props = defineProps({
 const form = reactive({
     from: props.filters.from,
     to: props.filters.to,
-    model_id: props.filters.model_id ?? '',
-    cell_id: props.filters.cell_id ?? '',
+    model_id: props.filters.model_id ? String(props.filters.model_id) : '',
+    cell_id: props.filters.cell_id ? String(props.filters.cell_id) : '',
 });
+
+const modelOptions = computed(() => [
+    { value: '', label: 'Semua model' },
+    ...props.options.models.map((m) => ({
+        value: String(m.id),
+        label: m.is_active ? m.name : `${m.name} (Nonaktif)`,
+    })),
+]);
+
+const cellOptions = computed(() => [
+    { value: '', label: 'Semua cell' },
+    ...props.options.cells.map((c) => ({
+        value: String(c.id),
+        label: c.factory ? `${c.name} · ${c.factory}` : c.name,
+    })),
+]);
 
 function applyFilters() {
     const query = {};
@@ -131,50 +149,32 @@ function initials(name) {
                 <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
                     <div class="lg:col-span-3">
                         <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Model</label>
-                        <select
+                        <Select
                             v-model="form.model_id"
-                            class="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+                            :options="modelOptions"
+                            placeholder="Semua model"
                             @change="applyFilters"
-                        >
-                            <option value="">Semua model</option>
-                            <option v-for="m in options.models" :key="m.id" :value="m.id">
-                                {{ m.name }}{{ m.is_active ? '' : ' (Nonaktif)' }}
-                            </option>
-                        </select>
+                        />
                     </div>
 
                     <div class="lg:col-span-3">
                         <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Cell</label>
-                        <select
+                        <Select
                             v-model="form.cell_id"
-                            class="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+                            :options="cellOptions"
+                            placeholder="Semua cell"
                             @change="applyFilters"
-                        >
-                            <option value="">Semua cell</option>
-                            <option v-for="c in options.cells" :key="c.id" :value="c.id">
-                                {{ c.name }}{{ c.factory ? ` · ${c.factory}` : '' }}
-                            </option>
-                        </select>
+                        />
                     </div>
 
                     <div class="lg:col-span-2">
                         <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Dari</label>
-                        <input
-                            v-model="form.from"
-                            type="date"
-                            class="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
-                            @change="applyFilters"
-                        />
+                        <Input v-model="form.from" type="date" @change="applyFilters" />
                     </div>
 
                     <div class="lg:col-span-2">
                         <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Sampai</label>
-                        <input
-                            v-model="form.to"
-                            type="date"
-                            class="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
-                            @change="applyFilters"
-                        />
+                        <Input v-model="form.to" type="date" @change="applyFilters" />
                     </div>
 
                     <div class="flex items-end gap-2 lg:col-span-2">

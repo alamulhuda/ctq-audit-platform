@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import VChart from 'vue-echarts';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
@@ -16,79 +16,104 @@ const props = defineProps({
     labels: { type: Array, default: () => [] },
     values: { type: Array, default: () => [] },
     threshold: { type: Number, default: 20 },
-    accentColor: { type: String, default: '#0057b8' },
+    accentColor: { type: String, default: '#10b981' },
+});
+
+const isDark = ref(false);
+let observer = null;
+
+function syncTheme() {
+    isDark.value = document.documentElement.classList.contains('dark');
+}
+
+onMounted(() => {
+    syncTheme();
+    observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+});
+
+onBeforeUnmount(() => {
+    observer?.disconnect();
 });
 
 const hasData = computed(() => props.values.some((v) => v !== null && v !== undefined));
 
-const option = computed(() => ({
-    animationDuration: 350,
-    grid: { top: 22, right: 16, bottom: 26, left: 42 },
-    tooltip: {
-        trigger: 'axis',
-        backgroundColor: '#0f172a',
-        borderColor: '#1e293b',
-        textStyle: { color: '#f8fafc', fontSize: 12 },
-        formatter(params) {
-            const point = params?.[0];
-            if (!point) return '';
-            const val = point.value === null || point.value === undefined ? 'Tidak ada data' : `${point.value}%`;
-            return `<div style="font-weight:600;margin-bottom:2px">${point.axisValue}</div><div>Defect rate: <b>${val}</b></div>`;
-        },
-    },
-    xAxis: {
-        type: 'category',
-        data: props.labels,
-        boundaryGap: false,
-        axisLine: { lineStyle: { color: '#cbd5e1' } },
-        axisTick: { show: false },
-        axisLabel: { color: '#64748b', fontSize: 11 },
-    },
-    yAxis: {
-        type: 'value',
-        min: 0,
-        axisLabel: { color: '#64748b', fontSize: 11, formatter: '{value}%' },
-        splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
-    },
-    series: [
-        {
-            name: 'Defect rate',
-            type: 'line',
-            smooth: 0.25,
-            connectNulls: false,
-            symbol: 'circle',
-            symbolSize: 6,
-            data: props.values,
-            lineStyle: { width: 2.2, color: props.accentColor },
-            itemStyle: { color: props.accentColor, borderColor: '#ffffff', borderWidth: 1.5 },
-            areaStyle: {
-                color: {
-                    type: 'linear',
-                    x: 0,
-                    y: 0,
-                    x2: 0,
-                    y2: 1,
-                    colorStops: [
-                        { offset: 0, color: `${props.accentColor}26` },
-                        { offset: 1, color: `${props.accentColor}02` },
-                    ],
-                },
-            },
-            markLine: {
-                silent: true,
-                symbol: 'none',
-                lineStyle: { color: '#e11d48', type: 'dashed', width: 1.2 },
-                label: {
-                    formatter: `Ambang ${props.threshold}%`,
-                    position: 'insideEndTop',
-                    color: '#e11d48',
-                    fontSize: 10,
-                },
-                data: [{ yAxis: props.threshold }],
+const option = computed(() => {
+    const dark = isDark.value;
+    const axisColor = dark ? '#27272a' : '#e4e4e7';
+    const labelColor = dark ? '#a1a1aa' : '#71717a';
+    const tooltipBg = dark ? '#18181b' : '#09090b';
+    const tooltipBorder = dark ? '#27272a' : '#27272a';
+
+    return {
+        animationDuration: 350,
+        grid: { top: 22, right: 16, bottom: 26, left: 42 },
+        tooltip: {
+            trigger: 'axis',
+            backgroundColor: tooltipBg,
+            borderColor: tooltipBorder,
+            textStyle: { color: '#fafafa', fontSize: 12 },
+            formatter(params) {
+                const point = params?.[0];
+                if (!point) return '';
+                const val = point.value === null || point.value === undefined ? 'Tidak ada data' : `${point.value}%`;
+                return `<div style="font-weight:600;margin-bottom:2px">${point.axisValue}</div><div>Defect rate: <b>${val}</b></div>`;
             },
         },
-    ],
-}));
+        xAxis: {
+            type: 'category',
+            data: props.labels,
+            boundaryGap: false,
+            axisLine: { lineStyle: { color: axisColor } },
+            axisTick: { show: false },
+            axisLabel: { color: labelColor, fontSize: 11 },
+        },
+        yAxis: {
+            type: 'value',
+            min: 0,
+            axisLabel: { color: labelColor, fontSize: 11, formatter: '{value}%' },
+            splitLine: { lineStyle: { color: axisColor, type: 'dashed' } },
+        },
+        series: [
+            {
+                name: 'Defect rate',
+                type: 'line',
+                smooth: 0.25,
+                connectNulls: false,
+                symbol: 'circle',
+                symbolSize: 6,
+                data: props.values,
+                lineStyle: { width: 2.2, color: props.accentColor },
+                itemStyle: { color: props.accentColor, borderColor: dark ? '#121212' : '#ffffff', borderWidth: 1.5 },
+                areaStyle: {
+                    color: {
+                        type: 'linear',
+                        x: 0,
+                        y: 0,
+                        x2: 0,
+                        y2: 1,
+                        colorStops: [
+                            { offset: 0, color: `${props.accentColor}2e` },
+                            { offset: 1, color: `${props.accentColor}00` },
+                        ],
+                    },
+                },
+                markLine: {
+                    silent: true,
+                    symbol: 'none',
+                    lineStyle: { color: '#f43f5e', type: 'dashed', width: 1.2 },
+                    label: {
+                        formatter: `Ambang ${props.threshold}%`,
+                        position: 'insideEndTop',
+                        color: '#f43f5e',
+                        fontSize: 10,
+                    },
+                    data: [{ yAxis: props.threshold }],
+                },
+            },
+        ],
+    };
+});
 </script>
 
 <template>
