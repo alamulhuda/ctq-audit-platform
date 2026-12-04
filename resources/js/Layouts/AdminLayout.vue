@@ -1,46 +1,38 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
+import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui';
 import {
     AlertTriangle,
     BarChart3,
     Boxes,
-    CalendarDays,
     CheckCircle2,
-    ChevronLeft,
     ChevronRight,
+    ChevronsUpDown,
     ClipboardCheck,
+    Database,
     FileSpreadsheet,
-    FileUp,
-    FolderTree,
-    History,
     LayoutDashboard,
     Layers,
     LogOut,
-    Menu,
     Moon,
+    PanelLeft,
     Settings,
-    Shield,
-    SlidersHorizontal,
     Sun,
-    Tag,
-    Upload,
-    Users,
     X,
     XCircle,
 } from 'lucide-vue-next';
-import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
 import { cn } from '@/lib/utils';
 
 const props = defineProps({
-    title: { type: String, default: 'Admin Panel' },
+    title: { type: String, default: 'Dashboard' },
 });
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
-const currentUrl = computed(() => page.url);
+const currentUrl = computed(() => page.url.split('?')[0]);
 
 const sidebarCollapsed = ref(false);
 const mobileOpen = ref(false);
@@ -48,13 +40,112 @@ const isDark = ref(false);
 const toast = ref(null);
 let toastTimer = null;
 
+const navTree = [
+    {
+        key: 'rqc',
+        label: 'RQC',
+        icon: ClipboardCheck,
+        items: [
+            { label: 'Input Data RQC', href: '/admin-v2/rqc-inspections', soon: true },
+            { label: 'Unggah RQC', href: '/admin-v2/rqc-import', soon: true },
+        ],
+    },
+    {
+        key: 'tqc',
+        label: 'TQC',
+        icon: FileSpreadsheet,
+        items: [
+            { label: 'Unggah TQC', href: '/admin-v2/tqc-import', soon: true },
+            { label: 'Riwayat Unggah', href: '/admin-v2/tqc-imports', soon: true },
+            { label: 'Data TQC', href: '/admin-v2/tqc-inspections', soon: true },
+            { label: 'Kalender Produksi', href: '/admin-v2/tqc-daily-checks', soon: true },
+        ],
+    },
+    {
+        key: 'setup',
+        label: 'Setup CTQ',
+        icon: Boxes,
+        items: [
+            { label: 'Model & Setup', href: '/admin-v2/models' },
+            { label: 'Proses CTQ', href: '/admin-v2/model-processes' },
+            { label: 'Grup USP', href: '/admin-v2/usp-groups' },
+        ],
+    },
+    {
+        key: 'master',
+        label: 'Master Data',
+        icon: Database,
+        items: [
+            { label: 'Area', href: '/admin-v2/areas' },
+            { label: 'Cell', href: '/admin-v2/cells' },
+            { label: 'Tipe CTQ', href: '/admin-v2/ctq-types' },
+            { label: 'Artikel', href: '/admin-v2/articles' },
+            { label: 'Purchase Order', href: '/admin-v2/purchase-orders' },
+        ],
+    },
+    {
+        key: 'settings',
+        label: 'Akses & Pengaturan',
+        icon: Settings,
+        items: [
+            { label: 'Pengguna', href: '/admin-v2/users' },
+            { label: 'Peran', href: '/admin-v2/roles' },
+            { label: 'Pengaturan Domain', href: '/admin-v2/settings' },
+            { label: 'Tampilan Dashboard', href: '/admin-v2/dashboard-settings' },
+        ],
+    },
+];
+
+const openGroups = reactive({
+    rqc: false,
+    tqc: false,
+    setup: true,
+    master: true,
+    settings: true,
+});
+
+function isItemActive(href) {
+    if (href === '/admin-v2') {
+        return currentUrl.value === '/admin-v2';
+    }
+    return currentUrl.value === href || currentUrl.value.startsWith(href + '/');
+}
+
+function isGroupActive(group) {
+    return group.items.some((item) => !item.soon && isItemActive(item.href));
+}
+
+const activeBreadcrumb = computed(() => {
+    if (currentUrl.value === '/admin-v2') {
+        return { group: 'Platform', page: 'Dashboard' };
+    }
+    for (const group of navTree) {
+        const match = group.items.find((item) => !item.soon && isItemActive(item.href));
+        if (match) {
+            return { group: group.label, page: props.title || match.label };
+        }
+    }
+    return { group: 'Platform', page: props.title };
+});
+
 onMounted(() => {
     sidebarCollapsed.value = localStorage.getItem('admin_sidebar_collapsed') === '1';
     isDark.value = localStorage.getItem('admin_theme') === 'dark';
     document.documentElement.classList.toggle('dark', isDark.value);
+
+    // Pastikan grup yang sedang aktif otomatis terbuka
+    for (const group of navTree) {
+        if (isGroupActive(group)) {
+            openGroups[group.key] = true;
+        }
+    }
 });
 
 function toggleSidebar() {
+    if (window.innerWidth < 1024) {
+        mobileOpen.value = !mobileOpen.value;
+        return;
+    }
     sidebarCollapsed.value = !sidebarCollapsed.value;
     localStorage.setItem('admin_sidebar_collapsed', sidebarCollapsed.value ? '1' : '0');
 }
@@ -87,75 +178,23 @@ watch(
     { immediate: true, deep: true },
 );
 
-const navGroups = [
-    {
-        label: 'Utama',
-        items: [
-            { label: 'Dashboard', href: '/admin-v2', icon: LayoutDashboard, exact: true },
-        ],
-    },
-    {
-        label: 'RQC',
-        items: [
-            { label: 'Input Data RQC', href: '/admin-v2/rqc-inspections', icon: ClipboardCheck, soon: true },
-            { label: 'Unggah RQC', href: '/admin-v2/rqc-import', icon: Upload, soon: true },
-        ],
-    },
-    {
-        label: 'TQC',
-        items: [
-            { label: 'Unggah TQC', href: '/admin-v2/tqc-import', icon: FileUp, soon: true },
-            { label: 'Riwayat Unggah', href: '/admin-v2/tqc-imports', icon: History, soon: true },
-            { label: 'Data TQC', href: '/admin-v2/tqc-inspections', icon: FileSpreadsheet, soon: true },
-            { label: 'Kalender Produksi', href: '/admin-v2/tqc-daily-checks', icon: CalendarDays, soon: true },
-        ],
-    },
-    {
-        label: 'Setup CTQ',
-        items: [
-            { label: 'Model & Setup', href: '/admin-v2/models', icon: Boxes },
-            { label: 'Proses CTQ', href: '/admin-v2/model-processes', icon: FolderTree },
-            { label: 'Grup USP', href: '/admin-v2/usp-groups', icon: Layers },
-        ],
-    },
-    {
-        label: 'Master',
-        items: [
-            { label: 'Area', href: '/admin-v2/areas', icon: Layers },
-            { label: 'Cell', href: '/admin-v2/cells', icon: Boxes },
-            { label: 'Tipe CTQ', href: '/admin-v2/ctq-types', icon: Tag },
-            { label: 'Artikel', href: '/admin-v2/articles', icon: Tag },
-            { label: 'Purchase Order', href: '/admin-v2/purchase-orders', icon: FileSpreadsheet },
-        ],
-    },
-    {
-        label: 'Akses & Pengaturan',
-        items: [
-            { label: 'Pengguna', href: '/admin-v2/users', icon: Users },
-            { label: 'Peran', href: '/admin-v2/roles', icon: Shield },
-            { label: 'Pengaturan Domain', href: '/admin-v2/settings', icon: Settings },
-            { label: 'Tampilan Dashboard', href: '/admin-v2/dashboard-settings', icon: SlidersHorizontal },
-        ],
-    },
+const workspaceItems = [
+    { key: 'admin-v2', label: 'Admin Panel (Vue)', icon: LayoutDashboard },
+    { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
+    { separator: true },
+    { key: 'filament', label: 'Panel Filament (Lama)', icon: Layers },
 ];
 
-function isActive(item) {
-    const cleanUrl = currentUrl.value.split('?')[0];
-    if (item.exact) {
-        return cleanUrl === item.href;
-    }
-    return cleanUrl === item.href || cleanUrl.startsWith(item.href + '/');
-}
-
-function logout() {
-    router.post('/logout');
+function handleWorkspace(item) {
+    if (item.key === 'admin-v2') router.visit('/admin-v2');
+    else if (item.key === 'auditor') router.visit('/');
+    else if (item.key === 'filament') window.location.href = '/admin';
 }
 
 const userMenuItems = computed(() => [
+    { key: 'theme', label: isDark.value ? 'Mode Terang' : 'Mode Gelap', icon: isDark.value ? Sun : Moon },
     { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
     { key: 'filament', label: 'Panel Filament (Lama)', icon: Layers },
-    { separator: true },
-    { key: 'theme', label: isDark.value ? 'Mode Terang' : 'Mode Gelap', icon: isDark.value ? Sun : Moon },
     { separator: true },
     { key: 'logout', label: 'Keluar', icon: LogOut, destructive: true },
 ]);
@@ -164,7 +203,15 @@ function handleUserMenu(item) {
     if (item.key === 'auditor') router.visit('/');
     else if (item.key === 'filament') window.location.href = '/admin';
     else if (item.key === 'theme') toggleTheme();
-    else if (item.key === 'logout') logout();
+    else if (item.key === 'logout') router.post('/logout');
+}
+
+function initials(name) {
+    return (name || 'A')
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase() ?? '')
+        .join('');
 }
 </script>
 
@@ -173,159 +220,178 @@ function handleUserMenu(item) {
         <!-- Mobile backdrop -->
         <div
             v-if="mobileOpen"
-            class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] lg:hidden"
+            class="fixed inset-0 z-40 bg-black/60 backdrop-blur-[1px] lg:hidden"
             @click="mobileOpen = false"
         />
 
-        <!-- Sidebar -->
+        <!-- shadcn-vue Sidebar -->
         <aside
             :class="
                 cn(
-                    'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-border bg-card transition-all duration-200 lg:static lg:translate-x-0',
+                    'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-border bg-card transition-all duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
                     sidebarCollapsed ? 'lg:w-16' : 'lg:w-64',
                     mobileOpen ? 'w-64 translate-x-0' : '-translate-x-full',
                 )
             "
         >
-            <!-- Brand header -->
-            <div class="flex h-14 items-center justify-between border-b border-border px-3.5">
-                <Link href="/admin-v2" class="flex min-w-0 items-center gap-2.5">
-                    <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-sm">
-                        CTQ
-                    </div>
-                    <div v-if="!sidebarCollapsed || mobileOpen" class="min-w-0">
-                        <div class="truncate text-sm font-semibold leading-tight text-foreground">
-                            CTQ Audit
-                        </div>
-                        <div class="truncate text-[11px] text-muted-foreground">
-                            Admin Panel v2
-                        </div>
-                    </div>
-                </Link>
-
-                <button
-                    type="button"
-                    class="hidden rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground lg:inline-flex"
-                    :title="sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'"
-                    @click="toggleSidebar"
-                >
-                    <ChevronRight v-if="sidebarCollapsed" class="size-4" />
-                    <ChevronLeft v-else class="size-4" />
-                </button>
-
-                <button
-                    type="button"
-                    class="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
-                    @click="mobileOpen = false"
-                >
-                    <X class="size-4" />
-                </button>
+            <!-- Sidebar Header: Workspace Switcher (shadcn sidebar-07 style) -->
+            <div class="p-2.5">
+                <DropdownMenu align="start" label="Pindah Ruang Kerja" :items="workspaceItems" @select="handleWorkspace">
+                    <template #trigger>
+                        <button
+                            type="button"
+                            class="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-accent"
+                        >
+                            <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-sm">
+                                CTQ
+                            </div>
+                            <div v-if="!sidebarCollapsed || mobileOpen" class="grid min-w-0 flex-1 leading-tight">
+                                <span class="truncate text-sm font-semibold text-foreground">CTQ Audit</span>
+                                <span class="truncate text-xs text-muted-foreground">Admin Panel</span>
+                            </div>
+                            <ChevronsUpDown v-if="!sidebarCollapsed || mobileOpen" class="size-4 shrink-0 text-muted-foreground" />
+                        </button>
+                    </template>
+                </DropdownMenu>
             </div>
 
-            <!-- Navigation -->
-            <nav class="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
-                <div v-for="group in navGroups" :key="group.label">
-                    <div
-                        v-if="!sidebarCollapsed || mobileOpen"
-                        class="mb-1 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80"
-                    >
-                        {{ group.label }}
-                    </div>
-                    <div class="space-y-0.5">
-                        <template v-for="item in group.items" :key="item.href">
-                            <span
-                                v-if="item.soon"
-                                :title="sidebarCollapsed ? `${item.label} (Segera)` : undefined"
-                                class="flex cursor-not-allowed items-center justify-between rounded-md px-2.5 py-1.5 text-sm text-muted-foreground/55"
-                            >
-                                <span class="flex min-w-0 items-center gap-2.5">
-                                    <component :is="item.icon" class="size-4 shrink-0" />
-                                    <span v-if="!sidebarCollapsed || mobileOpen" class="truncate">{{ item.label }}</span>
-                                </span>
-                                <span
-                                    v-if="!sidebarCollapsed || mobileOpen"
-                                    class="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-                                >
-                                    Tahap berikutnya
-                                </span>
-                            </span>
+            <!-- Sidebar Content: Platform + Collapsible Tree -->
+            <nav class="flex-1 space-y-1 overflow-y-auto px-2.5 py-2">
+                <div
+                    v-if="!sidebarCollapsed || mobileOpen"
+                    class="px-2 pb-1 text-xs font-medium text-muted-foreground"
+                >
+                    Platform
+                </div>
 
-                            <Link
-                                v-else
-                                :href="item.href"
-                                :title="sidebarCollapsed ? item.label : undefined"
-                                :class="
-                                    cn(
-                                        'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
-                                        isActive(item)
-                                            ? 'bg-primary text-primary-foreground shadow-sm'
-                                            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                                    )
-                                "
-                                @click="mobileOpen = false"
-                            >
-                                <component :is="item.icon" class="size-4 shrink-0" />
-                                <span v-if="!sidebarCollapsed || mobileOpen" class="truncate">{{ item.label }}</span>
-                            </Link>
-                        </template>
-                    </div>
+                <!-- Dashboard top-level item -->
+                <Link
+                    href="/admin-v2"
+                    :title="sidebarCollapsed ? 'Dashboard' : undefined"
+                    :class="
+                        cn(
+                            'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
+                            isItemActive('/admin-v2')
+                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                        )
+                    "
+                    @click="mobileOpen = false"
+                >
+                    <LayoutDashboard class="size-4 shrink-0" />
+                    <span v-if="!sidebarCollapsed || mobileOpen" class="truncate">Dashboard</span>
+                </Link>
+
+                <!-- Collapsible Groups (exact shadcn-vue sidebar tree with left guide line) -->
+                <div class="space-y-0.5 pt-1">
+                    <CollapsibleRoot
+                        v-for="group in navTree"
+                        :key="group.key"
+                        v-model:open="openGroups[group.key]"
+                    >
+                        <CollapsibleTrigger
+                            :title="sidebarCollapsed ? group.label : undefined"
+                            :class="
+                                cn(
+                                    'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
+                                    isGroupActive(group)
+                                        ? 'text-foreground'
+                                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                                )
+                            "
+                            @click="sidebarCollapsed && (sidebarCollapsed = false)"
+                        >
+                            <component :is="group.icon" class="size-4 shrink-0" />
+                            <span v-if="!sidebarCollapsed || mobileOpen" class="flex-1 truncate text-left">
+                                {{ group.label }}
+                            </span>
+                            <ChevronRight
+                                v-if="!sidebarCollapsed || mobileOpen"
+                                class="size-4 shrink-0 text-muted-foreground transition-transform duration-200"
+                                :class="openGroups[group.key] && 'rotate-90'"
+                            />
+                        </CollapsibleTrigger>
+
+                        <CollapsibleContent v-if="!sidebarCollapsed || mobileOpen">
+                            <ul class="ml-3.5 mt-0.5 space-y-0.5 border-l border-border pl-2.5 py-0.5">
+                                <li v-for="item in group.items" :key="item.href">
+                                    <span
+                                        v-if="item.soon"
+                                        class="flex cursor-not-allowed items-center justify-between rounded-md px-2 py-1.5 text-sm text-muted-foreground/50"
+                                    >
+                                        <span class="truncate">{{ item.label }}</span>
+                                        <span class="text-[10px]">Segera</span>
+                                    </span>
+
+                                    <Link
+                                        v-else
+                                        :href="item.href"
+                                        :class="
+                                            cn(
+                                                'flex items-center rounded-md px-2 py-1.5 text-sm transition-colors',
+                                                isItemActive(item.href)
+                                                    ? 'bg-primary font-medium text-primary-foreground shadow-sm'
+                                                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                                            )
+                                        "
+                                        @click="mobileOpen = false"
+                                    >
+                                        <span class="truncate">{{ item.label }}</span>
+                                    </Link>
+                                </li>
+                            </ul>
+                        </CollapsibleContent>
+                    </CollapsibleRoot>
                 </div>
             </nav>
 
-            <!-- Footer links -->
-            <div class="space-y-1 border-t border-border p-2.5">
-                <Link
-                    href="/"
-                    :title="sidebarCollapsed ? 'Dashboard Auditor' : undefined"
-                    class="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                    <BarChart3 class="size-4 shrink-0" />
-                    <span v-if="!sidebarCollapsed || mobileOpen" class="truncate">Dashboard Auditor</span>
-                </Link>
-                <a
-                    href="/admin"
-                    :title="sidebarCollapsed ? 'Panel Filament (Lama)' : undefined"
-                    class="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                    <Layers class="size-4 shrink-0" />
-                    <span v-if="!sidebarCollapsed || mobileOpen" class="truncate">Panel Filament (Lama)</span>
-                </a>
+            <!-- Sidebar Footer: User Profile Dropdown (shadcn sidebar-07 style) -->
+            <div v-if="user" class="border-t border-border p-2.5">
+                <DropdownMenu align="start" :label="user.email" :items="userMenuItems" @select="handleUserMenu">
+                    <template #trigger>
+                        <button
+                            type="button"
+                            class="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-accent"
+                        >
+                            <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-xs font-semibold text-primary">
+                                {{ initials(user.name) }}
+                            </div>
+                            <div v-if="!sidebarCollapsed || mobileOpen" class="grid min-w-0 flex-1 leading-tight">
+                                <span class="truncate text-sm font-medium text-foreground">{{ user.name }}</span>
+                                <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
+                            </div>
+                            <ChevronsUpDown v-if="!sidebarCollapsed || mobileOpen" class="size-4 shrink-0 text-muted-foreground" />
+                        </button>
+                    </template>
+                </DropdownMenu>
             </div>
         </aside>
 
-        <!-- Main content -->
+        <!-- Inset Main Content -->
         <div class="flex min-w-0 flex-1 flex-col">
-            <!-- Topbar -->
-            <header class="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/85 px-4 backdrop-blur">
-                <div class="flex items-center gap-2.5">
-                    <Button variant="ghost" size="icon" class="lg:hidden" @click="mobileOpen = true">
-                        <Menu class="size-5" />
+            <!-- Topbar with PanelLeft trigger + Vertical Separator + Breadcrumb -->
+            <header class="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/85 px-4 backdrop-blur">
+                <div class="flex min-w-0 items-center gap-2">
+                    <Button variant="ghost" size="icon" class="size-8" title="Toggle sidebar" @click="toggleSidebar">
+                        <PanelLeft class="size-4" />
                     </Button>
-                    <span class="text-sm font-medium text-foreground">{{ title }}</span>
-                    <Badge variant="outline" class="hidden sm:inline-flex">Vue 3 + shadcn-vue</Badge>
+                    <div class="mx-1 h-4 w-px bg-border" />
+                    <nav class="flex min-w-0 items-center gap-1.5 text-sm">
+                        <span class="hidden truncate text-muted-foreground sm:inline">
+                            {{ activeBreadcrumb.group }}
+                        </span>
+                        <ChevronRight class="hidden size-3.5 shrink-0 text-muted-foreground sm:inline" />
+                        <span class="truncate font-medium text-foreground">
+                            {{ activeBreadcrumb.page }}
+                        </span>
+                    </nav>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" :title="isDark ? 'Mode terang' : 'Mode gelap'" @click="toggleTheme">
+                <div class="flex items-center gap-1.5">
+                    <Button variant="ghost" size="icon" class="size-8" :title="isDark ? 'Mode terang' : 'Mode gelap'" @click="toggleTheme">
                         <Sun v-if="isDark" class="size-4" />
                         <Moon v-else class="size-4" />
                     </Button>
-
-                    <DropdownMenu
-                        v-if="user"
-                        :label="`${user.name} · Admin`"
-                        :items="userMenuItems"
-                        @select="handleUserMenu"
-                    >
-                        <template #trigger>
-                            <Button variant="outline" size="sm" class="gap-2">
-                                <span class="flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
-                                    {{ user.name?.slice(0, 1)?.toUpperCase() || 'A' }}
-                                </span>
-                                <span class="hidden max-w-[120px] truncate sm:inline">{{ user.name }}</span>
-                            </Button>
-                        </template>
-                    </DropdownMenu>
                 </div>
             </header>
 
@@ -350,14 +416,14 @@ function handleUserMenu(item) {
                 v-if="toast"
                 class="fixed bottom-4 right-4 z-50 flex max-w-sm items-start gap-2.5 rounded-lg border bg-card p-3.5 text-sm shadow-lg"
                 :class="{
-                    'border-emerald-200 dark:border-emerald-800': toast.type === 'success',
-                    'border-amber-200 dark:border-amber-800': toast.type === 'warning',
-                    'border-rose-200 dark:border-rose-800': toast.type === 'error',
+                    'border-emerald-500/40': toast.type === 'success',
+                    'border-amber-500/40': toast.type === 'warning',
+                    'border-rose-500/40': toast.type === 'error',
                 }"
             >
-                <CheckCircle2 v-if="toast.type === 'success'" class="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                <AlertTriangle v-else-if="toast.type === 'warning'" class="mt-0.5 size-4 shrink-0 text-amber-600" />
-                <XCircle v-else class="mt-0.5 size-4 shrink-0 text-rose-600" />
+                <CheckCircle2 v-if="toast.type === 'success'" class="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                <AlertTriangle v-else-if="toast.type === 'warning'" class="mt-0.5 size-4 shrink-0 text-amber-500" />
+                <XCircle v-else class="mt-0.5 size-4 shrink-0 text-rose-500" />
                 <p class="flex-1 text-foreground">{{ toast.message }}</p>
                 <button type="button" class="text-muted-foreground hover:text-foreground" @click="toast = null">
                     <X class="size-3.5" />
