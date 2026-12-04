@@ -129,8 +129,15 @@ class ManageDashboardSettings extends Page
                     ->icon(Heroicon::OutlinedListBullet)
                     ->description('Banyak baris pada panel top defect/proses dan daftar temuan Immediate Action.')
                     ->schema([
+                        TextInput::make('panel_row_limit')
+                            ->label('Jumlah baris panel area (RQC/TQC)')
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(20)
+                            ->required()
+                            ->helperText('Sisanya digabung menjadi satu baris "Lainnya" agar panel tetap lega.'),
                         TextInput::make('top_defect_limit')
-                            ->label('Jumlah baris panel (proses/defect)')
+                            ->label('Jumlah baris detail/top defect')
                             ->integer()
                             ->minValue(1)
                             ->maxValue(50)
@@ -181,6 +188,7 @@ class ManageDashboardSettings extends Page
             ),
             'top_defect_limit' => max(1, (int) $data['top_defect_limit']),
             'findings_limit' => max(1, (int) $data['findings_limit']),
+            'panel_row_limit' => max(1, (int) $data['panel_row_limit']),
             'summary_widgets' => DashboardWidgets::normalize('summary', (array) ($data['summary_widgets'] ?? [])),
             'rqc_widgets' => DashboardWidgets::normalize('rqc', (array) ($data['rqc_widgets'] ?? [])),
         ]);
@@ -202,6 +210,7 @@ class ManageDashboardSettings extends Page
             'chart_point_width' => $settings->chart_point_width ?? DashboardSetting::CHART_POINT_WIDTH,
             'top_defect_limit' => $settings->top_defect_limit ?? 10,
             'findings_limit' => $settings->findings_limit ?? 20,
+            'panel_row_limit' => $settings->panel_row_limit ?? 6,
             'summary_widgets' => DashboardWidgets::normalize('summary', $settings->summary_widgets),
             'rqc_widgets' => DashboardWidgets::normalize('rqc', $settings->rqc_widgets),
         ];

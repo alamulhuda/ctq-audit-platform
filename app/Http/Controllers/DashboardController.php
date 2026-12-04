@@ -86,17 +86,30 @@ class DashboardController extends Controller
         );
 
         $rqcAreas = [];
-        $panelLimit = max(1, (int) $settings['top_defect_limit']);
+        $panelLimit = max(1, (int) $settings['panel_row_limit']);
 
         if ($model) {
             $rqcAreas = $this->rqc->areaSummaries($dataFilters, $model['id']);
 
             foreach ($rqcAreas as $index => $area) {
-                $rqcAreas[$index]['top_processes'] = array_slice(
-                    $this->rqc->processRates($dataFilters, $model['id'], $area['id']),
-                    0,
-                    $panelLimit,
-                );
+                $processes = $this->rqc->processRates($dataFilters, $model['id'], $area['id']);
+                $top = array_slice($processes, 0, $panelLimit);
+                $rest = array_slice($processes, $panelLimit);
+
+                if ($rest !== []) {
+                    $restSample = (int) array_sum(array_column($rest, 'sample'));
+                    $restDefect = (int) array_sum(array_column($rest, 'defect'));
+
+                    $top[] = [
+                        'id' => null,
+                        'name' => 'Lainnya ('.count($rest).')',
+                        'sample' => $restSample,
+                        'defect' => $restDefect,
+                        'defect_rate' => $restSample > 0 ? $restDefect / $restSample : null,
+                    ];
+                }
+
+                $rqcAreas[$index]['top_processes'] = $top;
             }
         }
 
@@ -114,7 +127,7 @@ class DashboardController extends Controller
             'dailySeries' => $dailySeries,
             'weeklySeries' => $weeklySeries,
             'rqcAreas' => $rqcAreas,
-            'tqcAreas' => $this->tqc->areaBreakdown($dataFilters),
+            'tqcAreas' => $this->tqc->areaBreakdown($dataFilters, $panelLimit),
             'focus' => $this->rqc->focusLabels($dataFilters),
             'settings' => $settings,
         ]);

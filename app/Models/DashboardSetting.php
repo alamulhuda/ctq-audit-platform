@@ -39,6 +39,7 @@ class DashboardSetting extends Model
         'chart_point_width',
         'top_defect_limit',
         'findings_limit',
+        'panel_row_limit',
         'summary_widgets',
         'rqc_widgets',
     ];
@@ -51,6 +52,7 @@ class DashboardSetting extends Model
             'chart_point_width' => 'integer',
             'top_defect_limit' => 'integer',
             'findings_limit' => 'integer',
+            'panel_row_limit' => 'integer',
             'summary_widgets' => 'array',
             'rqc_widgets' => 'array',
         ];
@@ -67,6 +69,7 @@ class DashboardSetting extends Model
             'chart_point_width' => self::CHART_POINT_WIDTH,
             'top_defect_limit' => 10,
             'findings_limit' => 20,
+            'panel_row_limit' => 6,
             'summary_widgets' => DashboardWidgets::defaults('summary'),
             'rqc_widgets' => DashboardWidgets::defaults('rqc'),
         ];

@@ -94,6 +94,7 @@ class AuditDashboardService
                 return [
                     'key' => $bucket['key'],
                     'label' => $bucket['label'],
+                    'month' => $bucket['month'] ?? null,
                     'year' => $bucket['year'],
                     'start' => $bucket['start'],
                     'end' => $bucket['end'],
@@ -809,6 +810,7 @@ class AuditDashboardService
             ),
             'top_defect_limit' => max(1, (int) $dashboard->top_defect_limit),
             'findings_limit' => max(1, (int) $dashboard->findings_limit),
+            'panel_row_limit' => max(1, (int) $dashboard->panel_row_limit),
             'summary_widgets' => $this->widgets($dashboard->summary_widgets, 'summary'),
             'rqc_widgets' => $this->widgets($dashboard->rqc_widgets, 'rqc'),
         ];

@@ -20,7 +20,7 @@ final class DashboardPeriods
     public static function expression(string $period, string $column): string
     {
         return match ($period) {
-            DashboardFilters::WEEKLY => "DATE_SUB({$column}, INTERVAL WEEKDAY({$column}) DAY)",
+            DashboardFilters::WEEKLY => "DATE_SUB({$column}, INTERVAL MOD(DAY({$column}) - 1, 7) DAY)",
             DashboardFilters::MONTHLY => "DATE_FORMAT({$column}, '%Y-%m-01')",
             default => $column,
         };
@@ -48,16 +48,39 @@ final class DashboardPeriods
         }
 
         if ($period === DashboardFilters::WEEKLY) {
-            $start = $filters->dateFrom->startOfWeek(CarbonImmutable::MONDAY);
+            $lastMonth = $filters->dateTo->startOfMonth();
 
-            for ($week = $start; $week->lessThanOrEqualTo($filters->dateTo); $week = $week->addWeek()) {
-                $buckets[] = [
-                    'key' => $week->toDateString(),
-                    'label' => 'Minggu '.self::dailyLabel($week),
-                    'year' => $week->format('Y'),
-                    'start' => $week->toDateString(),
-                    'end' => $week->addDays(4)->toDateString(),
-                ];
+            for ($month = $filters->dateFrom->startOfMonth(); $month->lessThanOrEqualTo($lastMonth); $month = $month->addMonth()) {
+                $monthEnd = $month->endOfMonth();
+
+                // Week 1 = tanggal 1-7, Week 2 = 8-14, Week 3 = 15-21,
+                // Week 4 = 22-28, Week 5 = 29-akhir bulan.
+                for ($week = 0; $week < 5; $week++) {
+                    $start = $month->addDays($week * 7);
+
+                    if ($start->greaterThan($monthEnd)) {
+                        break;
+                    }
+
+                    $end = $start->addDays(6);
+
+                    if ($end->greaterThan($monthEnd)) {
+                        $end = $monthEnd;
+                    }
+
+                    if ($end->lessThan($filters->dateFrom) || $start->greaterThan($filters->dateTo)) {
+                        continue;
+                    }
+
+                    $buckets[] = [
+                        'key' => $start->toDateString(),
+                        'label' => 'Week '.($week + 1),
+                        'month' => self::MONTHS_SHORT[(int) $month->month],
+                        'year' => $month->format('Y'),
+                        'start' => $start->toDateString(),
+                        'end' => $end->toDateString(),
+                    ];
+                }
             }
 
             return $buckets;

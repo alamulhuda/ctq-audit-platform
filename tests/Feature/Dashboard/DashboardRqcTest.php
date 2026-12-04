@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Article;
 use App\Models\Cell;
 use App\Models\CtqType;
+use App\Models\DashboardSetting;
 use App\Models\Model as ProductionModel;
 use App\Models\ModelCell;
 use App\Models\ModelProcess;
@@ -314,12 +315,18 @@ class DashboardRqcTest extends TestCase
                 ->where('rqc.sessions', 1)
                 ->where('rqc.defect', 2)
                 ->where('rqc.threshold', 0.05)
-                ->has('weeklySeries', 1)
-                ->where('weeklySeries.0.key', '2026-11-02')
-                ->where('weeklySeries.0.label', 'Minggu 02 Nov')
+                ->has('weeklySeries', 2)
+                ->where('weeklySeries.0.key', '2026-11-01')
+                ->where('weeklySeries.0.label', 'Week 1')
+                ->where('weeklySeries.0.month', 'Nov')
+                ->where('weeklySeries.0.start', '2026-11-01')
+                ->where('weeklySeries.0.end', '2026-11-07')
                 ->where('weeklySeries.0.sessions', 1)
                 ->where('weeklySeries.0.defect', 2)
                 ->where('weeklySeries.0.sample', 20)
+                ->where('weeklySeries.1.key', '2026-11-08')
+                ->where('weeklySeries.1.label', 'Week 2')
+                ->where('weeklySeries.1.sample', 0)
             );
     }
 
@@ -524,6 +531,30 @@ class DashboardRqcTest extends TestCase
                 ->where('tqc.sample', 960)
                 ->where('totalPassRate', fn ($value) => abs($value - ((0.9 + (1 - 110 / 960)) / 2)) < 0.0000001)
                 ->where('tqcAreas.0.top_defects.0.qty', 96)
+            );
+    }
+
+    public function test_tqc_area_panel_limits_rows_and_aggregates_the_rest(): void
+    {
+        DashboardSetting::query()->firstOrFail()->update(['panel_row_limit' => 1]);
+
+        $this->createTqcWithDefects('2026-11-02', [
+            'A' => 1,
+            'B' => 2,
+            'C' => 3,
+        ], 960);
+
+        $this->actingAs(User::factory()->auditor()->create())
+            ->get('/dashboard?'.http_build_query([
+                'date_from' => '2026-11-02',
+                'date_to' => '2026-11-02',
+                'period' => 'daily',
+            ]))
+            ->assertInertia(fn ($page) => $page
+                ->has('tqcAreas.0.top_defects', 1)
+                ->where('tqcAreas.0.top_defects.0.qty', 3)
+                ->where('tqcAreas.0.other.qty', 3)
+                ->where('tqcAreas.0.other.count', 2)
             );
     }
 

@@ -187,6 +187,7 @@ class TqcDashboardService
                 return [
                     'key' => $bucket['key'],
                     'label' => $bucket['label'],
+                    'month' => $bucket['month'] ?? null,
                     'year' => $bucket['year'],
                     'start' => $bucket['start'],
                     'end' => $bucket['end'],
@@ -209,7 +210,7 @@ class TqcDashboardService
      */
     public function areaBreakdown(DashboardFilters $filters, ?int $limit = null): array
     {
-        $limit ??= max(1, (int) DashboardSetting::current()->top_defect_limit);
+        $limit ??= max(1, (int) DashboardSetting::current()->panel_row_limit);
         $sample = $this->summary($filters)['sample'];
         $category = "COALESCE(NULLIF(tqc_inspections.category, ''), 'Tanpa kategori')";
 
@@ -224,7 +225,9 @@ class TqcDashboardService
         return $rows
             ->groupBy('category')
             ->map(function ($group, string $name) use ($sample, $limit): array {
+                $group = $group->sortByDesc('qty');
                 $defect = (int) $group->sum('qty');
+                $rest = $group->slice($limit);
 
                 return [
                     'name' => $name,
@@ -240,6 +243,11 @@ class TqcDashboardService
                         ])
                         ->values()
                         ->all(),
+                    'other' => $rest->isEmpty() ? null : [
+                        'qty' => (int) $rest->sum('qty'),
+                        'rate' => $sample > 0 ? (int) $rest->sum('qty') / $sample : null,
+                        'count' => $rest->count(),
+                    ],
                 ];
             })
             ->sortByDesc('defect')

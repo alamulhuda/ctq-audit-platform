@@ -46,6 +46,7 @@ class DashboardSettingsTest extends TestCase
 
         DashboardSetting::query()->firstOrFail()->update([
             'chart_point_width' => 40,
+            'panel_row_limit' => 4,
             'daily_defect_threshold' => 35,
             'weekly_defect_threshold' => 3,
             'top_defect_limit' => 1,
@@ -71,6 +72,7 @@ class DashboardSettingsTest extends TestCase
                 ->where('filters.resolved_period', 'weekly')
                 ->where('rqc.threshold', 0.03)
                 ->where('settings.chart_point_width', 40)
+                ->where('settings.panel_row_limit', 4)
                 ->where('settings.summary_widgets', ['weekly_defect_rate', 'daily_pass_rate'])
                 ->where('settings.rqc_widgets', ['immediate_action', 'consistency'])
                 ->where('settings.top_defect_limit', 1)
@@ -114,6 +116,7 @@ class DashboardSettingsTest extends TestCase
 
         $page->fillForm([
             'chart_point_width' => 36,
+            'panel_row_limit' => 4,
             'daily_defect_threshold' => 18,
             'weekly_defect_threshold' => 4,
             'top_defect_limit' => 5,
@@ -125,6 +128,7 @@ class DashboardSettingsTest extends TestCase
         $settings = DashboardSetting::query()->firstOrFail();
 
         $this->assertSame(36, $settings->chart_point_width);
+        $this->assertSame(4, $settings->panel_row_limit);
         $this->assertSame(18.0, $settings->daily_defect_threshold);
         $this->assertSame(['daily_pass_rate'], $settings->summary_widgets);
         $this->assertSame(['immediate_action', 'consistency'], $settings->rqc_widgets);
@@ -136,6 +140,7 @@ class DashboardSettingsTest extends TestCase
 
         DashboardSetting::query()->firstOrFail()->update([
             'chart_point_width' => 90,
+            'panel_row_limit' => 3,
             'daily_defect_threshold' => 35,
             'weekly_defect_threshold' => 3,
             'top_defect_limit' => 1,
@@ -155,6 +160,7 @@ class DashboardSettingsTest extends TestCase
         $settings = DashboardSetting::query()->firstOrFail();
 
         $this->assertSame(32, $settings->chart_point_width);
+        $this->assertSame(6, $settings->panel_row_limit);
         $this->assertSame(20.0, $settings->daily_defect_threshold);
         $this->assertSame(5.0, $settings->weekly_defect_threshold);
         $this->assertSame(10, $settings->top_defect_limit);
@@ -192,7 +198,7 @@ class DashboardSettingsTest extends TestCase
             );
     }
 
-    public function test_top_defect_limit_limits_rqc_panel_processes(): void
+    public function test_panel_row_limit_limits_rqc_panel_processes_and_aggregates_rest(): void
     {
         $this->seed(MasterSeeder::class);
 
@@ -227,7 +233,7 @@ class DashboardSettingsTest extends TestCase
             $secondProcess,
         );
 
-        DashboardSetting::query()->firstOrFail()->update(['top_defect_limit' => 1]);
+        DashboardSetting::query()->firstOrFail()->update(['panel_row_limit' => 1]);
 
         $this->actingAs(User::factory()->auditor()->create())
             ->get('/dashboard?'.http_build_query([
@@ -238,8 +244,10 @@ class DashboardSettingsTest extends TestCase
             ]))
             ->assertInertia(fn ($page) => $page
                 ->where('rqcAreas.0.name', 'Assembly')
-                ->has('rqcAreas.0.top_processes', 1)
+                ->has('rqcAreas.0.top_processes', 2)
                 ->where('rqcAreas.0.top_processes.0.name', $this->assemblyProcessName())
+                ->where('rqcAreas.0.top_processes.1.name', 'Lainnya (1)')
+                ->where('rqcAreas.0.top_processes.1.defect', 1)
             );
     }
 

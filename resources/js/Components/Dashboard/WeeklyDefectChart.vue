@@ -1,6 +1,6 @@
 <script setup>
 import { chartTooltip } from '@/Support/echarts';
-import { formatPercent } from '@/Support/dashboard';
+import { formatDateShort, formatPercent } from '@/Support/dashboard';
 import VChart from 'vue-echarts';
 import { computed } from 'vue';
 
@@ -22,14 +22,14 @@ const isSelected = (row) =>
     props.activeRange.start === row.start &&
     props.activeRange.end === row.end;
 
-// Klik batang minggu memfilter dashboard ke Senin–Jumat minggu itu.
+// Klik batang minggu memfilter dashboard ke rentang minggu itu.
 function onChartClick(params) {
     // Klik pada label minggu juga memfilter, bukan hanya batangnya.
     const row =
         params?.componentType === 'xAxis'
             ? visibleRows.value.find(
                   (item) =>
-                      `${item.label} ${item.year}` ===
+                      `${item.label} ${item.month ?? item.year}` ===
                       String(params.value).replace(/\s+/g, ' ').trim(),
               )
             : visibleRows.value[params?.dataIndex];
@@ -39,15 +39,17 @@ function onChartClick(params) {
     }
 }
 
+// Minggu tanpa sampel RQC/TQC tidak ditampilkan supaya sumbu X tidak penuh
+// batang kosong. Minggu dengan sampel 0% (ada produksi, tanpa defect) tetap tampil.
 const visibleRows = computed(() =>
-    props.focusMode
-        ? props.series.filter((row) => Number(row.sample ?? 0) > 0)
-        : props.series,
+    props.series.filter((row) =>
+        props.focusMode
+            ? Number(row.sample ?? 0) > 0
+            : Number(row.combined_sample ?? 0) > 0,
+    ),
 );
 
-const hasData = computed(() => visibleRows.value.some((row) =>
-    props.focusMode ? Number(row.sample ?? 0) > 0 : row.combined_sample > 0,
-));
+const hasData = computed(() => visibleRows.value.length > 0);
 
 const chartWidth = computed(
     () => visibleRows.value.length * Math.max(props.pointWidth, 56),
@@ -89,7 +91,8 @@ const option = computed(() => {
                 }
 
                 const lines = [
-                    `<strong>${row.label} ${row.year}</strong>`,
+                    `<strong>${row.label} · ${row.month ?? ''} ${row.year}</strong>`,
+                    `Rentang: ${formatDateShort(row.start)} – ${formatDateShort(row.end)}`,
                     `Defect rate: ${formatPercent(props.focusMode ? row.rqc_rate : row.combined_defect_rate, 2)}`,
                 ];
 
@@ -112,7 +115,7 @@ const option = computed(() => {
         xAxis: {
             type: 'category',
             triggerEvent: true,
-            data: rows.map((row) => `${row.label}\n${row.year}`),
+            data: rows.map((row) => `${row.label}\n${row.month ?? row.year}`),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#cbd5e1' } },
             axisLabel: { color: '#475569', fontSize: 10, rotate, align: rotate ? 'right' : 'center', verticalAlign: rotate ? 'middle' : 'top' },

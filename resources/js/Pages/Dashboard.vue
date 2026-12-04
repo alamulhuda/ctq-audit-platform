@@ -161,16 +161,29 @@ const rqcPanels = computed(() =>
 );
 
 const tqcPanels = computed(() =>
-    props.tqcAreas.map((area) => ({
-        id: area.name,
-        name: area.name,
-        items: (area.top_defects ?? []).map((defect) => ({
+    props.tqcAreas.map((area) => {
+        const items = (area.top_defects ?? []).map((defect) => ({
             name: defect.name,
             value: defect.rate,
             defect: defect.qty,
             sample: area.sample,
-        })),
-    })),
+        }));
+
+        if (area.other && area.other.qty > 0) {
+            items.push({
+                name: `Lainnya (${area.other.count})`,
+                value: area.other.rate,
+                defect: area.other.qty,
+                sample: area.sample,
+            });
+        }
+
+        return {
+            id: area.name,
+            name: area.name,
+            items,
+        };
+    }),
 );
 
 const navButtonClass = {
@@ -229,7 +242,7 @@ const navButtonClass = {
                     title="Lepas filter minggu"
                     @click="filterByWeek(activeWeek)"
                 >
-                    {{ activeWeek.label }} {{ activeWeek.year }} ×
+                    {{ activeWeek.label }} {{ activeWeek.month ?? activeWeek.year }} ×
                 </button>
                 <button
                     v-if="focus?.process"
