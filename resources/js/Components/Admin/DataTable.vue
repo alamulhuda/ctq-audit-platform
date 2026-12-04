@@ -102,7 +102,14 @@ function handleSort(column) {
                     <tr
                         v-for="row in rows"
                         :key="row[rowKey]"
-                        class="transition-colors hover:bg-muted/30"
+                        :class="
+                            cn(
+                                'transition-colors',
+                                selectable && selectedIds.includes(row[rowKey])
+                                    ? 'bg-blue-50/70 hover:bg-blue-50 dark:bg-blue-950/35 dark:hover:bg-blue-950/45'
+                                    : 'hover:bg-muted/30',
+                            )
+                        "
                     >
                         <td v-if="selectable" class="px-4 py-2.5">
                             <Checkbox
