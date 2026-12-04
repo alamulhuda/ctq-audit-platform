@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
 import { Bell, CheckCheck, ClipboardCheck } from 'lucide-vue-next';
@@ -13,6 +13,7 @@ const open = ref(false);
 const unreadCount = ref(0);
 const items = ref([]);
 const loading = ref(false);
+const hasUnreadDanger = computed(() => items.value.some((i) => !i.read && i.severity === 'danger'));
 let latestSeenId = null;
 let pollTimer = null;
 
@@ -81,13 +82,25 @@ onBeforeUnmount(() => {
 <template>
     <PopoverRoot v-model:open="open">
         <PopoverTrigger as-child>
-            <Button variant="ghost" size="icon" class="relative size-8" title="Notifikasi RQC">
-                <Bell class="size-4" />
-                <span
-                    v-if="unreadCount > 0"
-                    class="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground shadow-sm"
-                >
-                    {{ unreadCount > 9 ? '9+' : unreadCount }}
+            <Button
+                variant="ghost"
+                size="icon"
+                class="relative size-8"
+                :class="unreadCount > 0 && !open && (hasUnreadDanger ? 'text-destructive' : 'text-primary')"
+                title="Notifikasi RQC"
+            >
+                <Bell class="size-4" :class="unreadCount > 0 && !open && 'animate-bell-ring'" />
+                <span v-if="unreadCount > 0" class="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center">
+                    <span
+                        class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                        :class="hasUnreadDanger ? 'bg-destructive' : 'bg-primary'"
+                    />
+                    <span
+                        class="relative inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none text-white shadow-sm"
+                        :class="hasUnreadDanger ? 'bg-destructive' : 'bg-primary'"
+                    >
+                        {{ unreadCount > 9 ? '9+' : unreadCount }}
+                    </span>
                 </span>
             </Button>
         </PopoverTrigger>

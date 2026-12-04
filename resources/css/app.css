@@ -116,3 +116,29 @@
     font-size: 26px;
     line-height: 2.125rem;
 }
+
+@keyframes bell-ring {
+    0%, 72%, 100% {
+        transform: rotate(0deg);
+    }
+    76% {
+        transform: rotate(14deg);
+    }
+    80% {
+        transform: rotate(-12deg);
+    }
+    84% {
+        transform: rotate(10deg);
+    }
+    88% {
+        transform: rotate(-7deg);
+    }
+    92% {
+        transform: rotate(4deg);
+    }
+}
+
+.animate-bell-ring {
+    transform-origin: top center;
+    animation: bell-ring 3.2s ease-in-out infinite;
+}
