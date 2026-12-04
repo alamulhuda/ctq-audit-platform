@@ -55,10 +55,10 @@ const navTree = [
         label: 'TQC',
         icon: FileSpreadsheet,
         items: [
-            { label: 'Unggah TQC', href: '/admin-v2/tqc-import', soon: true },
-            { label: 'Riwayat Unggah', href: '/admin-v2/tqc-imports', soon: true },
-            { label: 'Data TQC', href: '/admin-v2/tqc-inspections', soon: true },
-            { label: 'Kalender Produksi', href: '/admin-v2/tqc-daily-checks', soon: true },
+            { label: 'Unggah TQC', href: '/admin-v2/tqc-import' },
+            { label: 'Riwayat Unggah', href: '/admin-v2/tqc-imports' },
+            { label: 'Data TQC', href: '/admin-v2/tqc-inspections' },
+            { label: 'Kalender Produksi', href: '/admin-v2/tqc-daily-checks' },
         ],
     },
     {
@@ -98,7 +98,7 @@ const navTree = [
 
 const openGroups = reactive({
     rqc: true,
-    tqc: false,
+    tqc: true,
     setup: true,
     master: true,
     settings: true,

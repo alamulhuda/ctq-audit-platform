@@ -13,6 +13,9 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\RqcImportController;
 use App\Http\Controllers\Admin\RqcInspectionController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\TqcDailyCheckController;
+use App\Http\Controllers\Admin\TqcImportController;
+use App\Http\Controllers\Admin\TqcInspectionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UspGroupController;
 use App\Http\Middleware\EnsureAdmin;
@@ -40,6 +43,28 @@ Route::middleware(['auth', EnsureAdmin::class])
         Route::get('/rqc-import/template', [RqcImportController::class, 'downloadTemplate'])->name('rqc-import.template');
         Route::post('/rqc-import/preview', [RqcImportController::class, 'preview'])->name('rqc-import.preview');
         Route::post('/rqc-import/import', [RqcImportController::class, 'import'])->name('rqc-import.import');
+
+        // Modul TQC: Unggah, Riwayat Unggah, Data Defect TQC, Kalender Produksi
+        Route::get('/tqc-import', [TqcImportController::class, 'upload'])->name('tqc-import.upload');
+        Route::get('/tqc-import/template', [TqcImportController::class, 'downloadTemplate'])->name('tqc-import.template');
+        Route::post('/tqc-import/preview', [TqcImportController::class, 'preview'])->name('tqc-import.preview');
+        Route::post('/tqc-import/import', [TqcImportController::class, 'store'])->name('tqc-import.store');
+
+        Route::get('/tqc-imports', [TqcImportController::class, 'index'])->name('tqc-imports.index');
+        Route::get('/tqc-imports/{tqcImport}', [TqcImportController::class, 'show'])->name('tqc-imports.show');
+        Route::delete('/tqc-imports/{tqcImport}', [TqcImportController::class, 'destroy'])->name('tqc-imports.destroy');
+
+        Route::get('/tqc-inspections', [TqcInspectionController::class, 'index'])->name('tqc-inspections.index');
+        Route::post('/tqc-inspections', [TqcInspectionController::class, 'store'])->name('tqc-inspections.store');
+        Route::put('/tqc-defects/{tqcDefect}', [TqcInspectionController::class, 'updateDefect'])->name('tqc-defects.update');
+        Route::put('/tqc-inspections/{tqcInspection}/header', [TqcInspectionController::class, 'updateHeader'])->name('tqc-inspections.header');
+        Route::delete('/tqc-defects/{tqcDefect}', [TqcInspectionController::class, 'destroyDefect'])->name('tqc-defects.destroy');
+
+        Route::get('/tqc-daily-checks', [TqcDailyCheckController::class, 'index'])->name('tqc-daily-checks.index');
+        Route::post('/tqc-daily-checks/sync', [TqcDailyCheckController::class, 'sync'])->name('tqc-daily-checks.sync');
+        Route::get('/tqc-daily-checks/{tqcDailyCheck}', [TqcDailyCheckController::class, 'show'])->name('tqc-daily-checks.show');
+        Route::put('/tqc-daily-checks/{tqcDailyCheck}', [TqcDailyCheckController::class, 'update'])->name('tqc-daily-checks.update');
+        Route::delete('/tqc-daily-checks/{tqcDailyCheck}', [TqcDailyCheckController::class, 'destroy'])->name('tqc-daily-checks.destroy');
 
         // Setup CTQ: Model, Proses & Defect, Grup USP
         Route::get('/models', [ModelController::class, 'index'])->name('models.index');
