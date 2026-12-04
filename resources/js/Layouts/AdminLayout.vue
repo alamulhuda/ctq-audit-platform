@@ -216,7 +216,7 @@ function initials(name) {
 </script>
 
 <template>
-    <div class="flex min-h-screen bg-background text-foreground">
+    <div class="admin-content flex min-h-screen bg-background text-foreground">
         <!-- Mobile backdrop -->
         <div
             v-if="mobileOpen"

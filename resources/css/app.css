@@ -78,3 +78,41 @@
         display: none;
     }
 }
+
+/* Skala font konten admin +2px (sidebar & halaman luar admin tidak terpengaruh). */
+.admin-content {
+    font-size: 1rem;
+    line-height: 1.5;
+}
+.admin-content .text-\[10px\] {
+    font-size: 12px;
+    line-height: 1rem;
+}
+.admin-content .text-\[11px\] {
+    font-size: 13px;
+    line-height: 1.125rem;
+}
+.admin-content .text-xs {
+    font-size: 14px;
+    line-height: 1.25rem;
+}
+.admin-content .text-sm {
+    font-size: 16px;
+    line-height: 1.5rem;
+}
+.admin-content .text-base {
+    font-size: 18px;
+    line-height: 1.75rem;
+}
+.admin-content .text-lg {
+    font-size: 20px;
+    line-height: 1.75rem;
+}
+.admin-content .text-xl {
+    font-size: 22px;
+    line-height: 1.875rem;
+}
+.admin-content .text-2xl {
+    font-size: 26px;
+    line-height: 2.125rem;
+}
