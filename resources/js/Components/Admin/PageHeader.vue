@@ -8,10 +8,10 @@ defineProps({
 <template>
     <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0">
-            <h1 class="truncate text-xl font-semibold tracking-tight text-foreground">
+            <h1 class="truncate text-2xl font-semibold tracking-tight text-foreground">
                 {{ title }}
             </h1>
-            <p v-if="description" class="mt-0.5 text-xs text-muted-foreground">
+            <p v-if="description" class="mt-1 text-sm text-muted-foreground">
                 {{ description }}
             </p>
         </div>

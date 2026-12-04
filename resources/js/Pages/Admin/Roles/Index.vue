@@ -38,12 +38,12 @@ defineProps({
                         </Badge>
                     </div>
 
-                    <p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+                    <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
                         {{ role.description }}
                     </p>
 
                     <div class="mt-4 space-y-1.5 border-t border-border pt-3.5">
-                        <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Cakupan Akses
                         </div>
                         <ul class="space-y-1.5">

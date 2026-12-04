@@ -227,7 +227,7 @@ function handleUserMenu(item) {
                 <div v-for="group in navGroups" :key="group.label">
                     <div
                         v-if="!sidebarCollapsed || mobileOpen"
-                        class="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80"
+                        class="mb-1 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80"
                     >
                         {{ group.label }}
                     </div>

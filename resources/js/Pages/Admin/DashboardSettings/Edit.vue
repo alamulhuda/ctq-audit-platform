@@ -67,8 +67,8 @@ function submit() {
             <!-- Section 1: Ambang & Chart -->
             <div class="grid gap-6 lg:grid-cols-12">
                 <div class="lg:col-span-4">
-                    <h2 class="text-sm font-semibold text-foreground">Ambang &amp; Grafik</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    <h2 class="text-base font-semibold text-foreground">Ambang &amp; Grafik</h2>
+                    <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
                         Garis batas defect rate harian/mingguan dan lebar minimum per titik tanggal pada grafik.
                     </p>
                 </div>
@@ -105,8 +105,8 @@ function submit() {
             <!-- Section 2: Batas Baris -->
             <div class="grid gap-6 border-t border-border pt-6 lg:grid-cols-12">
                 <div class="lg:col-span-4">
-                    <h2 class="text-sm font-semibold text-foreground">Batas Baris Panel</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    <h2 class="text-base font-semibold text-foreground">Batas Baris Panel</h2>
+                    <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
                         Sisanya otomatis diringkas ke baris “Lainnya (n)” agar dashboard tetap satu layar tanpa kehilangan total.
                     </p>
                 </div>
@@ -137,8 +137,8 @@ function submit() {
             <!-- Section 3: Visibilitas Widget -->
             <div class="grid gap-6 border-t border-border pt-6 lg:grid-cols-12">
                 <div class="lg:col-span-4">
-                    <h2 class="text-sm font-semibold text-foreground">Visibilitas Widget</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    <h2 class="text-base font-semibold text-foreground">Visibilitas Widget</h2>
+                    <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
                         Tampilkan atau sembunyikan blok tertentu di halaman Ringkasan (`/dashboard`) dan RQC Inline (`/dashboard/rqc`).
                     </p>
                 </div>

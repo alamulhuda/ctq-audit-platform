@@ -119,7 +119,7 @@ function initials(name) {
                     <h1 class="text-2xl font-semibold tracking-tight text-foreground">
                         Ringkasan Operasional
                     </h1>
-                    <p class="mt-0.5 text-xs text-muted-foreground">
+                    <p class="mt-1 text-sm text-muted-foreground">
                         Periode <span class="font-medium text-foreground">{{ filters.range_label }}</span>
                         &middot; memantau RQC, TQC, dan aktivitas sistem secara terpusat.
                     </p>
@@ -147,7 +147,7 @@ function initials(name) {
             <Card class="p-3">
                 <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
                     <div class="lg:col-span-3">
-                        <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Model</label>
+                        <label class="mb-1 block text-xs font-medium text-muted-foreground">Model</label>
                         <Select
                             v-model="form.model_id"
                             :options="modelOptions"
@@ -157,7 +157,7 @@ function initials(name) {
                     </div>
 
                     <div class="lg:col-span-3">
-                        <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Cell</label>
+                        <label class="mb-1 block text-xs font-medium text-muted-foreground">Cell</label>
                         <Select
                             v-model="form.cell_id"
                             :options="cellOptions"
@@ -167,12 +167,12 @@ function initials(name) {
                     </div>
 
                     <div class="lg:col-span-2">
-                        <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Dari</label>
+                        <label class="mb-1 block text-xs font-medium text-muted-foreground">Dari</label>
                         <Input v-model="form.from" type="date" @change="applyFilters" />
                     </div>
 
                     <div class="lg:col-span-2">
-                        <label class="mb-1 block text-[11px] font-medium text-muted-foreground">Sampai</label>
+                        <label class="mb-1 block text-xs font-medium text-muted-foreground">Sampai</label>
                         <Input v-model="form.to" type="date" @change="applyFilters" />
                     </div>
 
@@ -326,8 +326,8 @@ function initials(name) {
             <Card class="overflow-hidden lg:col-span-7">
                 <div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
                     <div>
-                        <h3 class="text-sm font-semibold tracking-tight text-foreground">Status Input RQC Hari Ini</h3>
-                        <p class="text-xs text-muted-foreground">Target 2 sesi per cell (Pagi &amp; Sore). Cell kosong tampil teratas.</p>
+                        <h3 class="text-base font-semibold tracking-tight text-foreground">Status Input RQC Hari Ini</h3>
+                        <p class="text-sm text-muted-foreground">Target 2 sesi per cell (Pagi &amp; Sore). Cell kosong tampil teratas.</p>
                     </div>
                     <Badge :variant="todayCells.without_input > 0 ? 'destructive' : 'success'">
                         {{ todayCells.without_input > 0 ? `${todayCells.without_input} belum input` : 'Semua terisi' }}
@@ -385,8 +385,8 @@ function initials(name) {
             <Card class="overflow-hidden lg:col-span-5">
                 <div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
                     <div>
-                        <h3 class="text-sm font-semibold tracking-tight text-foreground">Unggahan TQC Terbaru</h3>
-                        <p class="text-xs text-muted-foreground">6 impor terakhir dari ERP / template XLSX.</p>
+                        <h3 class="text-base font-semibold tracking-tight text-foreground">Unggahan TQC Terbaru</h3>
+                        <p class="text-sm text-muted-foreground">6 impor terakhir dari ERP / template XLSX.</p>
                     </div>
                     <Badge :variant="recentImports.failed_7d > 0 ? 'warning' : 'outline'">
                         {{ recentImports.failed_7d > 0 ? `${recentImports.failed_7d} ada gagal (7H)` : 'Stabil' }}

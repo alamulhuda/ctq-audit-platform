@@ -39,7 +39,7 @@ const props = defineProps({
                         <DialogTitle v-if="title" class="text-base font-semibold tracking-tight text-foreground">
                             {{ title }}
                         </DialogTitle>
-                        <DialogDescription v-if="description" class="mt-0.5 text-xs text-muted-foreground">
+                        <DialogDescription v-if="description" class="mt-0.5 text-sm text-muted-foreground">
                             {{ description }}
                         </DialogDescription>
                     </div>

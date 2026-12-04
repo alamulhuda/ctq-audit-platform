@@ -68,8 +68,8 @@ const tooltipTemplate = (d) => {
     <Card class="p-5">
         <div class="mb-4 flex items-start justify-between gap-2">
             <div>
-                <h3 class="text-sm font-semibold tracking-tight text-foreground">{{ title }}</h3>
-                <p v-if="subtitle" class="mt-0.5 text-xs text-muted-foreground">{{ subtitle }}</p>
+                <h3 class="text-base font-semibold tracking-tight text-foreground">{{ title }}</h3>
+                <p v-if="subtitle" class="mt-0.5 text-sm text-muted-foreground">{{ subtitle }}</p>
             </div>
             <Badge variant="outline" class="font-mono text-[11px]">Ambang {{ threshold }}%</Badge>
         </div>
