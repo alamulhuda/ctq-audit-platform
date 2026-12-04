@@ -1,0 +1,183 @@
+<script setup>
+import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import Card from '@/Components/ui/Card.vue';
+import { cn } from '@/lib/utils';
+
+const props = defineProps({
+    columns: { type: Array, required: true },
+    rows: { type: Array, required: true },
+    pagination: { type: Object, default: null },
+    sort: { type: String, default: '' },
+    direction: { type: String, default: 'asc' },
+    emptyText: { type: String, default: 'Belum ada data.' },
+    selectable: { type: Boolean, default: false },
+    selectedIds: { type: Array, default: () => [] },
+    rowKey: { type: String, default: 'id' },
+});
+
+const emit = defineEmits(['sort', 'update:selectedIds']);
+
+const allSelected = computed(() => {
+    if (!props.rows.length) return false;
+    return props.rows.every((row) => props.selectedIds.includes(row[props.rowKey]));
+});
+
+function toggleAll() {
+    if (allSelected.value) {
+        emit('update:selectedIds', []);
+    } else {
+        emit(
+            'update:selectedIds',
+            props.rows.map((row) => row[props.rowKey]),
+        );
+    }
+}
+
+function toggleRow(id) {
+    if (props.selectedIds.includes(id)) {
+        emit(
+            'update:selectedIds',
+            props.selectedIds.filter((item) => item !== id),
+        );
+    } else {
+        emit('update:selectedIds', [...props.selectedIds, id]);
+    }
+}
+
+function handleSort(column) {
+    if (!column.sortable) return;
+    const nextDirection = props.sort === column.key && props.direction === 'asc' ? 'desc' : 'asc';
+    emit('sort', { sort: column.key, direction: nextDirection });
+}
+</script>
+
+<template>
+    <Card class="overflow-hidden">
+        <div v-if="$slots.toolbar" class="border-b border-border bg-card px-4 py-3">
+            <slot name="toolbar" />
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left text-sm">
+                <thead>
+                    <tr class="border-b border-border bg-muted/40 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        <th v-if="selectable" class="w-10 px-4 py-2.5">
+                            <input
+                                type="checkbox"
+                                :checked="allSelected"
+                                class="size-4 rounded border-input text-primary focus:ring-primary"
+                                aria-label="Pilih semua"
+                                @change="toggleAll"
+                            />
+                        </th>
+                        <th
+                            v-for="col in columns"
+                            :key="col.key"
+                            :class="
+                                cn(
+                                    'whitespace-nowrap px-4 py-2.5',
+                                    col.align === 'right' && 'text-right',
+                                    col.align === 'center' && 'text-center',
+                                    col.sortable && 'cursor-pointer select-none hover:text-foreground',
+                                )
+                            "
+                            @click="handleSort(col)"
+                        >
+                            <span class="inline-flex items-center gap-1">
+                                {{ col.label }}
+                                <template v-if="col.sortable">
+                                    <ArrowUp v-if="sort === col.key && direction === 'asc'" class="size-3.5 text-primary" />
+                                    <ArrowDown v-else-if="sort === col.key && direction === 'desc'" class="size-3.5 text-primary" />
+                                    <ArrowUpDown v-else class="size-3.5 opacity-40" />
+                                </template>
+                            </span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border/70">
+                    <tr
+                        v-for="row in rows"
+                        :key="row[rowKey]"
+                        class="transition-colors hover:bg-muted/30"
+                    >
+                        <td v-if="selectable" class="px-4 py-2.5">
+                            <input
+                                type="checkbox"
+                                :checked="selectedIds.includes(row[rowKey])"
+                                class="size-4 rounded border-input text-primary focus:ring-primary"
+                                @change="toggleRow(row[rowKey])"
+                            />
+                        </td>
+                        <td
+                            v-for="col in columns"
+                            :key="col.key"
+                            :class="
+                                cn(
+                                    'px-4 py-2.5 align-middle text-foreground',
+                                    col.align === 'right' && 'text-right tabular-nums',
+                                    col.align === 'center' && 'text-center',
+                                    col.nowrap && 'whitespace-nowrap',
+                                )
+                            "
+                        >
+                            <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]">
+                                {{ row[col.key] ?? '—' }}
+                            </slot>
+                        </td>
+                    </tr>
+                    <tr v-if="!rows.length">
+                        <td :colspan="columns.length + (selectable ? 1 : 0)" class="px-4 py-10 text-center text-sm text-muted-foreground">
+                            {{ emptyText }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div
+            v-if="pagination && pagination.last_page > 1"
+            class="flex flex-col items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground sm:flex-row"
+        >
+            <div>
+                Menampilkan <span class="font-medium text-foreground">{{ pagination.from ?? 0 }}</span>
+                – <span class="font-medium text-foreground">{{ pagination.to ?? 0 }}</span>
+                dari <span class="font-medium text-foreground">{{ pagination.total }}</span> data
+            </div>
+            <div class="flex items-center gap-1">
+                <Link
+                    v-if="pagination.prev_page_url"
+                    :href="pagination.prev_page_url"
+                    preserve-scroll
+                    class="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-accent"
+                >
+                    <ChevronLeft class="size-3.5" />
+                    Sebelumnya
+                </Link>
+                <span v-else class="inline-flex h-8 items-center gap-1 rounded-md border border-border/60 px-2.5 opacity-40">
+                    <ChevronLeft class="size-3.5" />
+                    Sebelumnya
+                </span>
+
+                <span class="px-2 font-medium text-foreground">
+                    {{ pagination.current_page }} / {{ pagination.last_page }}
+                </span>
+
+                <Link
+                    v-if="pagination.next_page_url"
+                    :href="pagination.next_page_url"
+                    preserve-scroll
+                    class="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-accent"
+                >
+                    Berikutnya
+                    <ChevronRight class="size-3.5" />
+                </Link>
+                <span v-else class="inline-flex h-8 items-center gap-1 rounded-md border border-border/60 px-2.5 opacity-40">
+                    Berikutnya
+                    <ChevronRight class="size-3.5" />
+                </span>
+            </div>
+        </div>
+    </Card>
+</template>
