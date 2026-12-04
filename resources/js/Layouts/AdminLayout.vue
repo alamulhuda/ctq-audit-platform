@@ -46,8 +46,8 @@ const navTree = [
         label: 'RQC',
         icon: ClipboardCheck,
         items: [
-            { label: 'Input Data RQC', href: '/admin-v2/rqc-inspections', soon: true },
-            { label: 'Unggah RQC', href: '/admin-v2/rqc-import', soon: true },
+            { label: 'Input Data RQC', href: '/admin-v2/rqc-inspections' },
+            { label: 'Unggah RQC', href: '/admin-v2/rqc-import' },
         ],
     },
     {
@@ -97,7 +97,7 @@ const navTree = [
 ];
 
 const openGroups = reactive({
-    rqc: false,
+    rqc: true,
     tqc: false,
     setup: true,
     master: true,

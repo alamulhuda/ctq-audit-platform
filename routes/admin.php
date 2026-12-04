@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\ModelController;
 use App\Http\Controllers\Admin\ModelProcessController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\RqcImportController;
+use App\Http\Controllers\Admin\RqcInspectionController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UspGroupController;
@@ -21,6 +23,23 @@ Route::middleware(['auth', EnsureAdmin::class])
     ->name('admin-v2.')
     ->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // Modul RQC: Riwayat, Input/Koreksi, Ekspor XLSX, Unggah RQC
+        Route::get('/rqc-inspections', [RqcInspectionController::class, 'index'])->name('rqc-inspections.index');
+        Route::get('/rqc-inspections/export-xlsx', [RqcInspectionController::class, 'exportXlsx'])->name('rqc-inspections.export-xlsx');
+        Route::get('/rqc-inspections/create', [RqcInspectionController::class, 'create'])->name('rqc-inspections.create');
+        Route::get('/rqc-inspections/model-setup/{model}', [RqcInspectionController::class, 'modelSetup'])->name('rqc-inspections.model-setup');
+        Route::post('/rqc-inspections', [RqcInspectionController::class, 'store'])->name('rqc-inspections.store');
+        Route::post('/rqc-inspections/bulk-destroy', [RqcInspectionController::class, 'bulkDestroy'])->name('rqc-inspections.bulk-destroy');
+        Route::get('/rqc-inspections/{rqcInspection}', [RqcInspectionController::class, 'show'])->name('rqc-inspections.show');
+        Route::get('/rqc-inspections/{rqcInspection}/edit', [RqcInspectionController::class, 'edit'])->name('rqc-inspections.edit');
+        Route::put('/rqc-inspections/{rqcInspection}', [RqcInspectionController::class, 'update'])->name('rqc-inspections.update');
+        Route::delete('/rqc-inspections/{rqcInspection}', [RqcInspectionController::class, 'destroy'])->name('rqc-inspections.destroy');
+
+        Route::get('/rqc-import', [RqcImportController::class, 'index'])->name('rqc-import.index');
+        Route::get('/rqc-import/template', [RqcImportController::class, 'downloadTemplate'])->name('rqc-import.template');
+        Route::post('/rqc-import/preview', [RqcImportController::class, 'preview'])->name('rqc-import.preview');
+        Route::post('/rqc-import/import', [RqcImportController::class, 'import'])->name('rqc-import.import');
 
         // Setup CTQ: Model, Proses & Defect, Grup USP
         Route::get('/models', [ModelController::class, 'index'])->name('models.index');
