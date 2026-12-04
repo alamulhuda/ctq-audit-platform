@@ -24,6 +24,7 @@ import {
 } from 'lucide-vue-next';
 import Button from '@/Components/ui/Button.vue';
 import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
+import NotificationBell from '@/Components/Admin/NotificationBell.vue';
 import { cn } from '@/lib/utils';
 
 const props = defineProps({
@@ -156,24 +157,26 @@ function toggleTheme() {
     document.documentElement.classList.toggle('dark', isDark.value);
 }
 
+function showToast(type, message) {
+    toast.value = { type, message };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        toast.value = null;
+    }, 5000);
+}
+
+function handleLiveNotification(item) {
+    const type = item.severity === 'danger' ? 'error' : item.severity === 'warning' ? 'warning' : 'success';
+    showToast(type, `${item.title} — ${item.message}`);
+}
+
 watch(
     () => page.props.flash,
     (flash) => {
         if (!flash) return;
-        const entry = flash.error
-            ? { type: 'error', message: flash.error }
-            : flash.warning
-                ? { type: 'warning', message: flash.warning }
-                : flash.success
-                    ? { type: 'success', message: flash.success }
-                    : null;
-
-        if (!entry) return;
-        toast.value = entry;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-            toast.value = null;
-        }, 5000);
+        if (flash.error) showToast('error', flash.error);
+        else if (flash.warning) showToast('warning', flash.warning);
+        else if (flash.success) showToast('success', flash.success);
     },
     { immediate: true, deep: true },
 );
@@ -388,6 +391,7 @@ function initials(name) {
                 </div>
 
                 <div class="flex items-center gap-1.5">
+                    <NotificationBell @new-notification="handleLiveNotification" />
                     <Button variant="ghost" size="icon" class="size-8" :title="isDark ? 'Mode terang' : 'Mode gelap'" @click="toggleTheme">
                         <Sun v-if="isDark" class="size-4" />
                         <Moon v-else class="size-4" />

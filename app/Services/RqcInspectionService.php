@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\UserRole;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\ModelProcess;
@@ -10,11 +11,14 @@ use App\Models\RqcInspection;
 use App\Models\RqcItem;
 use App\Models\RqcItemDefect;
 use App\Models\User;
+use App\Notifications\RqcSubmittedNotification;
 use App\Support\RqcSetup;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class RqcInspectionService
@@ -33,7 +37,7 @@ class RqcInspectionService
         $inspector = $this->resolveInspector($data, $actor);
 
         try {
-            return DB::transaction(fn (): RqcInspection => $this->persist($data, $actor, $inspector));
+            $inspection = DB::transaction(fn (): RqcInspection => $this->persist($data, $actor, $inspector));
         } catch (UniqueConstraintViolationException) {
             // Dua tab / dua perangkat submit sesi yang sama hampir bersamaan.
             // Cek exists() di atas bisa lolos, unique index yang menahan.
@@ -41,6 +45,10 @@ class RqcInspectionService
                 'inspected_date' => "Sesi ini sudah diinput untuk {$inspector->name} pada tanggal, waktu, dan cell yang sama.",
             ]);
         }
+
+        $this->notifyAdmins($inspection, $actor, 'created');
+
+        return $inspection;
     }
 
     /**
@@ -87,7 +95,7 @@ class RqcInspectionService
         }
 
         try {
-            return DB::transaction(function () use ($inspection, $data, $actor, $isAdmin, $isOwner): RqcInspection {
+            $updated = DB::transaction(function () use ($inspection, $data, $actor, $isAdmin, $isOwner): RqcInspection {
                 if ($isAdmin) {
                     $inspector = $this->resolveInspector($data, $actor, $inspection);
                     $this->updateHeader($inspection, $data, $inspector);
@@ -122,6 +130,10 @@ class RqcInspectionService
                 'inspected_date' => "Sesi ini sudah diinput untuk {$name} pada tanggal, waktu, dan cell yang sama.",
             ]);
         }
+
+        $this->notifyAdmins($updated, $actor, 'updated');
+
+        return $updated;
     }
 
     /**
@@ -865,5 +877,26 @@ class RqcInspectionService
             'root_cause' => $details['root_cause'] ?? null,
             'corrective' => $details['corrective'] ?? null,
         ];
+    }
+
+    protected function notifyAdmins(RqcInspection $inspection, User $actor, string $event): void
+    {
+        if (! Schema::hasTable('notifications')) {
+            return;
+        }
+
+        $admins = User::query()
+            ->where('role', UserRole::Admin)
+            ->where('is_active', true)
+            ->when($actor->isAdmin(), fn ($q) => $q->whereKeyNot($actor->getKey()))
+            ->get();
+
+        if ($admins->isEmpty()) {
+            return;
+        }
+
+        $isOverflow = $event === 'created' && $this->overflowWarning($inspection) !== null;
+
+        Notification::send($admins, new RqcSubmittedNotification($inspection, $event, $isOverflow));
     }
 }

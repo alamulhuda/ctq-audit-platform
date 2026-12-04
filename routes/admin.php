@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DashboardSettingController;
 use App\Http\Controllers\Admin\ModelController;
 use App\Http\Controllers\Admin\ModelProcessController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\RqcImportController;
@@ -26,6 +27,11 @@ Route::middleware(['auth', EnsureAdmin::class])
     ->name('admin-v2.')
     ->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // Notifikasi in-app (lonceng topbar)
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::post('/notifications/{notificationId}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
 
         // Modul RQC: Riwayat, Input/Koreksi, Ekspor XLSX, Unggah RQC
         Route::get('/rqc-inspections', [RqcInspectionController::class, 'index'])->name('rqc-inspections.index');
