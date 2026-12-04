@@ -227,8 +227,8 @@ function confirmDelete() {
         >
             <template #toolbar>
                 <div class="space-y-2.5">
-                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-12">
-                        <div class="sm:col-span-2 lg:col-span-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="w-full sm:w-[275px]">
                             <DateRangePicker
                                 v-model:from="filterForm.from"
                                 v-model:to="filterForm.to"
@@ -236,21 +236,21 @@ function confirmDelete() {
                                 @change="applyFilters"
                             />
                         </div>
-                        <div class="lg:col-span-2">
+                        <div class="w-[calc(50%-0.25rem)] sm:w-[140px]">
                             <Select v-model="filterForm.checking_time" :options="checkingTimeOptions" placeholder="Semua waktu" @change="applyFilters" />
                         </div>
-                        <div class="lg:col-span-2">
+                        <div class="w-[calc(50%-0.25rem)] sm:w-[135px]">
                             <Select v-model="filterForm.cell_id" :options="cellOptions" placeholder="Semua cell" @change="applyFilters" />
                         </div>
-                        <div class="lg:col-span-2">
+                        <div class="w-[calc(50%-0.25rem)] sm:w-[150px]">
                             <Select v-model="filterForm.area_id" :options="areaOptions" placeholder="Semua area" @change="applyFilters" />
                         </div>
-                        <div class="flex gap-1.5 lg:col-span-2">
+                        <div class="min-w-[160px] flex-1">
                             <Select v-model="filterForm.user_id" :options="rovingOptions" placeholder="Semua roving" @change="applyFilters" />
-                            <Button variant="outline" size="icon" class="shrink-0" title="Reset filter" @click="resetFilters">
-                                <RotateCcw class="size-4" />
-                            </Button>
                         </div>
+                        <Button variant="outline" size="icon" class="shrink-0" title="Reset filter" @click="resetFilters">
+                            <RotateCcw class="size-4" />
+                        </Button>
                     </div>
 
                     <div v-if="selectedIds.length" class="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2">
