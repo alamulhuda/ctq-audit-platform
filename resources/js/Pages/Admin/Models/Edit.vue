@@ -154,14 +154,6 @@ function toggleAreaStatus(areaId, active) {
     );
 }
 
-function toggleProcessStatus(processId, active) {
-    router.post(
-        '/admin-v2/model-processes/bulk-status',
-        { ids: [processId], is_active: active },
-        { preserveScroll: true },
-    );
-}
-
 function isAreaActive(group) {
     return group.items.some((p) => p.is_active);
 }
@@ -354,21 +346,15 @@ function confirmDelete() {
                             <h2 class="text-base font-semibold text-foreground">{{ group.area_name }}</h2>
                             <Badge variant="info">{{ group.items.length }} proses</Badge>
                         </div>
-                        <div class="flex items-center gap-3">
-                            <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
-                                <Switch
-                                    :model-value="isAreaActive(group)"
-                                    @update:model-value="(val) => toggleAreaStatus(group.area_id, val)"
-                                />
-                                <span :class="isAreaActive(group) ? 'text-foreground' : 'text-muted-foreground'">
-                                    {{ isAreaActive(group) ? 'Area Aktif' : 'Area Nonaktif' }}
-                                </span>
-                            </label>
-                            <Button size="sm" @click="openCreateProcess(group.area_id)">
-                                <Plus class="size-3.5" />
-                                Proses
-                            </Button>
-                        </div>
+                        <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
+                            <Switch
+                                :model-value="isAreaActive(group)"
+                                @update:model-value="(val) => toggleAreaStatus(group.area_id, val)"
+                            />
+                            <span :class="isAreaActive(group) ? 'text-foreground' : 'text-muted-foreground'">
+                                {{ isAreaActive(group) ? 'Area Aktif' : 'Area Nonaktif' }}
+                            </span>
+                        </label>
                     </div>
 
                     <div class="divide-y divide-border/70">
@@ -387,12 +373,7 @@ function confirmDelete() {
                                     </div>
                                 </div>
 
-                                <div class="flex items-center gap-2">
-                                    <Switch
-                                        :model-value="Boolean(proc.is_active)"
-                                        :title="proc.is_active ? 'Nonaktifkan proses' : 'Aktifkan proses'"
-                                        @update:model-value="(val) => toggleProcessStatus(proc.id, val)"
-                                    />
+                                <div class="flex items-center gap-1">
                                     <Button variant="ghost" size="icon" title="Edit proses" @click="openEditProcess(proc)">
                                         <Pencil class="size-4" />
                                     </Button>
