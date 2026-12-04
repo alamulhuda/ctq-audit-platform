@@ -36,7 +36,8 @@ class RqcInspectionController extends Controller
                 'cell:id,name',
                 'model:id,name',
                 'areas:id,name',
-                'purchaseOrder:id,po_number',
+                'purchaseOrder:id,po_number,article,article_id',
+                'purchaseOrder.articleMaster:id,code',
             ])
             ->withCount('items')
             ->withSum('items as items_sum_qty_check', 'qty_check')
@@ -59,6 +60,7 @@ class RqcInspectionController extends Controller
                     'model_name' => $r->model?->name,
                     'areas' => $r->areas->pluck('name')->all(),
                     'po_number' => $r->purchaseOrder?->po_number,
+                    'article' => $r->purchaseOrder?->articleMaster?->code ?? $r->purchaseOrder?->article,
                     'roving_name' => $r->user?->name,
                     'items_count' => (int) $r->items_count,
                     'sample_size' => $sample,

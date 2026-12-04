@@ -19,7 +19,7 @@ import MiniSparkline from '@/Components/Admin/Dashboard/MiniSparkline.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
-import Input from '@/Components/ui/Input.vue';
+import DateRangePicker from '@/Components/ui/DateRangePicker.vue';
 import Select from '@/Components/ui/Select.vue';
 
 const props = defineProps({
@@ -166,14 +166,14 @@ function initials(name) {
                         />
                     </div>
 
-                    <div class="lg:col-span-2">
-                        <label class="mb-1 block text-xs font-medium text-muted-foreground">Dari</label>
-                        <Input v-model="form.from" type="date" @change="applyFilters" />
-                    </div>
-
-                    <div class="lg:col-span-2">
-                        <label class="mb-1 block text-xs font-medium text-muted-foreground">Sampai</label>
-                        <Input v-model="form.to" type="date" @change="applyFilters" />
+                    <div class="sm:col-span-2 lg:col-span-4">
+                        <label class="mb-1 block text-xs font-medium text-muted-foreground">Rentang Tanggal</label>
+                        <DateRangePicker
+                            v-model:from="form.from"
+                            v-model:to="form.to"
+                            :clearable="false"
+                            @change="applyFilters"
+                        />
                     </div>
 
                     <div class="flex items-end gap-2 lg:col-span-2">

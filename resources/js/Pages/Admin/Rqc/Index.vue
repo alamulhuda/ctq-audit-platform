@@ -17,8 +17,8 @@ import DataTable from '@/Components/Admin/DataTable.vue';
 import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
+import DateRangePicker from '@/Components/ui/DateRangePicker.vue';
 import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
-import Input from '@/Components/ui/Input.vue';
 import Select from '@/Components/ui/Select.vue';
 
 const props = defineProps({
@@ -96,7 +96,7 @@ const columns = [
     { key: 'checking_time', label: 'Waktu' },
     { key: 'cell_name', label: 'Cell' },
     { key: 'model_name', label: 'Model & Area' },
-    { key: 'po_number', label: 'PO' },
+    { key: 'po_number', label: 'PO & Artikel' },
     { key: 'roving_name', label: 'Roving' },
     { key: 'defect_rate', label: 'Defect / Sampel', align: 'right' },
     { key: 'actions', label: '', align: 'right' },
@@ -227,15 +227,27 @@ function confirmDelete() {
         >
             <template #toolbar>
                 <div class="space-y-2.5">
-                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
-                        <Input v-model="filterForm.from" type="date" title="Dari tanggal" @change="applyFilters" />
-                        <Input v-model="filterForm.to" type="date" title="Sampai tanggal" @change="applyFilters" />
-                        <Select v-model="filterForm.checking_time" :options="checkingTimeOptions" placeholder="Semua waktu" @change="applyFilters" />
-                        <Select v-model="filterForm.cell_id" :options="cellOptions" placeholder="Semua cell" @change="applyFilters" />
-                        <Select v-model="filterForm.area_id" :options="areaOptions" placeholder="Semua area" @change="applyFilters" />
-                        <div class="flex gap-1.5">
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-12">
+                        <div class="sm:col-span-2 lg:col-span-4">
+                            <DateRangePicker
+                                v-model:from="filterForm.from"
+                                v-model:to="filterForm.to"
+                                placeholder="Rentang tanggal..."
+                                @change="applyFilters"
+                            />
+                        </div>
+                        <div class="lg:col-span-2">
+                            <Select v-model="filterForm.checking_time" :options="checkingTimeOptions" placeholder="Semua waktu" @change="applyFilters" />
+                        </div>
+                        <div class="lg:col-span-2">
+                            <Select v-model="filterForm.cell_id" :options="cellOptions" placeholder="Semua cell" @change="applyFilters" />
+                        </div>
+                        <div class="lg:col-span-2">
+                            <Select v-model="filterForm.area_id" :options="areaOptions" placeholder="Semua area" @change="applyFilters" />
+                        </div>
+                        <div class="flex gap-1.5 lg:col-span-2">
                             <Select v-model="filterForm.user_id" :options="rovingOptions" placeholder="Semua roving" @change="applyFilters" />
-                            <Button variant="outline" size="icon" title="Reset filter" @click="resetFilters">
+                            <Button variant="outline" size="icon" class="shrink-0" title="Reset filter" @click="resetFilters">
                                 <RotateCcw class="size-4" />
                             </Button>
                         </div>
@@ -269,13 +281,16 @@ function confirmDelete() {
 
             <template #cell-model_name="{ row }">
                 <div class="font-medium text-foreground">{{ row.model_name }}</div>
-                <div class="mt-0.5 flex flex-wrap gap-1">
-                    <span v-for="a in row.areas" :key="a" class="text-xs text-muted-foreground">{{ a }}</span>
+                <div v-if="row.areas.length" class="mt-0.5 text-xs text-muted-foreground">
+                    {{ row.areas.join(' · ') }}
                 </div>
             </template>
 
             <template #cell-po_number="{ row }">
-                <span class="font-mono text-xs">{{ row.po_number }}</span>
+                <div class="font-mono text-xs font-medium text-foreground">{{ row.po_number }}</div>
+                <div v-if="row.article" class="mt-0.5 font-mono text-xs text-muted-foreground">
+                    {{ row.article }}
+                </div>
             </template>
 
             <template #cell-defect_rate="{ row }">
