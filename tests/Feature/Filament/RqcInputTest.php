@@ -21,6 +21,7 @@ use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class RqcInputTest extends TestCase
@@ -937,12 +938,14 @@ class RqcInputTest extends TestCase
             ->assertSee('Stitching');
 
         $component = Livewire::test(ListRqcInspections::class)
-            ->callAction('exportCsv')
+            ->callAction('exportXlsx')
             ->assertFileDownloaded();
 
-        $csv = base64_decode(data_get($component->effects, 'download.content'));
+        $text = $this->readDownloadedXlsxText(
+            base64_decode(data_get($component->effects, 'download.content')),
+        );
 
-        $this->assertStringContainsString('Assembly, Stitching', $csv);
+        $this->assertStringContainsString('Assembly, Stitching', $text);
     }
 
     public function test_area_filter_matches_sessions_containing_that_area(): void
@@ -978,7 +981,7 @@ class RqcInputTest extends TestCase
             ->assertCanNotSeeTableRecords([$assemblyOnly]);
     }
 
-    public function test_export_action_downloads_the_filtered_sessions_as_csv(): void
+    public function test_export_action_downloads_the_filtered_sessions_as_xlsx(): void
     {
         $admin = User::factory()->admin()->create();
         app(RqcInspectionService::class)->create($this->payload(), User::factory()->assignedToAllModels()->create());
@@ -986,16 +989,37 @@ class RqcInputTest extends TestCase
         $this->actingAs($admin);
 
         $component = Livewire::test(ListRqcInspections::class)
-            ->callAction('exportCsv')
+            ->callAction('exportXlsx')
             ->assertFileDownloaded();
 
-        $csv = base64_decode(data_get($component->effects, 'download.content'));
+        $text = $this->readDownloadedXlsxText(
+            base64_decode(data_get($component->effects, 'download.content')),
+        );
 
-        $this->assertStringContainsString('Tanggal', $csv);
-        $this->assertStringContainsString('902069753', $csv);
-        $this->assertStringContainsString('LINE UP', $csv);
-        $this->assertStringContainsString('Back height/ Quarter', $csv);
-        $this->assertStringContainsString('Assembly', $csv);
+        $this->assertStringContainsString('Tanggal', $text);
+        $this->assertStringContainsString('902069753', $text);
+        $this->assertStringContainsString('LINE UP', $text);
+        $this->assertStringContainsString('Back height/ Quarter', $text);
+        $this->assertStringContainsString('Assembly', $text);
+    }
+
+    private function readDownloadedXlsxText(string $binary): string
+    {
+        $temp = tempnam(sys_get_temp_dir(), 'rqc-xlsx-');
+        file_put_contents($temp, $binary);
+
+        try {
+            $spreadsheet = IOFactory::load($temp);
+            $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+            $spreadsheet->disconnectWorksheets();
+        } finally {
+            @unlink($temp);
+        }
+
+        return collect($rows)
+            ->flatten()
+            ->filter(fn ($value): bool => $value !== null && $value !== '')
+            ->implode(' | ');
     }
 
     /**

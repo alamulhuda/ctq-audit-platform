@@ -2,16 +2,19 @@
 
 namespace App\Filament\Resources\RqcInspections\Pages;
 
+use App\Filament\Pages\ImportRqc;
 use App\Filament\Resources\RqcInspections\RqcInspectionResource;
 use App\Models\Model as ProductionModel;
 use App\Models\RqcInspection;
+use App\Support\Rqc\RqcExportBuilder;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ListRqcInspections extends ListRecords
 {
@@ -31,12 +34,18 @@ class ListRqcInspections extends ListRecords
                 ->icon(Heroicon::OutlinedPlus)
                 ->color('primary')
                 ->label('Tambah Input RQC'),
-            Action::make('exportCsv')
-                ->color('warning')
-                ->label('Ekspor CSV')
+            Action::make('importRqc')
+                ->color('gray')
+                ->label('Impor XLSX')
+                ->icon(Heroicon::OutlinedArrowUpTray)
+                ->visible(fn (): bool => (bool) auth()->user()?->isAdmin())
+                ->url(fn (): string => ImportRqc::getUrl()),
+            Action::make('exportXlsx')
+                ->color('success')
+                ->label('Ekspor XLSX')
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->visible(fn (): bool => (bool) auth()->user()?->isAdmin())
-                ->action(fn (): StreamedResponse => $this->exportCsv()),
+                ->action(fn (): BinaryFileResponse => $this->exportXlsx()),
         ];
     }
 
@@ -66,12 +75,29 @@ class ListRqcInspections extends ListRecords
     }
 
     /**
-     * Ekspor mengikuti tab dan filter yang sedang aktif. Satu baris per defect,
-     * dan satu baris per proses bila proses tidak punya defect.
+     * Ekspor XLSX mengikuti tab dan filter yang sedang aktif.
      */
-    protected function exportCsv(): StreamedResponse
+    protected function exportXlsx(): BinaryFileResponse
     {
-        $query = $this->getFilteredTableQuery()
+        $query = $this->filteredExportQuery();
+        $inspections = $query ? $query->lazy() : [];
+
+        $disk = Storage::disk('local');
+        $directory = 'rqc-exports';
+        $disk->makeDirectory($directory);
+
+        $fileName = 'rqc-'.now()->format('Ymd-His').'.xlsx';
+        $relative = $directory.'/rqc-'.now()->format('Ymd-His-u').'.xlsx';
+        $absolute = $disk->path($relative);
+
+        (new RqcExportBuilder)->write($inspections, $absolute);
+
+        return response()->download($absolute, $fileName)->deleteFileAfterSend();
+    }
+
+    protected function filteredExportQuery(): ?Builder
+    {
+        return $this->getFilteredTableQuery()
             ?->with([
                 'user',
                 'createdBy',
@@ -86,109 +112,5 @@ class ListRqcInspections extends ListRecords
             ->withSum('items', 'qty_defect')
             ->orderBy('inspected_date')
             ->orderBy('id');
-
-        $fileName = 'rqc-'.now()->format('Ymd-His').'.csv';
-
-        return response()->streamDownload(function () use ($query): void {
-            $handle = fopen('php://output', 'wb');
-
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, [
-                'Tanggal',
-                'Checking Time',
-                'Cell',
-                'Model',
-                'Area',
-                'PO',
-                'Article',
-                'Qty order',
-                'Roving',
-                'Diinput oleh',
-                'Total defect',
-                'Sampel (pcs)',
-                'Defect rate (%)',
-                'Pass rate (%)',
-                'Catatan',
-                'Proses',
-                'Tipe CTQ',
-                'Qty check',
-                'Qty defect',
-                'Nama defect',
-                'Qty per defect',
-                'Root cause',
-                'Action plan',
-                'Durasi stop line',
-                'Corrective',
-                'Foto defect',
-                'Foto action plan',
-            ], ',', '"', '', "\r\n");
-
-            $query?->lazy()->each(function (RqcInspection $inspection) use ($handle): void {
-                $header = [
-                    $inspection->inspected_date?->format('Y-m-d'),
-                    RqcInspection::checkingTimeOptions()[$inspection->checking_time] ?? $inspection->checking_time,
-                    $inspection->cell?->name,
-                    $inspection->model?->name,
-                    $inspection->areas->pluck('name')->implode(', '),
-                    $inspection->purchaseOrder?->po_number,
-                    $inspection->purchaseOrder?->article,
-                    $inspection->purchaseOrder?->qty_order,
-                    $inspection->user?->name,
-                    $inspection->createdBy?->name,
-                    $inspection->total_defect,
-                    $inspection->sample_size,
-                    number_format($inspection->defect_rate * 100, 2, ',', ''),
-                    number_format($inspection->pass_rate * 100, 2, ',', ''),
-                    $inspection->note,
-                ];
-
-                foreach ($inspection->items as $item) {
-                    $itemRow = [
-                        $item->process?->name,
-                        $item->ctqType?->name,
-                        $item->qty_check,
-                        $item->qty_defect,
-                    ];
-
-                    if ($item->defects->isEmpty()) {
-                        fputcsv(
-                            $handle,
-                            [...$header, ...$itemRow, '', '', '', '', '', '', '', ''],
-                            ',',
-                            '"',
-                            '',
-                            "\r\n",
-                        );
-
-                        continue;
-                    }
-
-                    foreach ($item->defects as $defect) {
-                        fputcsv(
-                            $handle,
-                            [
-                                ...$header,
-                                ...$itemRow,
-                                $defect->processDefect?->name,
-                                $defect->qty,
-                                $defect->root_cause,
-                                $defect->action_plan,
-                                $defect->stop_line_duration,
-                                $defect->corrective,
-                                $defect->photo,
-                                $defect->photo_action_plan,
-                            ],
-                            ',',
-                            '"',
-                            '',
-                            "\r\n",
-                        );
-                    }
-                }
-            });
-
-            fclose($handle);
-        }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }
