@@ -130,10 +130,10 @@ const navGroups = [
     {
         label: 'Akses & Pengaturan',
         items: [
-            { label: 'Pengguna', href: '/admin-v2/users', icon: Users, soon: true },
-            { label: 'Peran', href: '/admin-v2/roles', icon: Shield, soon: true },
-            { label: 'Pengaturan Domain', href: '/admin-v2/settings', icon: Settings, soon: true },
-            { label: 'Tampilan Dashboard', href: '/admin-v2/dashboard-settings', icon: SlidersHorizontal, soon: true },
+            { label: 'Pengguna', href: '/admin-v2/users', icon: Users },
+            { label: 'Peran', href: '/admin-v2/roles', icon: Shield },
+            { label: 'Pengaturan Domain', href: '/admin-v2/settings', icon: Settings },
+            { label: 'Tampilan Dashboard', href: '/admin-v2/dashboard-settings', icon: SlidersHorizontal },
         ],
     },
 ];

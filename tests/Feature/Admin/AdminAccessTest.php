@@ -30,12 +30,14 @@ class AdminAccessTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Dashboard')
-                ->has('summary', fn (Assert $summary) => $summary
-                    ->has('models_active')
-                    ->has('cells_total')
-                    ->has('rqc_sessions')
-                    ->has('tqc_inspections')
-                    ->has('users_active')));
+                ->has('filters')
+                ->has('overview')
+                ->has('charts.rqc')
+                ->has('charts.tqc')
+                ->has('todayCells')
+                ->has('recentImports')
+                ->has('access')
+                ->has('activities'));
     }
 
     public function test_non_admin_and_inactive_admin_are_forbidden(): void
