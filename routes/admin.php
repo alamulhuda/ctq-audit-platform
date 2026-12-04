@@ -1,10 +1,18 @@
 <?php
 
+use App\Http\Controllers\Admin\AreaController;
+use App\Http\Controllers\Admin\ArticleController;
+use App\Http\Controllers\Admin\CellController;
+use App\Http\Controllers\Admin\CtqTypeController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DashboardSettingController;
+use App\Http\Controllers\Admin\ModelController;
+use App\Http\Controllers\Admin\ModelProcessController;
+use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\UspGroupController;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +21,56 @@ Route::middleware(['auth', EnsureAdmin::class])
     ->name('admin-v2.')
     ->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // Setup CTQ: Model, Proses & Defect, Grup USP
+        Route::get('/models', [ModelController::class, 'index'])->name('models.index');
+        Route::post('/models', [ModelController::class, 'store'])->name('models.store');
+        Route::get('/models/{model}', [ModelController::class, 'edit'])->name('models.edit');
+        Route::put('/models/{model}', [ModelController::class, 'update'])->name('models.update');
+        Route::delete('/models/{model}', [ModelController::class, 'destroy'])->name('models.destroy');
+        Route::post('/models/{model}/duplicate', [ModelController::class, 'duplicate'])->name('models.duplicate');
+        Route::post('/models/{model}/toggle-area', [ModelController::class, 'toggleAreaProcesses'])->name('models.toggle-area');
+        Route::post('/models/{model}/sync-cells', [ModelController::class, 'syncCells'])->name('models.sync-cells');
+
+        Route::get('/model-processes', [ModelProcessController::class, 'index'])->name('model-processes.index');
+        Route::post('/model-processes', [ModelProcessController::class, 'store'])->name('model-processes.store');
+        Route::post('/model-processes/bulk-status', [ModelProcessController::class, 'bulkStatus'])->name('model-processes.bulk-status');
+        Route::put('/model-processes/{modelProcess}', [ModelProcessController::class, 'update'])->name('model-processes.update');
+        Route::delete('/model-processes/{modelProcess}', [ModelProcessController::class, 'destroy'])->name('model-processes.destroy');
+        Route::post('/model-processes/{modelProcess}/defects', [ModelProcessController::class, 'storeDefect'])->name('model-processes.defects.store');
+        Route::put('/process-defects/{processDefect}', [ModelProcessController::class, 'updateDefect'])->name('process-defects.update');
+        Route::delete('/process-defects/{processDefect}', [ModelProcessController::class, 'destroyDefect'])->name('process-defects.destroy');
+
+        Route::get('/usp-groups', [UspGroupController::class, 'index'])->name('usp-groups.index');
+        Route::post('/usp-groups', [UspGroupController::class, 'store'])->name('usp-groups.store');
+        Route::put('/usp-groups/{uspGroup}', [UspGroupController::class, 'update'])->name('usp-groups.update');
+        Route::delete('/usp-groups/{uspGroup}', [UspGroupController::class, 'destroy'])->name('usp-groups.destroy');
+
+        // Master Data
+        Route::get('/areas', [AreaController::class, 'index'])->name('areas.index');
+        Route::post('/areas', [AreaController::class, 'store'])->name('areas.store');
+        Route::put('/areas/{area}', [AreaController::class, 'update'])->name('areas.update');
+        Route::delete('/areas/{area}', [AreaController::class, 'destroy'])->name('areas.destroy');
+
+        Route::get('/cells', [CellController::class, 'index'])->name('cells.index');
+        Route::post('/cells', [CellController::class, 'store'])->name('cells.store');
+        Route::put('/cells/{cell}', [CellController::class, 'update'])->name('cells.update');
+        Route::delete('/cells/{cell}', [CellController::class, 'destroy'])->name('cells.destroy');
+
+        Route::get('/ctq-types', [CtqTypeController::class, 'index'])->name('ctq-types.index');
+        Route::post('/ctq-types', [CtqTypeController::class, 'store'])->name('ctq-types.store');
+        Route::put('/ctq-types/{ctqType}', [CtqTypeController::class, 'update'])->name('ctq-types.update');
+        Route::delete('/ctq-types/{ctqType}', [CtqTypeController::class, 'destroy'])->name('ctq-types.destroy');
+
+        Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
+        Route::post('/articles', [ArticleController::class, 'store'])->name('articles.store');
+        Route::put('/articles/{article}', [ArticleController::class, 'update'])->name('articles.update');
+        Route::delete('/articles/{article}', [ArticleController::class, 'destroy'])->name('articles.destroy');
+
+        Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+        Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
+        Route::put('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'update'])->name('purchase-orders.update');
+        Route::delete('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'destroy'])->name('purchase-orders.destroy');
 
         // Akses: Pengguna & Peran
         Route::get('/users', [UserController::class, 'index'])->name('users.index');

@@ -113,19 +113,19 @@ const navGroups = [
     {
         label: 'Setup CTQ',
         items: [
-            { label: 'Model & Setup', href: '/admin-v2/models', icon: Boxes, soon: true },
-            { label: 'Proses CTQ', href: '/admin-v2/model-processes', icon: FolderTree, soon: true },
-            { label: 'Grup USP', href: '/admin-v2/usp-groups', icon: Layers, soon: true },
+            { label: 'Model & Setup', href: '/admin-v2/models', icon: Boxes },
+            { label: 'Proses CTQ', href: '/admin-v2/model-processes', icon: FolderTree },
+            { label: 'Grup USP', href: '/admin-v2/usp-groups', icon: Layers },
         ],
     },
     {
         label: 'Master',
         items: [
-            { label: 'Area', href: '/admin-v2/areas', icon: Layers, soon: true },
-            { label: 'Cell', href: '/admin-v2/cells', icon: Boxes, soon: true },
-            { label: 'Tipe CTQ', href: '/admin-v2/ctq-types', icon: Tag, soon: true },
-            { label: 'Artikel', href: '/admin-v2/articles', icon: Tag, soon: true },
-            { label: 'Purchase Order', href: '/admin-v2/purchase-orders', icon: FileSpreadsheet, soon: true },
+            { label: 'Area', href: '/admin-v2/areas', icon: Layers },
+            { label: 'Cell', href: '/admin-v2/cells', icon: Boxes },
+            { label: 'Tipe CTQ', href: '/admin-v2/ctq-types', icon: Tag },
+            { label: 'Artikel', href: '/admin-v2/articles', icon: Tag },
+            { label: 'Purchase Order', href: '/admin-v2/purchase-orders', icon: FileSpreadsheet },
         ],
     },
     {
