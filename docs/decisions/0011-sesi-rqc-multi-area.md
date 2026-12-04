@@ -18,7 +18,7 @@ Mengubah: bagian area pada `0007-label-sesi-checking-time.md`, `0008-target-sesi
 | Koreksi area | Area bebas ditambah atau dihapus. Menghapus area menghapus item dan defect area itu; minimal satu area harus tersisa; perubahan dicatat di activity log |
 | Riwayat/ekspor | Menampilkan daftar area sesi |
 | Dashboard | Area bukan dimensi defect rate; panel proses tetap dikelompokkan per area setup |
-| Dashboard berikutnya | Dashboard perlu menghitung jumlah checking time per area pada iterasi F5 |
+| Dashboard | Jumlah checking time per area dihitung di RQC Inline dari pivot area sesi (F5) |
 | Data lama | `rqc_inspections.area_id` menjadi legacy nullable; backfill ke pivot `rqc_inspection_areas`; unique slot baru |
 | Duplikat slot lama | Mis. beberapa sesi berbeda area di slot yang sama harus diaudit/diputuskan sebelum unique baru |
 
@@ -42,5 +42,5 @@ Mengubah: bagian area pada `0007-label-sesi-checking-time.md`, `0008-target-sesi
 - Satu sesi bisa memiliki sampel lebih besar karena mencakup beberapa area.
 - Menambah area saat koreksi menambah item proses baru dengan qty 0 dan snapshot setup saat itu.
 - Menghapus area saat koreksi menghapus item/defect area tersebut; file foto lama tidak otomatis dihapus dari disk.
-- Dashboard ringkasan masih memakai aturan sampel lama sampai F5; angka per area belum dihitung.
+- Dashboard Vue memakai jumlah `qty_check` per item; widget admin masih memakai aturan sampel lama (tindak lanjut). Angka checking time per area tersedia di RQC Inline.
 - Laporan cakupan area (area mana yang belum diperiksa) belum dibuat; pemilihan area masih manual.
