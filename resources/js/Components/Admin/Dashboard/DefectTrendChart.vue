@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { VisArea, VisAxis, VisCrosshair, VisLine, VisTooltip, VisXYContainer } from '@unovis/vue';
-import { CurveType } from '@unovis/ts';
+import { VisAxis, VisCrosshair, VisGroupedBar, VisLine, VisTooltip, VisXYContainer } from '@unovis/vue';
 import Card from '@/Components/ui/Card.vue';
 import Badge from '@/Components/ui/Badge.vue';
 
@@ -14,14 +13,12 @@ const props = defineProps({
     accentColor: { type: String, default: '#3b82f6' },
 });
 
-const gradientId = computed(() => `shadcn-area-${props.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
-
 const chartData = computed(() =>
     props.labels.map((label, index) => ({
         index,
         label,
         value: props.values[index] ?? null,
-        areaValue: props.values[index] ?? 0,
+        barValue: props.values[index] ?? 0,
         threshold: props.threshold,
     })),
 );
@@ -35,9 +32,9 @@ const yMax = computed(() => {
 });
 
 const x = (d) => d.index;
-const yArea = (d) => d.areaValue;
-const yLine = (d) => d.areaValue;
+const yBar = (d) => d.barValue;
 const yThreshold = (d) => d.threshold;
+const barColor = (d) => (d.value !== null && d.value > props.threshold ? '#f43f5e' : props.accentColor);
 
 const xTickFormat = (i) => {
     const idx = Math.round(i);
@@ -50,12 +47,13 @@ const tooltipTemplate = (d) => {
     const val = d.value === null || d.value === undefined
         ? '<span style="opacity:.6">Tidak ada data</span>'
         : `<strong>${d.value}%</strong>`;
+    const dotColor = d.value !== null && d.value > props.threshold ? '#f43f5e' : props.accentColor;
 
     return `
         <div style="padding:2px 4px;font-size:12px;line-height:1.4">
             <div style="font-weight:600;margin-bottom:2px">${d.label}</div>
             <div style="display:flex;align-items:center;gap:6px">
-                <span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:${props.accentColor}"></span>
+                <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${dotColor}"></span>
                 <span>Defect rate: ${val}</span>
             </div>
             <div style="opacity:.65;font-size:11px;margin-top:2px">Ambang: ${d.threshold}%</div>
@@ -81,33 +79,18 @@ const tooltipTemplate = (d) => {
                 :y-domain="[0, yMax]"
                 :margin="{ top: 8, right: 12, bottom: 8, left: 6 }"
             >
-                <svg width="0" height="0" aria-hidden="true">
-                    <defs>
-                        <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" :stop-color="accentColor" stop-opacity="0.32" />
-                            <stop offset="100%" :stop-color="accentColor" stop-opacity="0.01" />
-                        </linearGradient>
-                    </defs>
-                </svg>
-
-                <VisArea
+                <VisGroupedBar
                     :x="x"
-                    :y="yArea"
-                    :color="`url(#${gradientId})`"
-                    :curve-type="CurveType.MonotoneX"
-                />
-                <VisLine
-                    :x="x"
-                    :y="yLine"
-                    :color="accentColor"
-                    :line-width="2"
-                    :curve-type="CurveType.MonotoneX"
+                    :y="yBar"
+                    :color="barColor"
+                    :rounded-corners="4"
+                    :bar-padding="0.28"
                 />
                 <VisLine
                     :x="x"
                     :y="yThreshold"
                     color="#f43f5e"
-                    :line-width="1.2"
+                    :line-width="1.4"
                     :line-dash-array="[4, 4]"
                 />
                 <VisAxis
