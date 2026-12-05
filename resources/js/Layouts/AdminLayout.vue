@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui';
 import {
@@ -25,6 +25,7 @@ import {
 import Button from '@/Components/ui/Button.vue';
 import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
 import NotificationBell from '@/Components/Admin/NotificationBell.vue';
+import PageSkeleton from '@/Components/Admin/PageSkeleton.vue';
 import { cn } from '@/lib/utils';
 
 const props = defineProps({
@@ -40,6 +41,41 @@ const mobileOpen = ref(false);
 const isDark = ref(false);
 const toast = ref(null);
 let toastTimer = null;
+
+const isNavigating = ref(false);
+const showPageSkeleton = ref(false);
+let skeletonTimer = null;
+let removeStartListener = null;
+let removeFinishListener = null;
+
+onMounted(() => {
+    removeStartListener = router.on('start', (event) => {
+        isNavigating.value = true;
+        const visit = event.detail?.visit;
+        const isGet = (visit?.method ?? 'get').toLowerCase() === 'get';
+        const targetPath = visit?.url?.pathname ?? '';
+        const samePage = targetPath === window.location.pathname;
+
+        clearTimeout(skeletonTimer);
+        if (isGet && !samePage) {
+            skeletonTimer = setTimeout(() => {
+                showPageSkeleton.value = true;
+            }, 60);
+        }
+    });
+
+    removeFinishListener = router.on('finish', () => {
+        clearTimeout(skeletonTimer);
+        isNavigating.value = false;
+        showPageSkeleton.value = false;
+    });
+});
+
+onBeforeUnmount(() => {
+    clearTimeout(skeletonTimer);
+    removeStartListener?.();
+    removeFinishListener?.();
+});
 
 const navTree = [
     {
@@ -399,10 +435,16 @@ function initials(name) {
                 </div>
             </header>
 
+            <!-- Topbar with slim loading progress bar -->
+            <div v-if="isNavigating" class="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-primary/15">
+                <div class="h-full w-1/3 animate-pulse bg-primary" style="animation-duration: 0.9s;" />
+            </div>
+
             <!-- Page body -->
             <main class="flex-1 p-4 sm:p-6">
                 <div class="mx-auto w-full max-w-7xl">
-                    <slot />
+                    <PageSkeleton v-if="showPageSkeleton" />
+                    <slot v-else />
                 </div>
             </main>
         </div>

@@ -6,6 +6,7 @@ import { Bell, CheckCheck, ClipboardCheck } from 'lucide-vue-next';
 import axios from 'axios';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
+import Skeleton from '@/Components/ui/Skeleton.vue';
 
 const emit = defineEmits(['new-notification']);
 
@@ -128,6 +129,19 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="max-h-96 divide-y divide-border/70 overflow-y-auto">
+                    <template v-if="loading && !items.length">
+                        <div v-for="n in 3" :key="n" class="flex items-start gap-3 px-4 py-3">
+                            <Skeleton class="mt-1.5 size-2 shrink-0 rounded-full" />
+                            <div class="flex-1 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <Skeleton class="h-3.5 w-36" />
+                                    <Skeleton class="h-3 w-14" />
+                                </div>
+                                <Skeleton class="h-3 w-4/5" />
+                            </div>
+                        </div>
+                    </template>
+
                     <button
                         v-for="item in items"
                         :key="item.id"

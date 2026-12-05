@@ -10,6 +10,7 @@ import Card from '@/Components/ui/Card.vue';
 import Input from '@/Components/ui/Input.vue';
 import Label from '@/Components/ui/Label.vue';
 import Select from '@/Components/ui/Select.vue';
+import Skeleton from '@/Components/ui/Skeleton.vue';
 import Textarea from '@/Components/ui/Textarea.vue';
 
 const props = defineProps({
@@ -251,7 +252,13 @@ function submit() {
                 </div>
 
                 <!-- Multi-area selector -->
-                <div v-if="modelAreas.length" class="mt-4 space-y-2 border-t border-border pt-4">
+                <div v-if="setupLoading" class="mt-4 space-y-2 border-t border-border pt-4">
+                    <Skeleton class="h-3.5 w-48" />
+                    <div class="flex flex-wrap gap-2">
+                        <Skeleton v-for="n in 3" :key="n" class="h-8 w-24 rounded-md" />
+                    </div>
+                </div>
+                <div v-else-if="modelAreas.length" class="mt-4 space-y-2 border-t border-border pt-4">
                     <Label required>Pilih Area Inspeksi (bisa lebih dari satu)</Label>
                     <div class="flex flex-wrap gap-2">
                         <button
@@ -279,7 +286,21 @@ function submit() {
             </Card>
 
             <!-- Daftar Proses & Input Defect -->
-            <div v-if="activeProcesses.length" class="space-y-4">
+            <div v-if="setupLoading" class="space-y-4">
+                <div class="space-y-1.5">
+                    <Skeleton class="h-5 w-48" />
+                    <Skeleton class="h-3.5 w-64" />
+                </div>
+                <Card v-for="n in 2" :key="n" class="space-y-3 p-4">
+                    <div class="flex items-center gap-2">
+                        <Skeleton class="h-4 w-40" />
+                        <Skeleton class="h-5 w-20 rounded-full" />
+                        <Skeleton class="h-5 w-14 rounded-full" />
+                    </div>
+                    <Skeleton class="h-14 w-full rounded-lg" />
+                </Card>
+            </div>
+            <div v-else-if="activeProcesses.length" class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="text-base font-semibold text-foreground">Proses &amp; Temuan Defect</h2>

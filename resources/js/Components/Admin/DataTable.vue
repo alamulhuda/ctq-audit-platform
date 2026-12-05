@@ -1,9 +1,10 @@
 <script setup>
-import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import Card from '@/Components/ui/Card.vue';
 import Checkbox from '@/Components/ui/Checkbox.vue';
+import Skeleton from '@/Components/ui/Skeleton.vue';
 import { cn } from '@/lib/utils';
 
 const props = defineProps({
@@ -16,7 +17,40 @@ const props = defineProps({
     selectable: { type: Boolean, default: false },
     selectedIds: { type: Array, default: () => [] },
     rowKey: { type: String, default: 'id' },
+    loading: { type: Boolean, default: false },
+    skeletonRows: { type: Number, default: 5 },
 });
+
+const reloading = ref(false);
+let reloadTimer = null;
+let stopStart = null;
+let stopFinish = null;
+
+onMounted(() => {
+    stopStart = router.on('start', (event) => {
+        const visit = event.detail?.visit;
+        const isGet = (visit?.method ?? 'get').toLowerCase() === 'get';
+        const samePage = (visit?.url?.pathname ?? '') === window.location.pathname;
+        clearTimeout(reloadTimer);
+        if (isGet && samePage) {
+            reloadTimer = setTimeout(() => {
+                reloading.value = true;
+            }, 80);
+        }
+    });
+    stopFinish = router.on('finish', () => {
+        clearTimeout(reloadTimer);
+        reloading.value = false;
+    });
+});
+
+onBeforeUnmount(() => {
+    clearTimeout(reloadTimer);
+    stopStart?.();
+    stopFinish?.();
+});
+
+const isLoading = computed(() => props.loading || reloading.value);
 
 const emit = defineEmits(['sort', 'update:selectedIds']);
 
@@ -99,6 +133,20 @@ function handleSort(column) {
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border/70">
+                    <template v-if="isLoading">
+                        <tr v-for="n in skeletonRows" :key="`sk-${n}`">
+                            <td v-if="selectable" class="px-4 py-3">
+                                <Skeleton class="size-4 rounded-[4px]" />
+                            </td>
+                            <td v-for="col in columns" :key="col.key" class="px-4 py-3">
+                                <Skeleton
+                                    class="h-4"
+                                    :class="col.align === 'right' ? 'ml-auto w-16' : 'w-3/4'"
+                                />
+                            </td>
+                        </tr>
+                    </template>
+                    <template v-else>
                     <tr
                         v-for="row in rows"
                         :key="row[rowKey]"
@@ -139,6 +187,7 @@ function handleSort(column) {
                             {{ emptyText }}
                         </td>
                     </tr>
+                    </template>
                 </tbody>
             </table>
         </div>
