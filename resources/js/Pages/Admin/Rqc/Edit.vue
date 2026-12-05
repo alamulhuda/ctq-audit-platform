@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Lock, Save } from 'lucide-vue-next';
+import { ArrowLeft, ClipboardEdit, Lock, Save } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
@@ -99,7 +99,8 @@ function submit() {
                 <ArrowLeft class="size-4" />
             </Link>
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight text-foreground">
+                <h1 class="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
+                    <ClipboardEdit class="size-5 shrink-0 text-primary" />
                     Koreksi Sesi RQC #{{ inspection.id }}
                 </h1>
                 <p class="mt-0.5 text-sm text-muted-foreground">

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Save } from 'lucide-vue-next';
+import { ArrowLeft, ClipboardPlus, Save } from 'lucide-vue-next';
 import axios from 'axios';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import Badge from '@/Components/ui/Badge.vue';
@@ -176,7 +176,10 @@ function submit() {
                     <ArrowLeft class="size-4" />
                 </Link>
                 <div>
-                    <h1 class="text-2xl font-semibold tracking-tight text-foreground">Input RQC atas Nama Roving</h1>
+                    <h1 class="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
+                        <ClipboardPlus class="size-5 shrink-0 text-primary" />
+                        Input RQC atas Nama Roving
+                    </h1>
                     <p class="mt-0.5 text-sm text-muted-foreground">
                         Model mengikuti penugasan roving; seluruh validasi diproses lewat RqcInspectionService.
                     </p>

@@ -8,6 +8,7 @@ import {
     ClipboardCheck,
     FileSpreadsheet,
     Filter,
+    LayoutDashboard,
     RotateCcw,
     ShieldCheck,
     TrendingDown,
@@ -115,14 +116,21 @@ function initials(name) {
         <!-- Header & Compact shadcn Filter Toolbar -->
         <div class="mb-6 flex flex-col gap-4">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 class="text-2xl font-semibold tracking-tight text-foreground">
-                        Ringkasan Operasional
-                    </h1>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        Periode <span class="font-medium text-foreground">{{ filters.range_label }}</span>
-                        &middot; memantau RQC, TQC, dan aktivitas sistem secara terpusat.
-                    </p>
+                <div class="flex items-start gap-3">
+                    <div
+                        class="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary"
+                    >
+                        <LayoutDashboard class="size-5" />
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-semibold tracking-tight text-foreground">
+                            Ringkasan Operasional
+                        </h1>
+                        <p class="mt-0.5 text-sm text-muted-foreground">
+                            Periode <span class="font-medium text-foreground">{{ filters.range_label }}</span>
+                            &middot; memantau RQC, TQC, dan aktivitas sistem secara terpusat.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">

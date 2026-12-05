@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     ArrowLeft,
+    Boxes,
     Copy,
     ImageIcon,
     Pencil,
@@ -281,6 +282,7 @@ function confirmDelete() {
                 </Link>
                 <div>
                     <div class="flex items-center gap-2">
+                        <Boxes class="size-5 shrink-0 text-primary" />
                         <h1 class="text-2xl font-semibold tracking-tight text-foreground">{{ model.name }}</h1>
                         <Badge :variant="model.is_active ? 'success' : 'secondary'">
                             {{ model.is_active ? 'Aktif' : 'Nonaktif' }}
