@@ -28,9 +28,12 @@ class RqcInspectionController extends Controller
     public function index(Request $request): Response
     {
         $filters = $this->extractFilters($request);
+        $sort = (string) $request->query('sort', 'inspected_date');
+        $direction = strtolower((string) $request->query('direction', 'desc')) === 'asc' ? 'asc' : 'desc';
+
         $dailyThreshold = max(0.0, (float) DashboardSetting::current()->daily_defect_threshold) / 100;
 
-        $inspections = $this->filteredQuery($filters)
+        $query = $this->filteredQuery($filters)
             ->with([
                 'user:id,name,nik',
                 'cell:id,name',
@@ -41,8 +44,31 @@ class RqcInspectionController extends Controller
             ])
             ->withCount('items')
             ->withSum('items as items_sum_qty_check', 'qty_check')
-            ->withSum('items as items_sum_qty_defect', 'qty_defect')
-            ->orderByDesc('inspected_date')
+            ->withSum('items as items_sum_qty_defect', 'qty_defect');
+
+        match ($sort) {
+            'checking_time' => $query->orderBy('checking_time', $direction)->orderByDesc('inspected_date'),
+            'cell' => $query->orderBy(
+                Cell::query()->select('name')->whereColumn('cells.id', 'rqc_inspections.cell_id')->limit(1),
+                $direction,
+            ),
+            'model' => $query->orderBy(
+                ProductionModel::query()->select('name')->whereColumn('models.id', 'rqc_inspections.model_id')->limit(1),
+                $direction,
+            ),
+            'po' => $query->orderBy(
+                PurchaseOrder::query()->select('po_number')->whereColumn('purchase_orders.id', 'rqc_inspections.purchase_order_id')->limit(1),
+                $direction,
+            ),
+            'roving' => $query->orderBy(
+                User::query()->select('name')->whereColumn('users.id', 'rqc_inspections.user_id')->limit(1),
+                $direction,
+            ),
+            'defect' => $query->orderBy('items_sum_qty_defect', $direction),
+            default => $query->orderBy('inspected_date', $direction),
+        };
+
+        $inspections = $query
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString()
@@ -79,7 +105,11 @@ class RqcInspectionController extends Controller
         return Inertia::render('Admin/Rqc/Index', [
             'inspections' => $inspections,
             'modelTabs' => $modelTabs,
-            'filters' => $filters,
+            'filters' => [
+                ...$filters,
+                'sort' => $sort,
+                'direction' => $direction,
+            ],
             'options' => [
                 'cells' => Cell::query()->orderBy('name')->get(['id', 'name']),
                 'areas' => Area::query()->orderBy('name')->get(['id', 'name']),

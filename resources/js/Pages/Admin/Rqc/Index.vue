@@ -91,14 +91,22 @@ const checkingTimeOptions = computed(() => [
     ...Object.entries(props.options.checkingTimes).map(([k, v]) => ({ value: k, label: v })),
 ]);
 
+function handleSort({ sort, direction }) {
+    router.get(
+        '/admin-v2/rqc-inspections',
+        { ...buildQuery(), sort, direction },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+}
+
 const columns = [
-    { key: 'inspected_date', label: 'Tanggal', nowrap: true },
-    { key: 'checking_time', label: 'Waktu' },
-    { key: 'cell_name', label: 'Cell' },
-    { key: 'model_name', label: 'Model & Area' },
-    { key: 'po_number', label: 'PO & Artikel' },
-    { key: 'roving_name', label: 'Roving' },
-    { key: 'defect_rate', label: 'Defect / Sampel', align: 'right' },
+    { key: 'inspected_date', label: 'Tanggal', nowrap: true, sortable: true },
+    { key: 'checking_time', label: 'Waktu', sortable: true },
+    { key: 'cell_name', sortKey: 'cell', label: 'Cell', sortable: true },
+    { key: 'model_name', sortKey: 'model', label: 'Model & Area', sortable: true },
+    { key: 'po_number', sortKey: 'po', label: 'PO & Artikel', sortable: true },
+    { key: 'roving_name', sortKey: 'roving', label: 'Roving', sortable: true },
+    { key: 'defect_rate', sortKey: 'defect', label: 'Defect / Sampel', align: 'right', sortable: true },
     { key: 'actions', label: '', align: 'right' },
 ];
 
@@ -222,8 +230,11 @@ function confirmDelete() {
             :columns="columns"
             :rows="inspections.data"
             :pagination="inspections"
+            :sort="filters.sort || 'inspected_date'"
+            :direction="filters.direction || 'desc'"
             selectable
             empty-text="Belum ada sesi RQC yang cocok dengan filter."
+            @sort="handleSort"
         >
             <template #toolbar>
                 <div class="space-y-2.5">

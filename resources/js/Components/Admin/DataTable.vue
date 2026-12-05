@@ -84,10 +84,15 @@ function toggleRow(id) {
     }
 }
 
+function colSortKey(column) {
+    return column.sortKey ?? column.key;
+}
+
 function handleSort(column) {
     if (!column.sortable) return;
-    const nextDirection = props.sort === column.key && props.direction === 'asc' ? 'desc' : 'asc';
-    emit('sort', { sort: column.key, direction: nextDirection });
+    const key = colSortKey(column);
+    const nextDirection = props.sort === key && props.direction === 'asc' ? 'desc' : 'asc';
+    emit('sort', { sort: key, direction: nextDirection });
 }
 </script>
 
@@ -124,8 +129,8 @@ function handleSort(column) {
                             <span class="inline-flex items-center gap-1">
                                 {{ col.label }}
                                 <template v-if="col.sortable">
-                                    <ArrowUp v-if="sort === col.key && direction === 'asc'" class="size-3.5 text-primary" />
-                                    <ArrowDown v-else-if="sort === col.key && direction === 'desc'" class="size-3.5 text-primary" />
+                                    <ArrowUp v-if="sort === colSortKey(col) && direction === 'asc'" class="size-3.5 text-primary" />
+                                    <ArrowDown v-else-if="sort === colSortKey(col) && direction === 'desc'" class="size-3.5 text-primary" />
                                     <ArrowUpDown v-else class="size-3.5 opacity-40" />
                                 </template>
                             </span>
