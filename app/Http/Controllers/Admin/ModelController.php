@@ -45,7 +45,9 @@ class ModelController extends Controller
                 'id' => $m->getKey(),
                 'name' => $m->name,
                 'is_active' => (bool) $m->is_active,
-                'photo_url' => $m->photo_path ? Storage::disk('public')->url($m->photo_path) : null,
+                'photo_url' => $m->photo_path
+                    ? Storage::disk('public')->url($m->photo_path).($m->updated_at ? '?v='.$m->updated_at->timestamp : '')
+                    : null,
                 'processes_count' => (int) $m->processes_count,
                 'active_processes_count' => (int) $m->active_processes_count,
                 'articles_count' => (int) $m->articles_count,
@@ -170,7 +172,9 @@ class ModelController extends Controller
                 'id' => $model->getKey(),
                 'name' => $model->name,
                 'is_active' => (bool) $model->is_active,
-                'photo_url' => $model->photo_path ? Storage::disk('public')->url($model->photo_path) : null,
+                'photo_url' => $model->photo_path
+                    ? Storage::disk('public')->url($model->photo_path).($model->updated_at ? '?v='.$model->updated_at->timestamp : '')
+                    : null,
                 'article_ids' => $model->articles->pluck('id')->all(),
             ],
             'processes' => $processes,

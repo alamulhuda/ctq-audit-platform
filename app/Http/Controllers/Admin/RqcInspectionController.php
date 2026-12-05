@@ -175,8 +175,12 @@ class RqcInspectionController extends Controller
                         'action_plan' => $d->action_plan,
                         'stop_line_duration' => $d->stop_line_duration,
                         'corrective' => $d->corrective,
-                        'photo_url' => $d->photo ? Storage::disk('public')->url($d->photo) : null,
-                        'photo_action_plan_url' => $d->photo_action_plan ? Storage::disk('public')->url($d->photo_action_plan) : null,
+                        'photo_url' => ($d->photo ?: $item->photo)
+                            ? Storage::disk('public')->url($d->photo ?: $item->photo)
+                            : null,
+                        'photo_action_plan_url' => ($d->photo_action_plan ?: $item->photo_action_plan)
+                            ? Storage::disk('public')->url($d->photo_action_plan ?: $item->photo_action_plan)
+                            : null,
                     ])->all(),
                 ])->all(),
             ],
