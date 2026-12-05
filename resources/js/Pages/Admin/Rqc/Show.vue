@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-vue-next';
+import { AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck, FileText, Layers, Pencil, Trash2 } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
 import Badge from '@/Components/ui/Badge.vue';
@@ -55,6 +55,7 @@ function ctqTypeVariant(name) {
                 </Link>
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <ClipboardCheck class="size-5 shrink-0 text-primary" />
                         <h1 class="text-2xl font-semibold tracking-tight text-foreground">
                             {{ inspection.model_name }}
                         </h1>
@@ -85,28 +86,43 @@ function ctqTypeVariant(name) {
 
         <!-- Ringkasan Sesi -->
         <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Pass Rate</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Pass Rate</span>
+                    <CheckCircle2 class="size-4 shrink-0 text-emerald-500" />
+                </div>
                 <div class="mt-1 text-2xl font-bold tabular-nums text-foreground">{{ inspection.pass_rate }}%</div>
                 <div class="mt-1 text-xs text-muted-foreground">Defect rate {{ inspection.defect_rate }}%</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Total Defect / Sampel</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Total Defect / Sampel</span>
+                    <AlertTriangle
+                        class="size-4 shrink-0"
+                        :class="inspection.total_defect > 0 ? 'text-amber-500' : 'text-emerald-500'"
+                    />
+                </div>
                 <div class="mt-1 text-2xl font-bold tabular-nums text-foreground">
                     {{ inspection.total_defect }} <span class="text-base font-normal text-muted-foreground">/ {{ inspection.sample_size }} pcs</span>
                 </div>
                 <div class="mt-1 text-xs text-muted-foreground">{{ inspection.items.length }} proses diperiksa</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">PO &amp; Artikel</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">PO &amp; Artikel</span>
+                    <FileText class="size-4 shrink-0 text-primary" />
+                </div>
                 <div class="mt-1 font-mono text-base font-semibold text-foreground">{{ inspection.po_number }}</div>
                 <div class="mt-1 text-xs text-muted-foreground">
                     {{ inspection.article || 'Tanpa artikel' }}
                     <span v-if="inspection.qty_order"> &middot; Qty {{ inspection.qty_order }}</span>
                 </div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Area &amp; Input</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Area &amp; Input</span>
+                    <Layers class="size-4 shrink-0 text-emerald-500" />
+                </div>
                 <div class="mt-1 flex flex-wrap gap-1">
                     <Badge v-for="a in inspection.areas" :key="a" variant="info">{{ a }}</Badge>
                 </div>

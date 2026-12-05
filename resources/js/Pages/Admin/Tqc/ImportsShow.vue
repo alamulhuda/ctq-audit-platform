@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowLeft, Trash2 } from 'lucide-vue-next';
+import { AlertTriangle, ArrowLeft, CheckCircle2, FileSpreadsheet, PlusCircle, SkipForward, Trash2, XCircle } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
 import Badge from '@/Components/ui/Badge.vue';
@@ -39,6 +39,7 @@ function confirmDelete() {
                 </Link>
                 <div>
                     <div class="flex items-center gap-2">
+                        <FileSpreadsheet class="size-5 shrink-0 text-primary" />
                         <h1 class="text-2xl font-semibold tracking-tight text-foreground">{{ props.import.file_name }}</h1>
                         <Badge :variant="props.import.status === 'completed' ? 'success' : 'destructive'">
                             {{ props.import.status === 'completed' ? 'Selesai' : 'Gagal' }}
@@ -57,28 +58,46 @@ function confirmDelete() {
         </div>
 
         <div class="mb-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Baris Dibaca</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Baris Dibaca</span>
+                    <FileSpreadsheet class="size-4 shrink-0 text-muted-foreground" />
+                </div>
                 <div class="mt-1 text-xl font-bold tabular-nums">{{ props.import.rows_read }}</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Diproses</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Diproses</span>
+                    <CheckCircle2 class="size-4 shrink-0 text-emerald-500" />
+                </div>
                 <div class="mt-1 text-xl font-bold tabular-nums text-emerald-500">{{ props.import.rows_imported }}</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Baru</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Baru</span>
+                    <PlusCircle class="size-4 shrink-0 text-primary" />
+                </div>
                 <div class="mt-1 text-xl font-bold tabular-nums text-primary">{{ props.import.rows_created }}</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Qty Defect</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Qty Defect</span>
+                    <AlertTriangle class="size-4 shrink-0 text-amber-500" />
+                </div>
                 <div class="mt-1 text-xl font-bold tabular-nums text-amber-500">{{ props.import.defect_qty }}</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Dilewati</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Dilewati</span>
+                    <SkipForward class="size-4 shrink-0 text-muted-foreground" />
+                </div>
                 <div class="mt-1 text-xl font-bold tabular-nums text-muted-foreground">{{ props.import.rows_skipped }}</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Gagal</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Gagal</span>
+                    <XCircle class="size-4 shrink-0 text-destructive" />
+                </div>
                 <div class="mt-1 text-xl font-bold tabular-nums text-destructive">{{ props.import.rows_failed }}</div>
             </Card>
         </div>

@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft } from 'lucide-vue-next';
+import { Activity, AlertTriangle, ArrowLeft, CalendarCheck2 } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -28,6 +28,7 @@ const activeTab = ref('defects');
             </Link>
             <div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <CalendarCheck2 class="size-5 shrink-0 text-primary" />
                     <h1 class="text-2xl font-semibold tracking-tight text-foreground">
                         {{ check.check_date_label }} &middot; {{ check.cell_name }}
                     </h1>
@@ -41,16 +42,25 @@ const activeTab = ref('defects');
         </div>
 
         <div class="mb-6 grid gap-4 sm:grid-cols-3">
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Penyebut Kalender</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Penyebut Kalender</span>
+                    <CalendarCheck2 class="size-4 shrink-0 text-emerald-500" />
+                </div>
                 <div class="mt-1 text-2xl font-bold tabular-nums">{{ check.qty_check.toLocaleString('id-ID') }} pcs</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Total Defect TQC</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Total Defect TQC</span>
+                    <AlertTriangle class="size-4 shrink-0 text-destructive" />
+                </div>
                 <div class="mt-1 text-2xl font-bold tabular-nums text-destructive">{{ check.total_defect.toLocaleString('id-ID') }} pcs</div>
             </Card>
-            <Card class="p-4">
-                <div class="text-xs text-muted-foreground">Defect Rate Harian</div>
+            <Card gradient class="p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-muted-foreground">Defect Rate Harian</span>
+                    <Activity class="size-4 shrink-0 text-primary" />
+                </div>
                 <div class="mt-1 text-2xl font-bold tabular-nums">{{ check.defect_rate }}%</div>
             </Card>
         </div>
