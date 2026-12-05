@@ -1,5 +1,18 @@
+<script>
+import { reactive as moduleReactive } from 'vue';
+
+let persistedSidebarScrollTop = null;
+const persistedOpenGroups = moduleReactive({
+    rqc: true,
+    tqc: true,
+    setup: true,
+    master: true,
+    settings: true,
+});
+</script>
+
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui';
 import {
@@ -36,9 +49,10 @@ const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const currentUrl = computed(() => page.url.split('?')[0]);
 
-const sidebarCollapsed = ref(false);
+const sidebarCollapsed = ref(typeof window !== 'undefined' && localStorage.getItem('admin_sidebar_collapsed') === '1');
+const sidebarNavRef = ref(null);
 const mobileOpen = ref(false);
-const isDark = ref(false);
+const isDark = ref(typeof window !== 'undefined' && localStorage.getItem('admin_theme') === 'dark');
 const toast = ref(null);
 let toastTimer = null;
 
@@ -72,6 +86,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    if (sidebarNavRef.value) {
+        persistedSidebarScrollTop = sidebarNavRef.value.scrollTop;
+        try {
+            sessionStorage.setItem('admin_sidebar_scroll', String(persistedSidebarScrollTop));
+        } catch {
+            // abaikan
+        }
+    }
     clearTimeout(skeletonTimer);
     removeStartListener?.();
     removeFinishListener?.();
@@ -133,13 +155,38 @@ const navTree = [
     },
 ];
 
-const openGroups = reactive({
-    rqc: true,
-    tqc: true,
-    setup: true,
-    master: true,
-    settings: true,
-});
+const openGroups = persistedOpenGroups;
+
+function handleSidebarScroll(event) {
+    const top = event.target?.scrollTop ?? 0;
+    persistedSidebarScrollTop = top;
+    try {
+        sessionStorage.setItem('admin_sidebar_scroll', String(top));
+    } catch {
+        // abaikan bila sessionStorage tidak tersedia
+    }
+}
+
+function restoreSidebarScroll() {
+    const nav = sidebarNavRef.value;
+    if (!nav) return;
+
+    if (persistedSidebarScrollTop === null) {
+        try {
+            const raw = sessionStorage.getItem('admin_sidebar_scroll');
+            persistedSidebarScrollTop = raw !== null ? Number(raw) || 0 : 0;
+        } catch {
+            persistedSidebarScrollTop = 0;
+        }
+    }
+
+    if (persistedSidebarScrollTop > 0) {
+        nav.scrollTop = persistedSidebarScrollTop;
+    } else {
+        const activeEl = nav.querySelector('[data-sidebar-active="true"]');
+        activeEl?.scrollIntoView({ block: 'nearest' });
+    }
+}
 
 function isItemActive(href) {
     if (href === '/admin-v2') {
@@ -168,6 +215,7 @@ const activeBreadcrumb = computed(() => {
 onMounted(() => {
     sidebarCollapsed.value = localStorage.getItem('admin_sidebar_collapsed') === '1';
     isDark.value = localStorage.getItem('admin_theme') === 'dark';
+    restoreSidebarScroll();
     document.documentElement.classList.toggle('dark', isDark.value);
 
     // Pastikan grup yang sedang aktif otomatis terbuka
@@ -295,7 +343,11 @@ function initials(name) {
             </div>
 
             <!-- Sidebar Content: Platform + Collapsible Tree -->
-            <nav class="flex-1 space-y-1 overflow-y-auto px-2.5 py-2">
+            <nav
+                ref="sidebarNavRef"
+                class="flex-1 space-y-1 overflow-y-auto px-2.5 py-2"
+                @scroll.passive="handleSidebarScroll"
+            >
                 <div
                     v-if="!sidebarCollapsed || mobileOpen"
                     class="px-2 pb-1 text-xs font-medium text-muted-foreground"
@@ -306,6 +358,7 @@ function initials(name) {
                 <!-- Dashboard top-level item -->
                 <Link
                     href="/admin-v2"
+                    :data-sidebar-active="isItemActive('/admin-v2') ? 'true' : undefined"
                     :title="sidebarCollapsed ? 'Dashboard' : undefined"
                     :class="
                         cn(
@@ -365,6 +418,7 @@ function initials(name) {
                                     <Link
                                         v-else
                                         :href="item.href"
+                                        :data-sidebar-active="isItemActive(item.href) ? 'true' : undefined"
                                         :class="
                                             cn(
                                                 'flex items-center rounded-md px-2 py-1.5 text-sm transition-colors',
