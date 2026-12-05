@@ -123,11 +123,17 @@ class TqcImportController extends Controller
     public function index(Request $request): Response
     {
         $search = trim((string) $request->query('search', ''));
+        $sort = (string) $request->query('sort', 'created_at');
+        $direction = strtolower((string) $request->query('direction', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $allowedSorts = ['created_at', 'file_name', 'status', 'rows_imported', 'defect_qty', 'rows_failed'];
+        $sortColumn = in_array($sort, $allowedSorts, true) ? $sort : 'created_at';
 
         $imports = TqcImport::query()
             ->with('user:id,name')
             ->when($search !== '', fn ($q) => $q->where('file_name', 'like', "%{$search}%"))
-            ->latest('id')
+            ->orderBy($sortColumn, $direction)
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString()
             ->through(fn (TqcImport $imp): array => [
@@ -146,7 +152,11 @@ class TqcImportController extends Controller
 
         return Inertia::render('Admin/Tqc/ImportsIndex', [
             'imports' => $imports,
-            'filters' => ['search' => $search],
+            'filters' => [
+                'search' => $search,
+                'sort' => $sortColumn,
+                'direction' => $direction,
+            ],
         ]);
     }
 

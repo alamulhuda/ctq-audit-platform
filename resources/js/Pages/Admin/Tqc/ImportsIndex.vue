@@ -29,13 +29,19 @@ watch(search, (val) => {
     }, 280);
 });
 
+function handleSort({ sort, direction }) {
+    const q = { sort, direction };
+    if (search.value) q.search = search.value;
+    router.get('/admin-v2/tqc-imports', q, { preserveState: true, preserveScroll: true, replace: true });
+}
+
 const columns = [
-    { key: 'file_name', label: 'Berkas' },
-    { key: 'status', label: 'Status' },
-    { key: 'rows_imported', label: 'Diproses / Baru', align: 'right' },
-    { key: 'defect_qty', label: 'Qty Defect', align: 'right' },
-    { key: 'rows_failed', label: 'Gagal', align: 'right' },
-    { key: 'created_at', label: 'Diunggah' },
+    { key: 'file_name', label: 'Berkas', sortable: true },
+    { key: 'status', label: 'Status', sortable: true },
+    { key: 'rows_imported', label: 'Diproses / Baru', align: 'right', sortable: true },
+    { key: 'defect_qty', label: 'Qty Defect', align: 'right', sortable: true },
+    { key: 'rows_failed', label: 'Gagal', align: 'right', sortable: true },
+    { key: 'created_at', label: 'Diunggah', sortable: true },
     { key: 'actions', label: '', align: 'right' },
 ];
 
@@ -84,7 +90,15 @@ function confirmDelete() {
             </template>
         </PageHeader>
 
-        <DataTable :columns="columns" :rows="imports.data" :pagination="imports" empty-text="Belum ada riwayat unggahan TQC.">
+        <DataTable
+            :columns="columns"
+            :rows="imports.data"
+            :pagination="imports"
+            :sort="filters.sort || 'created_at'"
+            :direction="filters.direction || 'desc'"
+            empty-text="Belum ada riwayat unggahan TQC."
+            @sort="handleSort"
+        >
             <template #toolbar>
                 <div class="relative w-full sm:max-w-xs">
                     <Search class="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />

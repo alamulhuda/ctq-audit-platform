@@ -87,13 +87,21 @@ const cellSelectOptions = computed(() =>
     })),
 );
 
+function handleSort({ sort, direction }) {
+    const q = {};
+    Object.entries(filterForm).forEach(([k, v]) => {
+        if (v !== '' && v !== null) q[k] = v;
+    });
+    router.get('/admin-v2/tqc-inspections', { ...q, sort, direction }, { preserveState: true, preserveScroll: true, replace: true });
+}
+
 const columns = [
-    { key: 'inspected_date_label', label: 'Tanggal & Jam', nowrap: true },
-    { key: 'cell_name', label: 'Cell' },
-    { key: 'model_name', label: 'Model & PO' },
-    { key: 'category', label: 'Kategori' },
-    { key: 'defect_name', label: 'Defect' },
-    { key: 'qty', label: 'Qty', align: 'right' },
+    { key: 'inspected_date_label', sortKey: 'inspected_date', label: 'Tanggal & Jam', nowrap: true, sortable: true },
+    { key: 'cell_name', sortKey: 'cell', label: 'Cell', sortable: true },
+    { key: 'model_name', sortKey: 'po', label: 'Model & PO', sortable: true },
+    { key: 'category', label: 'Kategori', sortable: true },
+    { key: 'defect_name', label: 'Defect', sortable: true },
+    { key: 'qty', label: 'Qty', align: 'right', sortable: true },
     { key: 'actions', label: '', align: 'right' },
 ];
 
@@ -224,7 +232,15 @@ function confirmDelete() {
             </template>
         </PageHeader>
 
-        <DataTable :columns="columns" :rows="defects.data" :pagination="defects" empty-text="Belum ada data defect TQC.">
+        <DataTable
+            :columns="columns"
+            :rows="defects.data"
+            :pagination="defects"
+            :sort="filters.sort || 'inspected_date'"
+            :direction="filters.direction || 'desc'"
+            empty-text="Belum ada data defect TQC."
+            @sort="handleSort"
+        >
             <template #toolbar>
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="relative w-full sm:w-52">

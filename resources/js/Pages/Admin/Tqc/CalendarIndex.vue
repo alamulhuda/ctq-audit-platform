@@ -67,13 +67,21 @@ const modelOptions = computed(() => [
     ...props.options.models.map((m) => ({ value: String(m.id), label: m.name })),
 ]);
 
+function handleSort({ sort, direction }) {
+    const q = {};
+    Object.entries(filterForm).forEach(([k, v]) => {
+        if (v !== '' && v !== null) q[k] = v;
+    });
+    router.get('/admin-v2/tqc-daily-checks', { ...q, sort, direction }, { preserveState: true, preserveScroll: true, replace: true });
+}
+
 const columns = [
-    { key: 'check_date_label', label: 'Tanggal', nowrap: true },
-    { key: 'cell_name', label: 'Cell' },
-    { key: 'model_name', label: 'Model' },
+    { key: 'check_date_label', sortKey: 'check_date', label: 'Tanggal', nowrap: true, sortable: true },
+    { key: 'cell_name', sortKey: 'cell', label: 'Cell', sortable: true },
+    { key: 'model_name', sortKey: 'model', label: 'Model', sortable: true },
     { key: 'target_per_hour', label: 'Target × Jam', align: 'center' },
-    { key: 'qty_check', label: 'Penyebut (pcs)', align: 'right' },
-    { key: 'origin_label', label: 'Asal' },
+    { key: 'qty_check', label: 'Penyebut (pcs)', align: 'right', sortable: true },
+    { key: 'origin_label', sortKey: 'origin', label: 'Asal', sortable: true },
     { key: 'actions', label: '', align: 'right' },
 ];
 
@@ -169,7 +177,15 @@ function confirmDelete() {
             </div>
         </Card>
 
-        <DataTable :columns="columns" :rows="checks.data" :pagination="checks" empty-text="Belum ada baris kalender produksi TQC.">
+        <DataTable
+            :columns="columns"
+            :rows="checks.data"
+            :pagination="checks"
+            :sort="filters.sort || 'check_date'"
+            :direction="filters.direction || 'desc'"
+            empty-text="Belum ada baris kalender produksi TQC."
+            @sort="handleSort"
+        >
             <template #toolbar>
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="w-full sm:w-[275px]">

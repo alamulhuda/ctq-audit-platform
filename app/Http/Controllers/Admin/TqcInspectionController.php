@@ -25,8 +25,10 @@ class TqcInspectionController extends Controller
         $cellId = $request->integer('cell_id') ?: null;
         $modelId = $request->integer('model_id') ?: null;
         $category = trim((string) $request->query('category', '')) ?: null;
+        $sort = (string) $request->query('sort', 'inspected_date');
+        $direction = strtolower((string) $request->query('direction', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        $defects = TqcDefect::query()
+        $query = TqcDefect::query()
             ->with([
                 'inspection.cell:id,name,factory',
                 'inspection.purchaseOrder:id,po_number,model_id,article,article_id',
@@ -45,7 +47,42 @@ class TqcInspectionController extends Controller
             ->when($to, fn (Builder $q, string $date) => $q->whereHas('inspection', fn (Builder $i) => $i->whereDate('inspected_date', '<=', $date)))
             ->when($cellId, fn (Builder $q, int $id) => $q->whereHas('inspection', fn (Builder $i) => $i->where('cell_id', $id)))
             ->when($modelId, fn (Builder $q, int $id) => $q->whereHas('inspection', fn (Builder $i) => $i->forModel($id)))
-            ->when($category, fn (Builder $q, string $cat) => $q->whereHas('inspection', fn (Builder $i) => $i->where('category', $cat)))
+            ->when($category, fn (Builder $q, string $cat) => $q->whereHas('inspection', fn (Builder $i) => $i->where('category', $cat)));
+
+        match ($sort) {
+            'time_start' => $query->orderBy(
+                TqcInspection::query()->select('time_start')->whereColumn('tqc_inspections.id', 'tqc_defects.tqc_inspection_id')->limit(1),
+                $direction,
+            ),
+            'cell' => $query->orderBy(
+                TqcInspection::query()
+                    ->select('cells.name')
+                    ->join('cells', 'cells.id', '=', 'tqc_inspections.cell_id')
+                    ->whereColumn('tqc_inspections.id', 'tqc_defects.tqc_inspection_id')
+                    ->limit(1),
+                $direction,
+            ),
+            'po' => $query->orderBy(
+                TqcInspection::query()
+                    ->select('purchase_orders.po_number')
+                    ->join('purchase_orders', 'purchase_orders.id', '=', 'tqc_inspections.purchase_order_id')
+                    ->whereColumn('tqc_inspections.id', 'tqc_defects.tqc_inspection_id')
+                    ->limit(1),
+                $direction,
+            ),
+            'category' => $query->orderBy(
+                TqcInspection::query()->select('category')->whereColumn('tqc_inspections.id', 'tqc_defects.tqc_inspection_id')->limit(1),
+                $direction,
+            ),
+            'defect_name' => $query->orderBy('defect_name', $direction),
+            'qty' => $query->orderBy('qty', $direction),
+            default => $query->orderBy(
+                TqcInspection::query()->select('inspected_date')->whereColumn('tqc_inspections.id', 'tqc_defects.tqc_inspection_id')->limit(1),
+                $direction,
+            ),
+        };
+
+        $defects = $query
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString()
@@ -93,6 +130,8 @@ class TqcInspectionController extends Controller
                 'cell_id' => $cellId,
                 'model_id' => $modelId,
                 'category' => $category ?? '',
+                'sort' => $sort,
+                'direction' => $direction,
             ],
             'options' => [
                 'cells' => Cell::query()->orderBy('name')->get(['id', 'name', 'factory']),

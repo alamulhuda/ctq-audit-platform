@@ -21,14 +21,31 @@ class TqcDailyCheckController extends Controller
         $to = trim((string) $request->query('to', '')) ?: null;
         $cellId = $request->integer('cell_id') ?: null;
         $modelId = $request->integer('model_id') ?: null;
+        $sort = (string) $request->query('sort', 'check_date');
+        $direction = strtolower((string) $request->query('direction', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        $checks = TqcDailyCheck::query()
+        $query = TqcDailyCheck::query()
             ->with(['cell:id,name,factory', 'model:id,name'])
             ->when($from, fn (Builder $q, string $date) => $q->whereDate('check_date', '>=', $date))
             ->when($to, fn (Builder $q, string $date) => $q->whereDate('check_date', '<=', $date))
             ->when($cellId, fn (Builder $q, int $id) => $q->where('cell_id', $id))
-            ->when($modelId, fn (Builder $q, int $id) => $q->where('model_id', $id))
-            ->orderByDesc('check_date')
+            ->when($modelId, fn (Builder $q, int $id) => $q->where('model_id', $id));
+
+        match ($sort) {
+            'cell' => $query->orderBy(
+                Cell::query()->select('name')->whereColumn('cells.id', 'tqc_daily_checks.cell_id')->limit(1),
+                $direction,
+            ),
+            'model' => $query->orderBy(
+                ProductionModel::query()->select('name')->whereColumn('models.id', 'tqc_daily_checks.model_id')->limit(1),
+                $direction,
+            ),
+            'qty_check' => $query->orderByRaw('(target_per_hour * hours) '.$direction),
+            'origin' => $query->orderBy('origin', $direction),
+            default => $query->orderBy('check_date', $direction),
+        };
+
+        $checks = $query
             ->orderBy('cell_id')
             ->paginate(25)
             ->withQueryString()
@@ -58,6 +75,8 @@ class TqcDailyCheckController extends Controller
                 'to' => $to ?? '',
                 'cell_id' => $cellId,
                 'model_id' => $modelId,
+                'sort' => $sort,
+                'direction' => $direction,
             ],
             'options' => [
                 'cells' => Cell::query()->orderBy('name')->get(['id', 'name', 'factory']),
