@@ -116,8 +116,9 @@ const option = computed(() => {
             },
             {
                 type: 'bar',
-                barMaxWidth: 20,
+                barWidth: 16,
                 barGap: '-100%',
+                z: 2,
                 data: ordered.map((row, index) =>
                     props.focusId === row.id
                         ? {
@@ -130,7 +131,7 @@ const option = computed(() => {
                           }
                         : values[index],
                 ),
-                itemStyle: { color: '#b91c1c', borderRadius: [0, 3, 3, 0] },
+                itemStyle: { color: '#b91c1c', borderRadius: [0, 4, 4, 0] },
                 label: {
                     show: true,
                     position: 'right',

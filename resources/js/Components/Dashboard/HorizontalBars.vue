@@ -122,10 +122,11 @@ const option = computed(() => {
             },
             {
                 type: 'bar',
-                barMaxWidth: 18,
+                barWidth: 14,
                 barGap: '-100%',
                 data,
-                itemStyle: { color: props.color, borderRadius: [0, 3, 3, 0] },
+                z: 2,
+                itemStyle: { color: props.color, borderRadius: [0, 4, 4, 0] },
                 label: {
                     show: true,
                     position: 'right',
