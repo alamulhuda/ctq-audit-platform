@@ -78,7 +78,7 @@ function setRoleFilter(role) {
 const columns = [
     { key: 'name', label: 'Pengguna' },
     { key: 'role', label: 'Peran' },
-    { key: 'models', label: 'Penugasan Model RQC' },
+    { key: 'models', label: 'Akses Modul & Model' },
     { key: 'status', label: 'Status' },
     { key: 'actions', label: '', align: 'right' },
 ];
@@ -94,6 +94,8 @@ const form = useForm({
     password: '',
     role: 'roving',
     is_active: true,
+    can_access_dashboard: true,
+    can_access_documents: true,
     model_ids: [],
 });
 
@@ -103,6 +105,8 @@ function openCreate() {
     form.clearErrors();
     form.role = 'roving';
     form.is_active = true;
+    form.can_access_dashboard = true;
+    form.can_access_documents = true;
     form.model_ids = [];
     sheetOpen.value = true;
 }
@@ -116,6 +120,8 @@ function openEdit(user) {
     form.password = '';
     form.role = user.role;
     form.is_active = Boolean(user.is_active);
+    form.can_access_dashboard = Boolean(user.can_access_dashboard ?? true);
+    form.can_access_documents = Boolean(user.can_access_documents ?? true);
     form.model_ids = [...(user.model_ids ?? [])];
     sheetOpen.value = true;
 }
@@ -180,6 +186,7 @@ function initials(name) {
 const roleTabs = [
     { key: '', label: 'Semua', countKey: 'all' },
     { key: 'admin', label: 'Admin', countKey: 'admin' },
+    { key: 'document', label: 'Document', countKey: 'document' },
     { key: 'roving', label: 'Roving', countKey: 'roving' },
     { key: 'auditor', label: 'Auditor', countKey: 'auditor' },
 ];
@@ -296,6 +303,35 @@ const roleTabs = [
                         Belum ditugaskan
                     </span>
                 </div>
+                <div v-else-if="row.role === 'auditor'" class="space-y-1">
+                    <div class="flex flex-wrap gap-1">
+                        <Badge v-if="row.can_access_dashboard" variant="secondary" class="text-[10px]">
+                            Dashboard
+                        </Badge>
+                        <Badge v-if="row.can_access_documents" variant="secondary" class="text-[10px]">
+                            CTQ Document
+                        </Badge>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        <Badge
+                            v-for="m in row.models.slice(0, 3)"
+                            :key="m.id"
+                            variant="outline"
+                            class="text-[10px]"
+                        >
+                            {{ m.name }}
+                        </Badge>
+                        <Badge v-if="row.models.length > 3" variant="secondary" class="text-[10px]">
+                            +{{ row.models.length - 3 }}
+                        </Badge>
+                        <span v-if="!row.models.length" class="text-[11px] text-muted-foreground">
+                            Semua model aktif
+                        </span>
+                    </div>
+                </div>
+                <span v-else-if="row.role === 'document'" class="text-xs text-muted-foreground">
+                    Kelola &amp; Portal CTQ Document
+                </span>
                 <span v-else class="text-xs text-muted-foreground">—</span>
             </template>
 
@@ -358,7 +394,7 @@ const roleTabs = [
 
                 <div class="space-y-1.5">
                     <Label required>Peran</Label>
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <button
                             v-for="r in roles"
                             :key="r.value"
@@ -411,6 +447,62 @@ const roleTabs = [
                         </button>
                     </div>
                     <p v-else class="text-xs text-muted-foreground">Belum ada model aktif.</p>
+                </div>
+
+                <div v-if="form.role === 'auditor'" class="space-y-3 rounded-lg border border-border p-3.5">
+                    <div>
+                        <div class="text-xs font-semibold text-foreground">Pembatasan Akses Auditor</div>
+                        <div class="text-[11px] text-muted-foreground">
+                            Pilih modul yang boleh dilihat auditor ini (minimal satu).
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+                            <div>
+                                <div class="text-xs font-medium text-foreground">CTQ Audit Dashboard</div>
+                                <div class="text-[11px] text-muted-foreground">Dashboard pass rate RQC &amp; TQC (/).</div>
+                            </div>
+                            <Switch v-model="form.can_access_dashboard" />
+                        </div>
+
+                        <div class="flex items-center justify-between rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+                            <div>
+                                <div class="text-xs font-medium text-foreground">CTQ Document</div>
+                                <div class="text-[11px] text-muted-foreground">Portal dokumen audit &amp; QR (/ctq-documents).</div>
+                            </div>
+                            <Switch v-model="form.can_access_documents" />
+                        </div>
+
+                        <p v-if="form.errors.can_access_dashboard" class="text-xs text-destructive">
+                            {{ form.errors.can_access_dashboard }}
+                        </p>
+                    </div>
+
+                    <div class="space-y-1.5 border-t border-border pt-2.5">
+                        <div class="text-xs font-semibold text-foreground">Batasi Model (Opsional)</div>
+                        <div class="text-[11px] text-muted-foreground">
+                            Pilih model tertentu untuk membatasi akses auditor. Kosongkan agar dapat melihat semua model aktif.
+                        </div>
+
+                        <div v-if="models.length" class="flex flex-wrap gap-1.5 pt-1">
+                            <button
+                                v-for="m in models"
+                                :key="m.id"
+                                type="button"
+                                class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors"
+                                :class="
+                                    form.model_ids.includes(m.id)
+                                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                                        : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground'
+                                "
+                                @click="toggleModelAssignment(m.id)"
+                            >
+                                {{ m.name }}
+                            </button>
+                        </div>
+                        <p v-else class="text-xs text-muted-foreground">Belum ada model aktif.</p>
+                    </div>
                 </div>
             </form>
 

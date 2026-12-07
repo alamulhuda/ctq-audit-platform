@@ -46,6 +46,8 @@ class UserController extends Controller
                 'role' => $user->role->value,
                 'role_label' => $user->role->label(),
                 'is_active' => (bool) $user->is_active,
+                'can_access_dashboard' => (bool) ($user->can_access_dashboard ?? true),
+                'can_access_documents' => (bool) ($user->can_access_documents ?? true),
                 'is_self' => $user->getKey() === $request->user()?->getKey(),
                 'model_ids' => $user->models->pluck('id')->all(),
                 'models' => $user->models->map(fn ($m): array => ['id' => $m->id, 'name' => $m->name])->all(),
@@ -56,6 +58,7 @@ class UserController extends Controller
             'admin' => User::query()->where('role', UserRole::Admin)->count(),
             'roving' => User::query()->where('role', UserRole::Roving)->count(),
             'auditor' => User::query()->where('role', UserRole::Auditor)->count(),
+            'document' => User::query()->where('role', UserRole::Document)->count(),
         ];
 
         return Inertia::render('Admin/Users/Index', [
@@ -88,9 +91,11 @@ class UserController extends Controller
             'password' => $data['password'],
             'role' => $data['role'],
             'is_active' => (bool) ($data['is_active'] ?? true),
+            'can_access_dashboard' => (bool) ($data['can_access_dashboard'] ?? true),
+            'can_access_documents' => (bool) ($data['can_access_documents'] ?? true),
         ]);
 
-        if ($user->role === UserRole::Roving) {
+        if (in_array($user->role, [UserRole::Roving, UserRole::Auditor], true)) {
             $user->models()->sync($data['model_ids'] ?? []);
         }
 
@@ -116,6 +121,8 @@ class UserController extends Controller
             'email' => $data['email'],
             'role' => $data['role'],
             'is_active' => (bool) ($data['is_active'] ?? true),
+            'can_access_dashboard' => (bool) ($data['can_access_dashboard'] ?? true),
+            'can_access_documents' => (bool) ($data['can_access_documents'] ?? true),
         ];
 
         if (filled($data['password'] ?? null)) {
@@ -124,7 +131,7 @@ class UserController extends Controller
 
         $user->update($payload);
 
-        if ($user->role === UserRole::Roving) {
+        if (in_array($user->role, [UserRole::Roving, UserRole::Auditor], true)) {
             $user->models()->sync($data['model_ids'] ?? []);
         } else {
             $user->models()->detach();

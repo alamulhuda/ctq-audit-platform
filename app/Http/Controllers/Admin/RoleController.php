@@ -17,13 +17,16 @@ class RoleController extends Controller
                 'value' => $role->value,
                 'label' => $role->label(),
                 'description' => match ($role) {
-                    UserRole::Admin => 'Mengelola setup CTQ, master data, input RQC atas nama roving, impor TQC, dan akses pengguna.',
+                    UserRole::Admin => 'Mengelola setup CTQ, master data, input RQC atas nama roving, impor TQC, CTQ Document, dan akses pengguna.',
                     UserRole::Roving => 'Mengisi input RQC dan mengoreksi riwayat sesinya sendiri melalui antarmuka mobile /rqc.',
-                    UserRole::Auditor => 'Membaca seluruh dashboard CTQ (RQC, TQC, Defect CTQ, Immediate Action) secara hanya-baca.',
+                    UserRole::Auditor => 'Membaca dashboard CTQ dan/atau portal CTQ Document secara hanya-baca sesuai pembatasan modul & model.',
+                    UserRole::Document => 'Mengelola CTQ Document (Assessment Point, Result, dan upload bukti dokumen), melihat portal CTQ Document, serta membaca Dashboard CTQ secara hanya-baca.',
                 },
                 'access' => array_values(array_filter([
                     $role->canAccessPanel() ? 'Panel Admin (/admin)' : null,
+                    $role->canManageDocuments() ? 'Kelola CTQ Document (/admin/ctq-documents)' : null,
                     $role->canAccessDashboard() ? 'Dashboard Auditor (/)' : null,
+                    $role->canAccessDocuments() ? 'Portal CTQ Document (/ctq-documents)' : null,
                     $role === UserRole::Roving ? 'Input & Riwayat RQC (/rqc)' : null,
                 ])),
                 'users_total' => User::query()->where('role', $role->value)->count(),

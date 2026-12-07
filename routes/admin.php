@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AreaController;
 use App\Http\Controllers\Admin\ArticleController;
 use App\Http\Controllers\Admin\CellController;
+use App\Http\Controllers\Admin\CtqDocumentController;
 use App\Http\Controllers\Admin\CtqTypeController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DashboardSettingController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Admin\TqcInspectionController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UspGroupController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureDocumentManager;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/admin/login', '/login')->name('admin.login');
@@ -140,4 +142,24 @@ Route::middleware(['auth', EnsureAdmin::class])
         Route::get('/dashboard-settings', [DashboardSettingController::class, 'edit'])->name('dashboard-settings.edit');
         Route::put('/dashboard-settings', [DashboardSettingController::class, 'update'])->name('dashboard-settings.update');
         Route::post('/dashboard-settings/reset', [DashboardSettingController::class, 'reset'])->name('dashboard-settings.reset');
+    });
+
+Route::middleware(['auth', EnsureDocumentManager::class])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/ctq-documents', [CtqDocumentController::class, 'index'])->name('ctq-documents.index');
+        Route::post('/ctq-documents', [CtqDocumentController::class, 'store'])->name('ctq-documents.store');
+        Route::get('/ctq-documents/{ctqDocument}/edit', [CtqDocumentController::class, 'edit'])->name('ctq-documents.edit');
+        Route::put('/ctq-documents/{ctqDocument}', [CtqDocumentController::class, 'update'])->name('ctq-documents.update');
+        Route::delete('/ctq-documents/{ctqDocument}', [CtqDocumentController::class, 'destroy'])->name('ctq-documents.destroy');
+        Route::post('/ctq-documents/{ctqDocument}/regenerate-token', [CtqDocumentController::class, 'regenerateToken'])->name('ctq-documents.regenerate-token');
+
+        Route::post('/ctq-documents/{ctqDocument}/points', [CtqDocumentController::class, 'storePoint'])->name('ctq-documents.points.store');
+        Route::put('/ctq-document-points/{point}', [CtqDocumentController::class, 'updatePoint'])->name('ctq-document-points.update');
+        Route::delete('/ctq-document-points/{point}', [CtqDocumentController::class, 'destroyPoint'])->name('ctq-document-points.destroy');
+
+        Route::post('/ctq-document-points/{point}/attachments', [CtqDocumentController::class, 'storeAttachment'])->name('ctq-document-points.attachments.store');
+        Route::put('/ctq-document-attachments/{attachment}', [CtqDocumentController::class, 'updateAttachment'])->name('ctq-document-attachments.update');
+        Route::delete('/ctq-document-attachments/{attachment}', [CtqDocumentController::class, 'destroyAttachment'])->name('ctq-document-attachments.destroy');
     });

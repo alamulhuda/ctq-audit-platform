@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Validator;
 
 class UpdateUserRequest extends FormRequest
 {
@@ -30,8 +31,29 @@ class UpdateUserRequest extends FormRequest
             'password' => ['nullable', 'string', Password::min(6)],
             'role' => ['required', Rule::enum(UserRole::class)],
             'is_active' => ['boolean'],
+            'can_access_dashboard' => ['boolean'],
+            'can_access_documents' => ['boolean'],
             'model_ids' => ['array'],
             'model_ids.*' => ['integer', Rule::exists('models', 'id')],
+        ];
+    }
+
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($this->input('role') === UserRole::Auditor->value) {
+                    $dash = filter_var($this->input('can_access_dashboard', true), FILTER_VALIDATE_BOOLEAN);
+                    $docs = filter_var($this->input('can_access_documents', true), FILTER_VALIDATE_BOOLEAN);
+
+                    if (! $dash && ! $docs) {
+                        $validator->errors()->add(
+                            'can_access_dashboard',
+                            'Auditor wajib memiliki minimal satu akses modul (CTQ Dashboard atau CTQ Document).'
+                        );
+                    }
+                }
+            },
         ];
     }
 }

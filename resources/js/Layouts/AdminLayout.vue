@@ -3,6 +3,7 @@ import { reactive as moduleReactive } from 'vue';
 
 let persistedSidebarScrollTop = null;
 const persistedOpenGroups = moduleReactive({
+    documents: true,
     rqc: true,
     tqc: true,
     setup: true,
@@ -24,6 +25,7 @@ import {
     ChevronsUpDown,
     ClipboardCheck,
     Database,
+    FileCheck2,
     FileSpreadsheet,
     LayoutDashboard,
     Layers,
@@ -47,6 +49,7 @@ const props = defineProps({
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
+const isAdmin = computed(() => Boolean(user.value?.is_admin));
 const currentUrl = computed(() => page.url.split('?')[0]);
 
 const sidebarCollapsed = ref(typeof window !== 'undefined' && localStorage.getItem('admin_sidebar_collapsed') === '1');
@@ -99,7 +102,16 @@ onBeforeUnmount(() => {
     removeFinishListener?.();
 });
 
-const navTree = [
+const allNavTree = [
+    {
+        key: 'documents',
+        label: 'CTQ Document',
+        icon: FileCheck2,
+        documentManager: true,
+        items: [
+            { label: 'Kelola Dokumen', href: '/admin/ctq-documents' },
+        ],
+    },
     {
         key: 'rqc',
         label: 'RQC',
@@ -155,6 +167,10 @@ const navTree = [
     },
 ];
 
+const navTree = computed(() =>
+    isAdmin.value ? allNavTree : allNavTree.filter((group) => group.documentManager),
+);
+
 const openGroups = persistedOpenGroups;
 
 function handleSidebarScroll(event) {
@@ -203,7 +219,7 @@ const activeBreadcrumb = computed(() => {
     if (currentUrl.value === '/admin') {
         return { group: 'Platform', page: 'Dashboard' };
     }
-    for (const group of navTree) {
+    for (const group of navTree.value) {
         const match = group.items.find((item) => !item.soon && isItemActive(item.href));
         if (match) {
             return { group: group.label, page: props.title || match.label };
@@ -219,7 +235,7 @@ onMounted(() => {
     document.documentElement.classList.toggle('dark', isDark.value);
 
     // Pastikan grup yang sedang aktif otomatis terbuka
-    for (const group of navTree) {
+    for (const group of navTree.value) {
         if (isGroupActive(group)) {
             openGroups[group.key] = true;
         }
@@ -265,25 +281,43 @@ watch(
     { immediate: true, deep: true },
 );
 
-const workspaceItems = [
-    { key: 'admin', label: 'Admin Panel', icon: LayoutDashboard },
-    { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
-];
+const workspaceItems = computed(() => {
+    if (isAdmin.value) {
+        return [
+            { key: 'admin', label: 'Admin Panel', icon: LayoutDashboard },
+            { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
+            { key: 'documents', label: 'Portal CTQ Document', icon: FileCheck2 },
+        ];
+    }
+
+    return [
+        { key: 'admin-documents', label: 'Kelola CTQ Document', icon: FileCheck2 },
+        { key: 'documents', label: 'Portal CTQ Document', icon: Layers },
+        { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
+    ];
+});
 
 function handleWorkspace(item) {
     if (item.key === 'admin') router.visit('/admin');
+    else if (item.key === 'admin-documents') router.visit('/admin/ctq-documents');
     else if (item.key === 'auditor') router.visit('/');
+    else if (item.key === 'documents') router.visit('/ctq-documents');
 }
 
-const userMenuItems = computed(() => [
-    { key: 'theme', label: isDark.value ? 'Mode Terang' : 'Mode Gelap', icon: isDark.value ? Sun : Moon },
-    { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
-    { separator: true },
-    { key: 'logout', label: 'Keluar', icon: LogOut, destructive: true },
-]);
+const userMenuItems = computed(() => {
+    const items = [
+        { key: 'theme', label: isDark.value ? 'Mode Terang' : 'Mode Gelap', icon: isDark.value ? Sun : Moon },
+        { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
+        { key: 'documents', label: 'Portal CTQ Document', icon: FileCheck2 },
+        { separator: true },
+        { key: 'logout', label: 'Keluar', icon: LogOut, destructive: true },
+    ];
+    return items;
+});
 
 function handleUserMenu(item) {
     if (item.key === 'auditor') router.visit('/');
+    else if (item.key === 'documents') router.visit('/ctq-documents');
     else if (item.key === 'theme') toggleTheme();
     else if (item.key === 'logout') router.post('/logout');
 }
@@ -352,6 +386,7 @@ function initials(name) {
 
                 <!-- Dashboard top-level item -->
                 <Link
+                    v-if="isAdmin"
                     href="/admin"
                     :data-sidebar-active="isItemActive('/admin') ? 'true' : undefined"
                     :title="sidebarCollapsed ? 'Dashboard' : undefined"
@@ -476,7 +511,7 @@ function initials(name) {
                 </div>
 
                 <div class="flex items-center gap-1.5">
-                    <NotificationBell @new-notification="handleLiveNotification" />
+                    <NotificationBell v-if="isAdmin" @new-notification="handleLiveNotification" />
                     <Button variant="ghost" size="icon" class="size-8" :title="isDark ? 'Mode terang' : 'Mode gelap'" @click="toggleTheme">
                         <Sun v-if="isDark" class="size-4" />
                         <Moon v-else class="size-4" />
