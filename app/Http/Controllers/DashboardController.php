@@ -32,25 +32,35 @@ class DashboardController extends Controller
             ->groupBy('model_id')
             ->pluck('last_inspected_date', 'model_id');
 
+        $baseFilters = DashboardFilters::fromRequest($request);
+
         $models = ProductionModel::query()
             ->active()
             ->with(['processes' => fn ($query) => $query->active()->with('area:id,name')])
             ->orderBy('name')
             ->get()
-            ->map(fn (ProductionModel $model): array => [
-                'id' => $model->id,
-                'name' => trim($model->name),
-                'image_url' => $this->modelImageUrl($model->name, $model->photo_path, $model->updated_at?->timestamp),
-                'process_count' => $model->processes->count(),
-                'areas' => $model->processes
-                    ->pluck('area.name')
-                    ->filter()
-                    ->unique()
-                    ->sort()
-                    ->values()
-                    ->all(),
-                'last_inspected_date' => $lastInspections[$model->id] ?? null,
-            ])
+            ->map(function (ProductionModel $model) use ($lastInspections, $baseFilters): array {
+                $modelFilters = $baseFilters->withModel($model->id);
+                $rqcSummary = $this->rqc->summary($modelFilters);
+                $tqcSummary = $this->tqc->summary($modelFilters);
+                $totalPassRate = $this->totalPassRate($rqcSummary, $tqcSummary);
+
+                return [
+                    'id' => $model->id,
+                    'name' => trim($model->name),
+                    'image_url' => $this->modelImageUrl($model->name, $model->photo_path, $model->updated_at?->timestamp),
+                    'process_count' => $model->processes->count(),
+                    'areas' => $model->processes
+                        ->pluck('area.name')
+                        ->filter()
+                        ->unique()
+                        ->sort()
+                        ->values()
+                        ->all(),
+                    'last_inspected_date' => $lastInspections[$model->id] ?? null,
+                    'total_pass_rate' => $totalPassRate,
+                ];
+            })
             ->values()
             ->all();
 
