@@ -135,7 +135,7 @@ class AdminPhaseOneTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Roles/Index')
-                ->has('roles', 3));
+                ->has('roles', 4));
     }
 
     public function test_admin_can_manage_domain_settings(): void
