@@ -67,16 +67,18 @@ class CtqDocumentPortalController extends Controller
             ->with(['points.attachments'])
             ->firstOrFail();
 
+        $articles = array_values($document->articles ?? []);
+
         return Inertia::render('CtqDocuments/Show', [
             'document' => [
                 'id' => $document->getKey(),
                 'model_id' => $model->getKey(),
                 'model_name' => trim($model->name),
+                'articles' => $articles,
+                'article_label' => $articles !== [] ? implode(', ', $articles) : '—',
                 'image_url' => $this->modelImageUrl($model->name, $model->photo_path, $model->updated_at?->timestamp),
                 'development_season' => $document->development_season ?: '—',
                 'audit_reference_id' => $document->audit_reference_id ?: '—',
-                'standard_code' => $document->standard_code ?: 'PW/QPP-13/F-01 Rev.A',
-                'audit_gate' => $document->audit_gate ?: 'Pre-Production Audit',
                 'overall_status' => $document->overall_status,
                 'public_url' => route('public.ctq-documents.show', ['token' => $document->public_token]),
                 'zip_url' => route('public.ctq-documents.zip', ['token' => $document->public_token]),
@@ -97,6 +99,8 @@ class CtqDocumentPortalController extends Controller
                         'is_image' => (bool) $att->is_image,
                         'preview_url' => $att->is_image ? Storage::disk('public')->url($att->file_path) : null,
                         'download_url' => route('public.ctq-documents.file', ['token' => $att->public_token]),
+                        'label_url' => route('public.ctq-documents.label', ['token' => $att->public_token]),
+                        'label_zip_url' => route('public.ctq-documents.label-zip', ['token' => $att->public_token]),
                     ])->values()->all(),
                 ])->values()->all(),
             ],

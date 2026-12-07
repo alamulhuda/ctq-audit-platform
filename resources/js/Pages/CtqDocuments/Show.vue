@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     CheckCircle2,
@@ -9,11 +9,8 @@ import {
     Download,
     FileSpreadsheet,
     FileText,
-    Image as ImageIcon,
     MinusCircle,
     Paperclip,
-    Pencil,
-    Printer,
     QrCode,
     Search,
     X,
@@ -25,9 +22,6 @@ import UserProfileBadge from '@/Components/UserProfileBadge.vue';
 const props = defineProps({
     document: { type: Object, required: true },
 });
-
-const page = usePage();
-const user = computed(() => page.props.auth?.user);
 
 // Bawaan langsung masuk ke Point pertama (mode 1 point = 1 layar penuh).
 // User tetap bisa klik "All Assessments" untuk melihat semua point sekaligus.
@@ -123,6 +117,7 @@ function groupAttachments(point) {
                 label: att.label,
                 document_code: att.document_code || null,
                 description: att.description || null,
+                anchor: att,
                 images: [],
                 files: [],
             });
@@ -134,6 +129,31 @@ function groupAttachments(point) {
         else group.files.push(att);
     }
     return Array.from(map.values());
+}
+
+function groupTotalCount(group) {
+    return group.images.length + group.files.length;
+}
+
+function groupDirectUrl(group) {
+    if (groupTotalCount(group) === 1) {
+        return group.anchor.download_url;
+    }
+    return group.anchor.label_zip_url;
+}
+
+function openGroupQr(group) {
+    const total = groupTotalCount(group);
+    if (total === 1) {
+        openFileQr(group.anchor);
+        return;
+    }
+    qrModal.title = group.label;
+    qrModal.subtitle = `${total} file dalam label ini — scan untuk membuka daftar atau unduh semua (.zip)`;
+    qrModal.url = group.anchor.label_url;
+    qrModal.directDownloadUrl = group.anchor.label_zip_url;
+    qrModal.directLabel = `Unduh Semua (.zip)`;
+    qrModal.open = true;
 }
 
 function groupGridColsClass(count) {
@@ -208,10 +228,6 @@ function openFileQr(att) {
 
 // Lightbox untuk gambar
 const lightbox = ref(null);
-
-function exportPdf() {
-    window.print();
-}
 </script>
 
 <template>
@@ -241,24 +257,6 @@ function exportPdf() {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 print:hidden">
-                    <Link
-                        v-if="user?.can_manage_documents"
-                        :href="`/admin/ctq-documents/${document.id}/edit`"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
-                    >
-                        <Pencil class="size-3.5" />
-                        <span>Edit di Admin</span>
-                    </Link>
-
-                    <button
-                        type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
-                        @click="exportPdf"
-                    >
-                        <Printer class="size-3.5 text-rose-600" />
-                        <span>Export PDF</span>
-                    </button>
-
                     <button
                         type="button"
                         class="inline-flex items-center gap-1.5 rounded-lg bg-[#0d1f33] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#173657]"
@@ -275,14 +273,32 @@ function exportPdf() {
 
         <!-- Context Banner (Dark Navy) -->
         <section class="flex-none bg-[#0d1f33] text-white">
-            <div class="flex w-full flex-wrap items-center gap-x-8 gap-y-1.5 px-4 py-2.5 sm:px-6">
+            <div class="flex w-full flex-wrap items-center gap-x-7 gap-y-1.5 px-4 py-2.5 sm:px-6">
                 <div class="flex items-center gap-2">
                     <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-300/80">
-                        ARTICLE / MODEL
+                        MODEL
                     </span>
                     <span class="text-sm font-bold uppercase tracking-wide text-white">
                         {{ document.model_name }}
                     </span>
+                </div>
+
+                <div class="hidden h-4 w-px bg-white/20 sm:block" />
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-300/80">
+                        ARTICLE
+                    </span>
+                    <template v-if="document.articles && document.articles.length > 0">
+                        <span
+                            v-for="(art, idx) in document.articles"
+                            :key="`${art}-${idx}`"
+                            class="rounded-md bg-sky-400/15 px-2 py-0.5 font-mono text-xs font-semibold text-sky-100 ring-1 ring-sky-300/25"
+                        >
+                            {{ art }}
+                        </span>
+                    </template>
+                    <span v-else class="font-mono text-xs font-semibold text-white/70">—</span>
                 </div>
 
                 <div class="hidden h-4 w-px bg-white/20 sm:block" />
@@ -478,9 +494,9 @@ function exportPdf() {
                             class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50/40"
                             :class="isSingleSlideMode ? 'min-h-0' : ''"
                         >
-                            <!-- Label Header -->
+                            <!-- Label Header with Per-Label QR & Direct Download -->
                             <div class="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2">
-                                <div class="min-w-0">
+                                <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="rounded-md bg-[#0ea5e9]/10 px-2.5 py-0.5 text-xs font-bold text-[#0369a1]">
                                             {{ group.label }}
@@ -491,14 +507,34 @@ function exportPdf() {
                                         >
                                             ID: {{ group.document_code }}
                                         </span>
+                                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
+                                            {{ groupTotalCount(group) }} File
+                                        </span>
                                     </div>
                                     <p v-if="group.description" class="mt-0.5 truncate text-[11px] text-slate-500">
                                         {{ group.description }}
                                     </p>
                                 </div>
-                                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
-                                    {{ group.images.length + group.files.length }} File
-                                </span>
+
+                                <div class="flex shrink-0 items-center gap-1.5 print:hidden">
+                                    <button
+                                        type="button"
+                                        class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-[#164b77] transition hover:bg-sky-100"
+                                        @click="openGroupQr(group)"
+                                    >
+                                        <QrCode class="size-3.5" />
+                                        <span>Scan QR</span>
+                                    </button>
+                                    <a
+                                        :href="groupDirectUrl(group)"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="inline-flex items-center gap-1 rounded-md bg-[#0d1f33] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#193d60]"
+                                    >
+                                        <Download class="size-3" />
+                                        <span>{{ groupTotalCount(group) > 1 ? 'Unduh ZIP' : 'Direct' }}</span>
+                                    </a>
+                                </div>
                             </div>
 
                             <!-- Group Content -->
@@ -506,7 +542,7 @@ function exportPdf() {
                                 class="flex flex-col gap-2.5 p-3"
                                 :class="isSingleSlideMode ? 'min-h-0 flex-1 overflow-hidden' : ''"
                             >
-                                <!-- Images in this Label (auto-scales to available height without clipping footer) -->
+                                <!-- Images in this Label (full-bleed clean preview, click for Lightbox) -->
                                 <div
                                     v-if="group.images.length > 0"
                                     class="grid gap-2.5"
@@ -518,107 +554,54 @@ function exportPdf() {
                                     <div
                                         v-for="img in group.images"
                                         :key="img.id"
-                                        class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white"
-                                        :class="isSingleSlideMode ? 'h-full min-h-0' : ''"
+                                        class="group relative flex cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-sky-300"
+                                        :class="isSingleSlideMode ? 'h-full min-h-0' : 'aspect-[16/10]'"
+                                        :title="`Klik untuk perbesar — ${img.original_name}`"
+                                        @click="lightbox = img"
                                     >
-                                        <div
-                                            class="group relative flex cursor-zoom-in items-center justify-center overflow-hidden bg-slate-50 p-1.5"
-                                            :class="isSingleSlideMode ? 'min-h-0 flex-1' : 'aspect-[16/10]'"
-                                            @click="lightbox = img"
-                                        >
-                                            <img
-                                                :src="img.preview_url"
-                                                :alt="img.original_name"
-                                                class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
-                                            />
-                                        </div>
-
-                                        <div class="flex flex-none items-center justify-between gap-2 border-t border-slate-200 bg-white px-2.5 py-1.5">
-                                            <div class="min-w-0 flex-1">
-                                                <div class="flex items-center gap-1 text-[11px] font-semibold text-slate-800">
-                                                    <ImageIcon class="size-3 shrink-0 text-sky-600" />
-                                                    <span class="truncate">{{ img.original_name }}</span>
-                                                </div>
-                                                <div class="text-[10px] leading-tight text-slate-400">
-                                                    {{ img.extension }} &middot; {{ img.human_size }}
-                                                </div>
-                                            </div>
-
-                                            <div class="flex shrink-0 items-center gap-1 print:hidden">
-                                                <button
-                                                    type="button"
-                                                    class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-semibold text-[#164b77] transition hover:bg-sky-100"
-                                                    @click="openFileQr(img)"
-                                                >
-                                                    <QrCode class="size-3" />
-                                                    <span>QR</span>
-                                                </button>
-                                                <a
-                                                    :href="img.download_url"
-                                                    target="_blank"
-                                                    rel="noopener"
-                                                    class="inline-flex items-center gap-1 rounded-md bg-[#0d1f33] px-2 py-1 text-[10px] font-semibold text-white transition hover:bg-[#193d60]"
-                                                >
-                                                    <Download class="size-3" />
-                                                    <span>Direct</span>
-                                                </a>
-                                            </div>
-                                        </div>
+                                        <img
+                                            :src="img.preview_url"
+                                            :alt="img.original_name"
+                                            class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
+                                        />
                                     </div>
                                 </div>
 
-                                <!-- Document Files in this Label -->
+                                <!-- Document Files in this Label (compact clickable direct-download cards) -->
                                 <div
                                     v-if="group.files.length > 0"
-                                    class="grid flex-none gap-2.5"
+                                    class="grid flex-none gap-2"
                                     :class="group.files.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'"
                                 >
-                                    <div
+                                    <a
                                         v-for="docFile in group.files"
                                         :key="docFile.id"
-                                        class="flex flex-col justify-between rounded-xl border bg-white p-3 shadow-2xs transition"
+                                        :href="docFile.download_url"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="group flex items-center justify-between gap-2.5 rounded-xl border bg-white px-3 py-2.5 shadow-2xs transition hover:bg-slate-50/70"
                                         :class="extAccentClass(docFile.extension)"
+                                        :title="`Unduh ${docFile.original_name}`"
                                     >
-                                        <div>
-                                            <div class="flex items-center justify-between gap-2">
-                                                <span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                                                    <FileSpreadsheet
-                                                        v-if="['XLSX', 'XLS', 'CSV'].includes(docFile.extension)"
-                                                        class="size-3.5 text-emerald-600"
-                                                    />
-                                                    <FileText v-else class="size-3.5 text-rose-500" />
-                                                    {{ docFile.extension }}
-                                                </span>
-                                                <span class="font-mono text-[10px] font-bold" :class="extPillClass(docFile.extension)">
-                                                    {{ docFile.human_size }}
-                                                </span>
+                                        <div class="flex min-w-0 items-center gap-2">
+                                            <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                                                <FileSpreadsheet
+                                                    v-if="['XLSX', 'XLS', 'CSV'].includes(docFile.extension)"
+                                                    class="size-4 text-emerald-600"
+                                                />
+                                                <FileText v-else class="size-4 text-rose-500" />
                                             </div>
-
-                                            <div class="mt-1.5 break-words font-mono text-xs font-semibold text-slate-900">
-                                                {{ docFile.original_name }}
+                                            <div class="min-w-0">
+                                                <div class="truncate font-mono text-xs font-semibold text-slate-900 group-hover:text-[#164b77]">
+                                                    {{ docFile.original_name }}
+                                                </div>
+                                                <div class="text-[10px] font-medium" :class="extPillClass(docFile.extension)">
+                                                    {{ docFile.extension }} &middot; {{ docFile.human_size }}
+                                                </div>
                                             </div>
                                         </div>
-
-                                        <div class="mt-2.5 flex items-center justify-end gap-1.5 border-t border-slate-100 pt-2 print:hidden">
-                                            <a
-                                                :href="docFile.download_url"
-                                                target="_blank"
-                                                rel="noopener"
-                                                class="inline-flex items-center gap-1 rounded-md bg-[#0d1f33] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#193d60]"
-                                            >
-                                                <Download class="size-3" />
-                                                <span>Direct</span>
-                                            </a>
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-[#164b77] transition hover:bg-sky-100"
-                                                @click="openFileQr(docFile)"
-                                            >
-                                                <QrCode class="size-3" />
-                                                <span>Scan QR</span>
-                                            </button>
-                                        </div>
-                                    </div>
+                                        <Download class="size-3.5 shrink-0 text-slate-400 transition group-hover:text-[#164b77]" />
+                                    </a>
                                 </div>
                             </div>
                         </div>
@@ -627,37 +610,17 @@ function exportPdf() {
             </article>
         </main>
 
-        <!-- Footer (Dark Navy) -->
-        <footer class="flex-none bg-[#0d1f33] text-slate-300">
-            <div class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:px-6">
-                <div class="flex items-center gap-2.5">
-                    <div class="flex size-6 items-center justify-center rounded bg-white text-[10px] font-extrabold text-[#0d1f33]">
-                        P
-                    </div>
-                    <div class="leading-tight">
-                        <div class="text-xs font-bold text-white">PT. PARKLAND WORLD INDONESIA</div>
-                        <div class="text-[10px] text-slate-400">Quality Management System Division &middot; Footwear Commercialization</div>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-                    <span>Standard: <strong class="text-white">{{ document.standard_code }}</strong></span>
-                    <span>Audit Gate: <strong class="text-white">{{ document.audit_gate }}</strong></span>
-                    <span>
-                        Status:
-                        <strong
-                            :class="
-                                document.overall_status === 'PASSED'
-                                    ? 'text-emerald-400'
-                                    : document.overall_status === 'FAILED'
-                                      ? 'text-rose-400'
-                                      : 'text-amber-300'
-                            "
-                        >
-                            {{ document.overall_status }}
-                        </strong>
-                    </span>
-                </div>
+        <!-- Footer (Parkland centered dark bar) -->
+        <footer class="flex-none bg-[#2b2d2f] text-white">
+            <div class="flex w-full items-center justify-center gap-3 px-4 py-2.5">
+                <img
+                    src="/images/ap-logo-white.png"
+                    alt="Parkland"
+                    class="h-5 w-auto object-contain"
+                />
+                <span class="text-xs font-bold uppercase tracking-[0.45em] text-white">
+                    PARKLAND
+                </span>
             </div>
         </footer>
 

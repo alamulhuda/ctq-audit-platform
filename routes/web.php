@@ -36,6 +36,8 @@ Route::middleware(['auth', EnsureDocumentViewer::class])
 // Endpoint publik QR Barcode (tanpa login, dilindungi token acak 40 karakter)
 Route::prefix('d')->name('public.ctq-documents.')->group(function () {
     Route::get('/f/{token}', [PublicCtqDocumentController::class, 'downloadFile'])->name('file');
+    Route::get('/l/{token}', [PublicCtqDocumentController::class, 'showLabelBundle'])->name('label');
+    Route::get('/l/{token}/zip', [PublicCtqDocumentController::class, 'downloadLabelZip'])->name('label-zip');
     Route::get('/m/{token}', [PublicCtqDocumentController::class, 'showBundle'])->name('show');
     Route::get('/m/{token}/zip', [PublicCtqDocumentController::class, 'downloadBundleZip'])->name('zip');
 });

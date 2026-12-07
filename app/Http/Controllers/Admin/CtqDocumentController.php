@@ -86,10 +86,9 @@ class CtqDocumentController extends Controller
 
         $document = CtqDocument::query()->create([
             'model_id' => $data['model_id'],
+            'articles' => $this->normalizeArticles($data['articles'] ?? []),
             'development_season' => filled($data['development_season'] ?? null) ? trim((string) $data['development_season']) : null,
             'audit_reference_id' => filled($data['audit_reference_id'] ?? null) ? trim((string) $data['audit_reference_id']) : null,
-            'standard_code' => filled($data['standard_code'] ?? null) ? trim((string) $data['standard_code']) : null,
-            'audit_gate' => filled($data['audit_gate'] ?? null) ? trim((string) $data['audit_gate']) : null,
             'overall_status' => $data['overall_status'],
             'created_by' => $request->user()?->getKey(),
             'updated_by' => $request->user()?->getKey(),
@@ -114,10 +113,9 @@ class CtqDocumentController extends Controller
                 'id' => $ctqDocument->getKey(),
                 'model_id' => $ctqDocument->model_id,
                 'model_name' => $ctqDocument->model?->name ?? '—',
+                'articles' => array_values($ctqDocument->articles ?? []),
                 'development_season' => $ctqDocument->development_season ?? '',
                 'audit_reference_id' => $ctqDocument->audit_reference_id ?? '',
-                'standard_code' => $ctqDocument->standard_code ?? '',
-                'audit_gate' => $ctqDocument->audit_gate ?? '',
                 'overall_status' => $ctqDocument->overall_status,
                 'public_token' => $ctqDocument->public_token,
                 'public_url' => route('public.ctq-documents.show', ['token' => $ctqDocument->public_token]),
@@ -155,10 +153,9 @@ class CtqDocumentController extends Controller
         $data = $request->validated();
 
         $ctqDocument->update([
+            'articles' => $this->normalizeArticles($data['articles'] ?? []),
             'development_season' => filled($data['development_season'] ?? null) ? trim((string) $data['development_season']) : null,
             'audit_reference_id' => filled($data['audit_reference_id'] ?? null) ? trim((string) $data['audit_reference_id']) : null,
-            'standard_code' => filled($data['standard_code'] ?? null) ? trim((string) $data['standard_code']) : null,
-            'audit_gate' => filled($data['audit_gate'] ?? null) ? trim((string) $data['audit_gate']) : null,
             'overall_status' => $data['overall_status'],
             'updated_by' => $request->user()?->getKey(),
         ]);
@@ -308,6 +305,36 @@ class CtqDocumentController extends Controller
         return back()->with('success', 'Label dokumen berhasil diperbarui.');
     }
 
+    public function updateLabelGroup(Request $request, CtqDocumentPoint $point): RedirectResponse
+    {
+        $data = $request->validate([
+            'old_label' => ['required', 'string', 'max:255'],
+            'label' => ['required', 'string', 'max:255'],
+            'document_code' => ['nullable', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $oldKey = mb_strtolower(trim($data['old_label']));
+        $newLabel = trim($data['label']);
+        $newCode = filled($data['document_code'] ?? null) ? trim((string) $data['document_code']) : null;
+        $newDesc = filled($data['description'] ?? null) ? trim((string) $data['description']) : null;
+
+        $point->attachments()
+            ->get()
+            ->filter(fn (CtqDocumentAttachment $att): bool => mb_strtolower(trim($att->label)) === $oldKey)
+            ->each(function (CtqDocumentAttachment $att) use ($newLabel, $newCode, $newDesc): void {
+                $att->update([
+                    'label' => $newLabel,
+                    'document_code' => $newCode,
+                    'description' => $newDesc,
+                ]);
+            });
+
+        $point->document?->update(['updated_by' => $request->user()?->getKey()]);
+
+        return back()->with('success', "Label dokumen berhasil diubah menjadi \"{$newLabel}\".");
+    }
+
     public function destroyAttachment(Request $request, CtqDocumentAttachment $attachment): RedirectResponse
     {
         if ($attachment->file_path) {
@@ -319,5 +346,19 @@ class CtqDocumentController extends Controller
         $document?->update(['updated_by' => $request->user()?->getKey()]);
 
         return back()->with('success', 'Dokumen berhasil dihapus.');
+    }
+
+    /**
+     * @param  array<int, mixed>  $articles
+     * @return list<string>
+     */
+    private function normalizeArticles(array $articles): array
+    {
+        return collect($articles)
+            ->map(fn ($item): string => trim((string) $item))
+            ->filter(fn (string $item): bool => $item !== '')
+            ->unique(fn (string $item): string => mb_strtolower($item))
+            ->values()
+            ->all();
     }
 }

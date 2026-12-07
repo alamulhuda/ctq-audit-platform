@@ -23,6 +23,7 @@ defineProps({
                     {{ document.model_name }}
                 </h1>
                 <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
+                    <span>Article: <strong class="font-mono text-white">{{ document.article_label }}</strong></span>
                     <span>Season: <strong class="text-white">{{ document.development_season }}</strong></span>
                     <span>Audit ID: <strong class="font-mono text-white">{{ document.audit_reference_id }}</strong></span>
                 </div>

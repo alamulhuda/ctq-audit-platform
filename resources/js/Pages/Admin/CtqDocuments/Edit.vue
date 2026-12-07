@@ -18,6 +18,7 @@ import {
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import PageHeader from '@/Components/Admin/PageHeader.vue';
 import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
+import ArticleTagInput from '@/Components/Admin/ArticleTagInput.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -45,10 +46,9 @@ const resultOptions = [
 
 // Metadata Form
 const metaForm = useForm({
+    articles: [...(props.document.articles ?? [])],
     development_season: props.document.development_season ?? '',
     audit_reference_id: props.document.audit_reference_id ?? '',
-    standard_code: props.document.standard_code ?? '',
-    audit_gate: props.document.audit_gate ?? '',
     overall_status: props.document.overall_status ?? 'DRAFT',
 });
 
@@ -114,6 +114,7 @@ function submitPoint() {
 // Attachment Upload Sheet (supports multiple files under 1 label)
 const uploadSheetOpen = ref(false);
 const uploadTargetPoint = ref(null);
+const uploadPresetGroup = ref(null);
 const fileInputRef = ref(null);
 const uploadForm = useForm({
     label: '',
@@ -124,6 +125,7 @@ const uploadForm = useForm({
 
 function openUploadAttachment(point, preset = null) {
     uploadTargetPoint.value = point;
+    uploadPresetGroup.value = preset;
     uploadForm.reset();
     uploadForm.clearErrors();
     uploadForm.label = preset?.label ?? '';
@@ -138,7 +140,7 @@ function onFileChange(event) {
     const picked = Array.from(event.target?.files ?? []);
     if (picked.length === 0) return;
     uploadForm.files = [...uploadForm.files, ...picked];
-    if (!uploadForm.label && picked[0]) {
+    if (!uploadPresetGroup.value && !uploadForm.label && picked[0]) {
         uploadForm.label = picked[0].name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
     }
     if (fileInputRef.value) fileInputRef.value.value = '';
@@ -187,6 +189,36 @@ function formatBytes(bytes) {
     if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(2)} MB`;
     if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${bytes} B`;
+}
+
+// Edit Label Group Sheet (renames all files under a label at once)
+const editGroupSheetOpen = ref(false);
+const editGroupTargetPoint = ref(null);
+const editGroupForm = useForm({
+    old_label: '',
+    label: '',
+    document_code: '',
+    description: '',
+});
+
+function openEditLabelGroup(point, group) {
+    editGroupTargetPoint.value = point;
+    editGroupForm.clearErrors();
+    editGroupForm.old_label = group.label;
+    editGroupForm.label = group.label;
+    editGroupForm.document_code = group.document_code ?? '';
+    editGroupForm.description = group.description ?? '';
+    editGroupSheetOpen.value = true;
+}
+
+function submitEditLabelGroup() {
+    if (!editGroupTargetPoint.value) return;
+    editGroupForm.put(`/admin/ctq-document-points/${editGroupTargetPoint.value.id}/labels`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editGroupSheetOpen.value = false;
+        },
+    });
 }
 
 // Edit Attachment Label Sheet
@@ -303,7 +335,7 @@ function resultBadgeClass(result) {
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div class="space-y-1.5">
                         <Label for-id="meta-season">Development Season</Label>
                         <Input id="meta-season" v-model="metaForm.development_season" placeholder="SS27 / FW27" />
@@ -313,17 +345,21 @@ function resultBadgeClass(result) {
                         <Input id="meta-ref" v-model="metaForm.audit_reference_id" placeholder="PWI-CTQ-2026-0884" />
                     </div>
                     <div class="space-y-1.5">
-                        <Label for-id="meta-std">Standard</Label>
-                        <Input id="meta-std" v-model="metaForm.standard_code" placeholder="PW/QPP-13/F-01 Rev.A" />
-                    </div>
-                    <div class="space-y-1.5">
-                        <Label for-id="meta-gate">Audit Gate</Label>
-                        <Input id="meta-gate" v-model="metaForm.audit_gate" placeholder="CS3 Pre-Production" />
-                    </div>
-                    <div class="space-y-1.5">
                         <Label for-id="meta-status">Status Keseluruhan</Label>
                         <Select id="meta-status" v-model="metaForm.overall_status" :options="statusOptions" />
                     </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <Label for-id="meta-articles">Article (Tag)</Label>
+                    <ArticleTagInput
+                        id="meta-articles"
+                        v-model="metaForm.articles"
+                        placeholder="Ketik kode artikel lalu tekan Enter (mis. IH8912, IH8913)"
+                    />
+                    <p class="text-[11px] text-muted-foreground">
+                        Ketik kode artikel lalu tekan Enter atau koma (,) untuk menambah tag. Klik ikon × pada tag untuk menghapus.
+                    </p>
                 </div>
             </form>
         </Card>
@@ -406,6 +442,15 @@ function resultBadgeClass(result) {
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="text-sm font-semibold text-foreground">{{ group.label }}</span>
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            class="size-6 text-muted-foreground hover:text-foreground"
+                                            title="Edit Label Dokumen"
+                                            @click="openEditLabelGroup(point, group)"
+                                        >
+                                            <Pencil class="size-3.5" />
+                                        </Button>
                                         <Badge variant="secondary" class="text-[10px] tabular-nums">
                                             {{ group.items.length }} File
                                         </Badge>
@@ -564,10 +609,27 @@ function resultBadgeClass(result) {
         <!-- Sheet Upload Document -->
         <Sheet
             v-model:open="uploadSheetOpen"
-            :title="uploadTargetPoint ? `Upload Document — Point ${uploadTargetPoint.point_number}` : 'Upload Document'"
-            description="Unggah gambar (JPG/PNG/WebP) atau file dokumen (PDF/XLSX/DOCX/PPTX, maks. 20 MB)."
+            :title="
+                uploadPresetGroup
+                    ? `Tambah File — ${uploadPresetGroup.label}`
+                    : uploadTargetPoint
+                      ? `Upload Document — Point ${uploadTargetPoint.point_number}`
+                      : 'Upload Document'
+            "
+            :description="
+                uploadPresetGroup
+                    ? 'Pilih satu atau beberapa file tambahan untuk dimasukkan ke label dokumen ini.'
+                    : 'Unggah gambar (JPG/PNG/WebP) atau file dokumen (PDF/XLSX/DOCX/PPTX, maks. 20 MB).'
+            "
         >
             <form id="upload-document-form" class="space-y-4" @submit.prevent="submitAttachment">
+                <div
+                    v-if="uploadPresetGroup"
+                    class="rounded-lg border border-border bg-muted/30 px-3.5 py-2.5 text-xs"
+                >
+                    <div class="text-[11px] text-muted-foreground">Target Label Dokumen</div>
+                    <div class="mt-0.5 font-semibold text-foreground">{{ uploadPresetGroup.label }}</div>
+                </div>
                 <div class="space-y-1.5">
                     <Label for-id="ev-file" required>Pilih File (bisa lebih dari satu)</Label>
                     <input
@@ -625,34 +687,36 @@ function resultBadgeClass(result) {
                     </p>
                 </div>
 
-                <div class="space-y-1.5">
-                    <Label for-id="ev-label" required>Label Dokumen</Label>
-                    <Input
-                        id="ev-label"
-                        v-model="uploadForm.label"
-                        placeholder="mis. Historical & Tracking Plan SCPR"
-                    />
-                    <p v-if="uploadForm.errors.label" class="text-xs text-destructive">{{ uploadForm.errors.label }}</p>
-                </div>
+                <template v-if="!uploadPresetGroup">
+                    <div class="space-y-1.5">
+                        <Label for-id="ev-label" required>Label Dokumen</Label>
+                        <Input
+                            id="ev-label"
+                            v-model="uploadForm.label"
+                            placeholder="mis. Historical & Tracking Plan SCPR"
+                        />
+                        <p v-if="uploadForm.errors.label" class="text-xs text-destructive">{{ uploadForm.errors.label }}</p>
+                    </div>
 
-                <div class="space-y-1.5">
-                    <Label for-id="ev-code">No. Dokumen (Opsional)</Label>
-                    <Input
-                        id="ev-code"
-                        v-model="uploadForm.document_code"
-                        placeholder="mis. SOP-QPP-13-F01-A"
-                    />
-                </div>
+                    <div class="space-y-1.5">
+                        <Label for-id="ev-code">No. Dokumen (Opsional)</Label>
+                        <Input
+                            id="ev-code"
+                            v-model="uploadForm.document_code"
+                            placeholder="mis. SOP-QPP-13-F01-A"
+                        />
+                    </div>
 
-                <div class="space-y-1.5">
-                    <Label for-id="ev-desc">Catatan Singkat (Opsional)</Label>
-                    <Textarea
-                        id="ev-desc"
-                        v-model="uploadForm.description"
-                        rows="3"
-                        placeholder="Keterangan singkat tentang isi file atau bukti ini..."
-                    />
-                </div>
+                    <div class="space-y-1.5">
+                        <Label for-id="ev-desc">Catatan Singkat (Opsional)</Label>
+                        <Textarea
+                            id="ev-desc"
+                            v-model="uploadForm.description"
+                            rows="3"
+                            placeholder="Keterangan singkat tentang isi file atau bukti ini..."
+                        />
+                    </div>
+                </template>
             </form>
 
             <template #footer>
@@ -667,6 +731,42 @@ function resultBadgeClass(result) {
                               ? `Unggah ${uploadForm.files.length} Dokumen`
                               : 'Unggah Dokumen'
                     }}
+                </Button>
+            </template>
+        </Sheet>
+
+        <!-- Sheet Edit Label Group -->
+        <Sheet
+            v-model:open="editGroupSheetOpen"
+            title="Edit Label Dokumen"
+            description="Perubahan ini akan memperbarui label, nomor dokumen, dan catatan untuk seluruh file dalam grup label ini."
+        >
+            <form id="edit-group-form" class="space-y-4" @submit.prevent="submitEditLabelGroup">
+                <div class="space-y-1.5">
+                    <Label for-id="edit-group-label" required>Label Dokumen</Label>
+                    <Input id="edit-group-label" v-model="editGroupForm.label" />
+                    <p v-if="editGroupForm.errors.label" class="text-xs text-destructive">
+                        {{ editGroupForm.errors.label }}
+                    </p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <Label for-id="edit-group-code">No. Dokumen (Opsional)</Label>
+                    <Input id="edit-group-code" v-model="editGroupForm.document_code" />
+                </div>
+
+                <div class="space-y-1.5">
+                    <Label for-id="edit-group-desc">Catatan Singkat (Opsional)</Label>
+                    <Textarea id="edit-group-desc" v-model="editGroupForm.description" rows="3" />
+                </div>
+            </form>
+
+            <template #footer>
+                <Button variant="outline" :disabled="editGroupForm.processing" @click="editGroupSheetOpen = false">
+                    Batal
+                </Button>
+                <Button type="submit" form="edit-group-form" :disabled="editGroupForm.processing">
+                    {{ editGroupForm.processing ? 'Menyimpan...' : 'Simpan Perubahan' }}
                 </Button>
             </template>
         </Sheet>

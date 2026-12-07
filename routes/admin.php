@@ -160,6 +160,7 @@ Route::middleware(['auth', EnsureDocumentManager::class])
         Route::delete('/ctq-document-points/{point}', [CtqDocumentController::class, 'destroyPoint'])->name('ctq-document-points.destroy');
 
         Route::post('/ctq-document-points/{point}/attachments', [CtqDocumentController::class, 'storeAttachment'])->name('ctq-document-points.attachments.store');
+        Route::put('/ctq-document-points/{point}/labels', [CtqDocumentController::class, 'updateLabelGroup'])->name('ctq-document-points.labels.update');
         Route::put('/ctq-document-attachments/{attachment}', [CtqDocumentController::class, 'updateAttachment'])->name('ctq-document-attachments.update');
         Route::delete('/ctq-document-attachments/{attachment}', [CtqDocumentController::class, 'destroyAttachment'])->name('ctq-document-attachments.destroy');
     });

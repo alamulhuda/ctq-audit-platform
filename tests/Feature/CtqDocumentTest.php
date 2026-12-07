@@ -40,15 +40,15 @@ class CtqDocumentTest extends TestCase
         $this->actingAs($docManager)
             ->post('/admin/ctq-documents', [
                 'model_id' => $model->id,
+                'articles' => ['IH8912', 'IH8913'],
                 'development_season' => 'SS27 / FW27',
                 'audit_reference_id' => 'PWI-CTQ-2026-0884',
-                'standard_code' => 'PW/QPP-13/F-01 Rev.A',
-                'audit_gate' => 'CS3 Pre-Production',
                 'overall_status' => CtqDocument::STATUS_PASSED,
             ])
             ->assertRedirect();
 
         $document = CtqDocument::query()->where('model_id', $model->id)->firstOrFail();
+        $this->assertSame(['IH8912', 'IH8913'], $document->articles);
 
         // Bisa tambah Assessment Point
         $this->actingAs($docManager)
@@ -90,6 +90,20 @@ class CtqDocumentTest extends TestCase
         $this->assertSame(
             2,
             $point->attachments()->where('label', 'Summary CS1 & CS3 Meeting')->count()
+        );
+
+        // Bisa rename 1 grup label sekaligus
+        $this->actingAs($docManager)
+            ->put("/admin/ctq-document-points/{$point->id}/labels", [
+                'old_label' => 'Summary CS1 & CS3 Meeting',
+                'label' => 'Summary CS1 & CS3 Updated',
+                'document_code' => 'MOM-CS1-CS3',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(
+            2,
+            $point->attachments()->where('label', 'Summary CS1 & CS3 Updated')->count()
         );
 
         // Bisa buka portal CTQ Document & Dashboard CTQ (read-only)
@@ -215,6 +229,16 @@ class CtqDocumentTest extends TestCase
 
         // Token tidak valid -> 404
         $this->get('/d/f/invalid-token-123')->assertNotFound();
+
+        // Tanpa login: halaman QR per-label & unduh ZIP per-label
+        $this->get("/d/l/{$attachment->public_token}")->assertOk();
+        $labelZipResponse = $this->get("/d/l/{$attachment->public_token}/zip");
+        $labelZipResponse->assertOk();
+
+        $labelZip = new ZipArchive;
+        $this->assertTrue($labelZip->open($labelZipResponse->baseResponse->getFile()->getPathname()) === true);
+        $this->assertSame(1, $labelZip->numFiles);
+        $labelZip->close();
 
         // Tanpa login: halaman QR Global mobile
         $this->get("/d/m/{$document->public_token}")->assertOk();
