@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -292,7 +293,11 @@ class RqcInspectionController extends Controller
             'area_ids.*' => ['integer'],
             'note' => ['nullable', 'string', 'max:2000'],
             'items' => ['array'],
+            'items.*.defects.*.photo' => ['nullable', 'image', 'max:5120'],
+            'items.*.defects.*.photo_action_plan' => ['nullable', 'image', 'max:5120'],
         ]);
+
+        $data['items'] = $this->prepareDefectPhotos($request->all()['items'] ?? [], false);
 
         $inspection = $service->create($data, $request->user());
         $warning = $service->overflowWarning($inspection);
@@ -349,12 +354,17 @@ class RqcInspectionController extends Controller
 
         foreach ($rqcInspection->items as $item) {
             foreach ($item->defects as $d) {
+                $photo = $d->photo ?: $item->photo;
+                $photoActionPlan = $d->photo_action_plan ?: $item->photo_action_plan;
+
                 $initialDefects[$item->model_process_id][$d->process_defect_id] = [
                     'qty' => (int) $d->qty,
                     'root_cause' => $d->root_cause ?? '',
                     'action_plan' => $d->action_plan ?? '',
                     'stop_line_duration' => $d->stop_line_duration ?? '',
                     'corrective' => $d->corrective ?? '',
+                    'photo_url' => $photo ? Storage::disk('public')->url($photo) : null,
+                    'photo_action_plan_url' => $photoActionPlan ? Storage::disk('public')->url($photoActionPlan) : null,
                 ];
             }
         }
@@ -405,8 +415,11 @@ class RqcInspectionController extends Controller
             'area_ids.*' => ['integer'],
             'note' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
+            'items.*.defects.*.photo' => ['nullable', 'image', 'max:5120'],
+            'items.*.defects.*.photo_action_plan' => ['nullable', 'image', 'max:5120'],
         ]);
 
+        $data['items'] = $this->prepareDefectPhotos($request->all()['items'] ?? [], true);
         $data['sync_items'] = true;
 
         $service->update($rqcInspection, $data, $request->user());
@@ -471,5 +484,40 @@ class RqcInspectionController extends Controller
             ->when($filters['cell_id'], fn (Builder $q, int $id) => $q->where('cell_id', $id))
             ->when($filters['user_id'], fn (Builder $q, int $id) => $q->where('user_id', $id))
             ->when($filters['area_id'], fn (Builder $q, int $id) => $q->whereHas('areas', fn (Builder $a) => $a->where('areas.id', $id)));
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function prepareDefectPhotos(array $items, bool $isUpdate): array
+    {
+        $directories = [
+            'photo' => 'rqc/defect-photos',
+            'photo_action_plan' => 'rqc/action-plan-photos',
+        ];
+
+        foreach ($items as $index => $item) {
+            foreach ($item['defects'] ?? [] as $defectIndex => $defect) {
+                foreach ($directories as $key => $directory) {
+                    $photo = $defect[$key] ?? null;
+                    $removed = filter_var($defect[$key.'_removed'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+                    if ($photo instanceof UploadedFile) {
+                        $items[$index]['defects'][$defectIndex][$key] = $photo->store($directory, 'public');
+                    } elseif ($removed) {
+                        $items[$index]['defects'][$defectIndex][$key] = null;
+                    } elseif ($isUpdate) {
+                        unset($items[$index]['defects'][$defectIndex][$key]);
+                    } else {
+                        $items[$index]['defects'][$defectIndex][$key] = null;
+                    }
+
+                    unset($items[$index]['defects'][$defectIndex][$key.'_removed']);
+                }
+            }
+        }
+
+        return $items;
     }
 }

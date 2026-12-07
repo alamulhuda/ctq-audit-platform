@@ -327,4 +327,26 @@ class ModelController extends Controller
 
         return back()->with('success', 'Visibilitas cell dashboard untuk model ini berhasil diperbarui.');
     }
+
+    public function bulkStatus(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $active = (bool) $data['is_active'];
+        $models = ProductionModel::query()->whereIn('id', $data['ids'])->get();
+
+        foreach ($models as $model) {
+            if ((bool) $model->is_active !== $active) {
+                $model->update(['is_active' => $active]);
+            }
+        }
+
+        $label = $active ? 'diaktifkan' : 'dinonaktifkan';
+
+        return back()->with('success', "{$models->count()} model terpilih berhasil {$label}.");
+    }
 }

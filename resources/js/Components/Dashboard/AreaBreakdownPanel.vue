@@ -35,8 +35,14 @@ const headerClass = computed(() =>
 
         <div
             v-else
-            class="grid min-h-0 flex-1 gap-2 p-2"
-            :class="areas.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'"
+            class="grid min-h-0 flex-1 auto-rows-fr gap-2 p-2"
+            :class="
+                areas.length === 3
+                    ? 'sm:grid-cols-3'
+                    : areas.length > 1
+                        ? 'sm:grid-cols-2'
+                        : 'grid-cols-1'
+            "
         >
             <div
                 v-for="area in areas"

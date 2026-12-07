@@ -75,6 +75,7 @@ Route::middleware(['auth', EnsureAdmin::class])
         // Setup CTQ: Model, Proses & Defect, Grup USP
         Route::get('/models', [ModelController::class, 'index'])->name('models.index');
         Route::post('/models', [ModelController::class, 'store'])->name('models.store');
+        Route::post('/models/bulk-status', [ModelController::class, 'bulkStatus'])->name('models.bulk-status');
         Route::get('/models/{model}', [ModelController::class, 'edit'])->name('models.edit');
         Route::put('/models/{model}', [ModelController::class, 'update'])->name('models.update');
         Route::delete('/models/{model}', [ModelController::class, 'destroy'])->name('models.destroy');

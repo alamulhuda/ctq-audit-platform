@@ -1,7 +1,8 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, ClipboardEdit, Lock, Save } from 'lucide-vue-next';
+import { ArrowLeft, Camera, ClipboardEdit, Lock, Save, X } from 'lucide-vue-next';
+import { compressImage } from '@/Support/compressImage';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
@@ -39,6 +40,12 @@ for (const p of props.options.processes) {
             action_plan: existing?.action_plan ?? '',
             stop_line_duration: existing?.stop_line_duration ?? '',
             corrective: existing?.corrective ?? '',
+            photo: null,
+            photo_preview: existing?.photo_url ?? null,
+            photo_removed: false,
+            photo_action_plan: null,
+            photo_action_plan_preview: existing?.photo_action_plan_url ?? null,
+            photo_action_plan_removed: false,
         };
     }
 }
@@ -68,22 +75,59 @@ const activeProcesses = computed(() =>
     props.options.processes.filter((p) => form.area_ids.includes(p.area_id)),
 );
 
+async function onDefectPhotoChange(procId, defectId, field, event) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    const compressed = await compressImage(file);
+    const entry = defectInputs[procId][defectId];
+    const previewKey = `${field}_preview`;
+    if (entry[previewKey]?.startsWith('blob:')) {
+        URL.revokeObjectURL(entry[previewKey]);
+    }
+    entry[field] = compressed;
+    entry[previewKey] = URL.createObjectURL(compressed);
+    entry[`${field}_removed`] = false;
+    event.target.value = '';
+}
+
+function clearDefectPhoto(procId, defectId, field) {
+    const entry = defectInputs[procId][defectId];
+    const previewKey = `${field}_preview`;
+    if (entry[previewKey]?.startsWith('blob:')) {
+        URL.revokeObjectURL(entry[previewKey]);
+    }
+    entry[field] = null;
+    entry[previewKey] = null;
+    entry[`${field}_removed`] = true;
+}
+
 function submit() {
     form.items = activeProcesses.value.map((p) => ({
         model_process_id: p.id,
         defects: p.defects
             .filter((d) => Number(defectInputs[p.id]?.[d.id]?.qty || 0) > 0)
-            .map((d) => ({
-                process_defect_id: d.id,
-                qty: Number(defectInputs[p.id][d.id].qty),
-                root_cause: defectInputs[p.id][d.id].root_cause,
-                action_plan: defectInputs[p.id][d.id].action_plan,
-                stop_line_duration: defectInputs[p.id][d.id].stop_line_duration || null,
-                corrective: defectInputs[p.id][d.id].corrective || null,
-            })),
+            .map((d) => {
+                const entry = defectInputs[p.id][d.id];
+                const payload = {
+                    process_defect_id: d.id,
+                    qty: Number(entry.qty),
+                    root_cause: entry.root_cause,
+                    action_plan: entry.action_plan,
+                    stop_line_duration: entry.stop_line_duration || null,
+                    corrective: entry.corrective || null,
+                };
+                if (entry.photo) payload.photo = entry.photo;
+                if (entry.photo_removed) payload.photo_removed = true;
+                if (entry.photo_action_plan) payload.photo_action_plan = entry.photo_action_plan;
+                if (entry.photo_action_plan_removed) payload.photo_action_plan_removed = true;
+                return payload;
+            }),
     }));
 
-    form.put(`/admin-v2/rqc-inspections/${props.inspection.id}`, { preserveScroll: true });
+    form.transform((data) => ({ ...data, _method: 'put' })).post(
+        `/admin-v2/rqc-inspections/${props.inspection.id}`,
+        { preserveScroll: true, forceFormData: true },
+    );
 }
 </script>
 
@@ -242,6 +286,48 @@ function submit() {
                                 <div class="space-y-1">
                                     <Label>Corrective</Label>
                                     <Input v-model="defectInputs[proc.id][d.id].corrective" />
+                                </div>
+                                <div class="space-y-1.5">
+                                    <Label>Foto Defect (opsional)</Label>
+                                    <div class="flex items-center gap-2.5">
+                                        <div v-if="defectInputs[proc.id][d.id].photo_preview" class="relative size-14 shrink-0 overflow-hidden rounded-md border border-border">
+                                            <img :src="defectInputs[proc.id][d.id].photo_preview" alt="Preview foto defect" class="h-full w-full object-cover" />
+                                            <button
+                                                type="button"
+                                                class="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white hover:bg-black"
+                                                title="Hapus foto"
+                                                @click="clearDefectPhoto(proc.id, d.id, 'photo')"
+                                            >
+                                                <X class="size-3" />
+                                            </button>
+                                        </div>
+                                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent">
+                                            <Camera class="size-3.5" />
+                                            {{ defectInputs[proc.id][d.id].photo_preview ? 'Ganti Foto' : 'Unggah Foto' }}
+                                            <input type="file" accept="image/*" class="hidden" @change="(e) => onDefectPhotoChange(proc.id, d.id, 'photo', e)" />
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <Label>Foto Action Plan (opsional)</Label>
+                                    <div class="flex items-center gap-2.5">
+                                        <div v-if="defectInputs[proc.id][d.id].photo_action_plan_preview" class="relative size-14 shrink-0 overflow-hidden rounded-md border border-border">
+                                            <img :src="defectInputs[proc.id][d.id].photo_action_plan_preview" alt="Preview foto action plan" class="h-full w-full object-cover" />
+                                            <button
+                                                type="button"
+                                                class="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white hover:bg-black"
+                                                title="Hapus foto"
+                                                @click="clearDefectPhoto(proc.id, d.id, 'photo_action_plan')"
+                                            >
+                                                <X class="size-3" />
+                                            </button>
+                                        </div>
+                                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent">
+                                            <Camera class="size-3.5" />
+                                            {{ defectInputs[proc.id][d.id].photo_action_plan_preview ? 'Ganti Foto' : 'Unggah Foto' }}
+                                            <input type="file" accept="image/*" class="hidden" @change="(e) => onDefectPhotoChange(proc.id, d.id, 'photo_action_plan', e)" />
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
                         </div>

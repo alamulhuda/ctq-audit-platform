@@ -1,12 +1,13 @@
 <script setup>
 import { reactive, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowRight, Boxes, Copy, ImageIcon, Layers, Plus, Search, Tag } from 'lucide-vue-next';
+import { ArrowRight, Boxes, Copy, ImageIcon, Layers, Plus, Power, Search, Tag } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import PageHeader from '@/Components/Admin/PageHeader.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
+import Checkbox from '@/Components/ui/Checkbox.vue';
 import Dialog from '@/Components/ui/Dialog.vue';
 import Input from '@/Components/ui/Input.vue';
 import Label from '@/Components/ui/Label.vue';
@@ -79,6 +80,31 @@ function submitDuplicate() {
         },
     });
 }
+
+// Bulk aktif / nonaktif model
+const selectedIds = ref([]);
+
+function toggleSelect(id) {
+    if (selectedIds.value.includes(id)) {
+        selectedIds.value = selectedIds.value.filter((item) => item !== id);
+    } else {
+        selectedIds.value = [...selectedIds.value, id];
+    }
+}
+
+function bulkSetStatus(isActive) {
+    if (!selectedIds.value.length) return;
+    router.post(
+        '/admin-v2/models/bulk-status',
+        { ids: selectedIds.value, is_active: isActive },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                selectedIds.value = [];
+            },
+        },
+    );
+}
 </script>
 
 <template>
@@ -132,14 +158,41 @@ function submitDuplicate() {
             </div>
         </div>
 
+        <!-- Bulk Action Bar -->
+        <div
+            v-if="selectedIds.length"
+            class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs"
+        >
+            <span class="font-medium text-foreground">{{ selectedIds.length }} model dipilih</span>
+            <div class="flex items-center gap-2">
+                <Button variant="outline" size="sm" @click="bulkSetStatus(true)">
+                    <Power class="size-3.5 text-emerald-500" />
+                    Aktifkan
+                </Button>
+                <Button variant="outline" size="sm" @click="bulkSetStatus(false)">
+                    <Power class="size-3.5 text-muted-foreground" />
+                    Nonaktifkan
+                </Button>
+                <Button variant="ghost" size="sm" @click="selectedIds = []">Batal</Button>
+            </div>
+        </div>
+
         <!-- Visual Card Grid -->
         <div v-if="models.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Card
                 v-for="model in models"
                 :key="model.id"
                 class="group flex flex-col overflow-hidden transition-colors hover:border-primary/50"
+                :class="selectedIds.includes(model.id) && 'border-primary ring-1 ring-primary/40'"
             >
                 <div class="relative flex h-36 items-center justify-center overflow-hidden border-b border-border bg-muted/30">
+                    <div class="absolute left-3 top-3 z-10">
+                        <Checkbox
+                            :model-value="selectedIds.includes(model.id)"
+                            :aria-label="`Pilih ${model.name}`"
+                            @update:model-value="() => toggleSelect(model.id)"
+                        />
+                    </div>
                     <img
                         v-if="model.photo_url"
                         :src="model.photo_url"

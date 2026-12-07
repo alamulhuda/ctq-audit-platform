@@ -126,17 +126,34 @@ const rowTwoCount = computed(
     () => [visible.value.weekly, visible.value.rqc, visible.value.tqc].filter(Boolean).length,
 );
 
-const rowTwoSpan = computed(() => {
+function rowTwoSpan(key) {
     if (rowTwoCount.value <= 1) {
         return 'col-span-12';
     }
 
+    const manyRqcAreas = rqcPanels.value.length >= 3;
+
     if (rowTwoCount.value === 2) {
-        return 'col-span-12 lg:col-span-6';
+        if (key === 'tqc') {
+            return 'col-span-12 lg:col-span-4';
+        }
+        if (visible.value.tqc) {
+            return 'col-span-12 lg:col-span-8';
+        }
+        return key === 'rqc'
+            ? 'col-span-12 lg:col-span-7'
+            : 'col-span-12 lg:col-span-5';
     }
 
-    return 'col-span-12 lg:col-span-4';
-});
+    if (key === 'tqc') {
+        return 'col-span-12 lg:col-span-3';
+    }
+    if (key === 'rqc') {
+        return manyRqcAreas ? 'col-span-12 lg:col-span-6' : 'col-span-12 lg:col-span-5';
+    }
+
+    return manyRqcAreas ? 'col-span-12 lg:col-span-3' : 'col-span-12 lg:col-span-4';
+}
 
 function href(name, overrides = {}, hash = '') {
     const url = route(name, queryFromFilters(props.filters, overrides));
@@ -387,7 +404,7 @@ const navButtonClass = {
             <section
                 id="defect"
                 v-if="visible.weekly"
-                :class="rowTwoSpan"
+                :class="rowTwoSpan('weekly')"
                 class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 bg-white p-2 shadow-sm"
             >
                 <div class="flex flex-none flex-wrap items-center justify-between gap-1">
@@ -412,7 +429,7 @@ const navButtonClass = {
 
             <div
                 v-if="visible.rqc"
-                :class="rowTwoSpan"
+                :class="rowTwoSpan('rqc')"
                 class="h-full min-h-0"
             >
                 <AreaBreakdownPanel
@@ -426,7 +443,7 @@ const navButtonClass = {
 
             <div
                 v-if="visible.tqc"
-                :class="rowTwoSpan"
+                :class="rowTwoSpan('tqc')"
                 class="h-full min-h-0"
             >
                 <AreaBreakdownPanel title="TQC" tone="tqc" :areas="tqcPanels" />
