@@ -1,5 +1,6 @@
 <script setup>
 import ModelImage from '@/Components/Dashboard/ModelImage.vue';
+import UserProfileBadge from '@/Components/UserProfileBadge.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -101,6 +102,7 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="hidden h-10 w-px bg-slate-200 md:block" />
                     <img src="/images/adidas-logo.png" alt="adidas" class="h-8 w-auto opacity-90 invert" />
+                    <UserProfileBadge />
                 </div>
             </div>
         </header>

@@ -1,3 +1,7 @@
+<script setup>
+import UserProfileBadge from '@/Components/UserProfileBadge.vue';
+</script>
+
 <template>
     <header class="bg-[#2f7ed8]">
         <div
@@ -13,11 +17,14 @@
             >
                 CTQ Audit Dashboard
             </h1>
-            <img
-                src="/images/adidas-logo.png"
-                alt="adidas"
-                class="h-7 w-auto shrink-0 sm:h-9"
-            />
+            <div class="flex shrink-0 items-center gap-3">
+                <img
+                    src="/images/adidas-logo.png"
+                    alt="adidas"
+                    class="h-7 w-auto shrink-0 sm:h-9"
+                />
+                <UserProfileBadge variant="dark" />
+            </div>
         </div>
     </header>
 </template>

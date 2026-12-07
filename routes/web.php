@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Controllers\CtqDocumentPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicCtqDocumentController;
 use App\Http\Controllers\RqcInputController;
 use App\Http\Middleware\EnsureDashboardAccess;
+use App\Http\Middleware\EnsureDocumentViewer;
 use App\Http\Middleware\EnsureRoving;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +21,23 @@ Route::middleware(['auth', EnsureDashboardAccess::class])->group(function () {
     Route::get('/dashboard/rqc/immediate-action', [DashboardController::class, 'immediateAction'])
         ->name('dashboard.rqc.immediate-action');
     Route::get('/dashboard/tqc', [DashboardController::class, 'tqc'])->name('dashboard.tqc');
+});
+
+Route::middleware(['auth', EnsureDocumentViewer::class])
+    ->prefix('ctq-documents')
+    ->name('ctq-documents.')
+    ->group(function () {
+        Route::get('/', [CtqDocumentPortalController::class, 'index'])->name('index');
+        Route::get('/{model}', [CtqDocumentPortalController::class, 'show'])
+            ->whereNumber('model')
+            ->name('show');
+    });
+
+// Endpoint publik QR Barcode (tanpa login, dilindungi token acak 40 karakter)
+Route::prefix('d')->name('public.ctq-documents.')->group(function () {
+    Route::get('/f/{token}', [PublicCtqDocumentController::class, 'downloadFile'])->name('file');
+    Route::get('/m/{token}', [PublicCtqDocumentController::class, 'showBundle'])->name('show');
+    Route::get('/m/{token}/zip', [PublicCtqDocumentController::class, 'downloadBundleZip'])->name('zip');
 });
 
 Route::middleware(['auth', EnsureRoving::class])
