@@ -21,6 +21,7 @@ class CtqDocument extends EloquentModel
 
     protected $fillable = [
         'model_id',
+        'articles',
         'development_season',
         'audit_reference_id',
         'standard_code',
@@ -30,6 +31,13 @@ class CtqDocument extends EloquentModel
         'created_by',
         'updated_by',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'articles' => 'array',
+        ];
+    }
 
     protected static function booted(): void
     {

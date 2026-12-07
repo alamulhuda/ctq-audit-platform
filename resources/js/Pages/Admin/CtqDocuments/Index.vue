@@ -6,6 +6,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import PageHeader from '@/Components/Admin/PageHeader.vue';
 import DataTable from '@/Components/Admin/DataTable.vue';
 import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
+import ArticleTagInput from '@/Components/Admin/ArticleTagInput.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
@@ -82,10 +83,9 @@ function statusVariant(status) {
 const sheetOpen = ref(false);
 const createForm = useForm({
     model_id: '',
+    articles: [],
     development_season: '',
     audit_reference_id: '',
-    standard_code: 'PW/QPP-13/F-01 Rev.A',
-    audit_gate: 'CS3 Pre-Production',
     overall_status: 'DRAFT',
 });
 
@@ -93,8 +93,7 @@ function openCreate() {
     createForm.reset();
     createForm.clearErrors();
     createForm.model_id = props.availableModels[0] ? String(props.availableModels[0].id) : '';
-    createForm.standard_code = 'PW/QPP-13/F-01 Rev.A';
-    createForm.audit_gate = 'CS3 Pre-Production';
+    createForm.articles = [];
     createForm.overall_status = 'DRAFT';
     sheetOpen.value = true;
 }
@@ -275,6 +274,16 @@ function confirmDelete() {
                     </p>
                 </div>
 
+                <div class="space-y-1.5">
+                    <Label for-id="doc-articles">Article (Tag)</Label>
+                    <ArticleTagInput
+                        id="doc-articles"
+                        v-model="createForm.articles"
+                        placeholder="Ketik kode artikel lalu tekan Enter (mis. IH8912)"
+                    />
+                    <p class="text-[11px] text-muted-foreground">Tekan Enter atau koma (,) untuk menambahkan beberapa artikel.</p>
+                </div>
+
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div class="space-y-1.5">
                         <Label for-id="doc-season">Development Season</Label>
@@ -289,17 +298,6 @@ function confirmDelete() {
                         <p v-if="createForm.errors.audit_reference_id" class="text-xs text-destructive">
                             {{ createForm.errors.audit_reference_id }}
                         </p>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="space-y-1.5">
-                        <Label for-id="doc-std">Standard</Label>
-                        <Input id="doc-std" v-model="createForm.standard_code" placeholder="PW/QPP-13/F-01 Rev.A" />
-                    </div>
-                    <div class="space-y-1.5">
-                        <Label for-id="doc-gate">Audit Gate</Label>
-                        <Input id="doc-gate" v-model="createForm.audit_gate" placeholder="CS3 Pre-Production" />
                     </div>
                 </div>
 

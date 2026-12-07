@@ -25,10 +25,10 @@ class StoreCtqDocumentRequest extends FormRequest
                 Rule::exists('models', 'id'),
                 Rule::unique('ctq_documents', 'model_id'),
             ],
+            'articles' => ['nullable', 'array', 'max:50'],
+            'articles.*' => ['string', 'max:100'],
             'development_season' => ['nullable', 'string', 'max:100'],
             'audit_reference_id' => ['nullable', 'string', 'max:100'],
-            'standard_code' => ['nullable', 'string', 'max:120'],
-            'audit_gate' => ['nullable', 'string', 'max:120'],
             'overall_status' => ['required', Rule::in([
                 CtqDocument::STATUS_DRAFT,
                 CtqDocument::STATUS_PASSED,
