@@ -95,7 +95,7 @@ watch(
 
         setupLoading.value = true;
         try {
-            const { data } = await axios.get(`/admin-v2/rqc-inspections/model-setup/${modelId}`);
+            const { data } = await axios.get(`/admin/rqc-inspections/model-setup/${modelId}`);
             modelOrders.value = data.orders ?? [];
             modelAreas.value = data.areas ?? [];
             modelProcesses.value = data.processes ?? [];
@@ -194,7 +194,7 @@ function submit() {
             }),
     }));
 
-    form.post('/admin-v2/rqc-inspections', { preserveScroll: true, forceFormData: true });
+    form.post('/admin/rqc-inspections', { preserveScroll: true, forceFormData: true });
 }
 </script>
 
@@ -205,7 +205,7 @@ function submit() {
         <div class="mb-5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <Link
-                    href="/admin-v2/rqc-inspections"
+                    href="/admin/rqc-inspections"
                     class="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                     <ArrowLeft class="size-4" />
@@ -450,7 +450,7 @@ function submit() {
 
             <div class="flex items-center justify-end gap-2">
                 <Link
-                    href="/admin-v2/rqc-inspections"
+                    href="/admin/rqc-inspections"
                     class="inline-flex h-9 items-center rounded-md border border-input bg-card px-4 text-sm font-medium text-foreground hover:bg-accent"
                 >
                     Batal

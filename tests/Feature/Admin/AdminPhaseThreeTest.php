@@ -72,12 +72,12 @@ class AdminPhaseThreeTest extends TestCase
     public function test_admin_can_create_view_edit_export_and_delete_rqc_session(): void
     {
         $this->actingAs($this->admin)
-            ->get('/admin-v2/rqc-inspections/create')
+            ->get('/admin/rqc-inspections/create')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Rqc/Create'));
 
         $this->actingAs($this->admin)
-            ->getJson("/admin-v2/rqc-inspections/model-setup/{$this->model->getKey()}")
+            ->getJson("/admin/rqc-inspections/model-setup/{$this->model->getKey()}")
             ->assertOk()
             ->assertJsonCount(1, 'orders')
             ->assertJsonCount(1, 'areas')
@@ -85,7 +85,7 @@ class AdminPhaseThreeTest extends TestCase
 
         // Store session
         $this->actingAs($this->admin)
-            ->post('/admin-v2/rqc-inspections', [
+            ->post('/admin/rqc-inspections', [
                 'user_id' => $this->roving->getKey(),
                 'inspected_date' => '2026-12-01',
                 'checking_time' => RqcInspection::MORNING,
@@ -116,23 +116,23 @@ class AdminPhaseThreeTest extends TestCase
 
         // Index & Show & Edit
         $this->actingAs($this->admin)
-            ->get('/admin-v2/rqc-inspections')
+            ->get('/admin/rqc-inspections')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Rqc/Index'));
 
         $this->actingAs($this->admin)
-            ->get("/admin-v2/rqc-inspections/{$inspection->getKey()}")
+            ->get("/admin/rqc-inspections/{$inspection->getKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Rqc/Show'));
 
         $this->actingAs($this->admin)
-            ->get("/admin-v2/rqc-inspections/{$inspection->getKey()}/edit")
+            ->get("/admin/rqc-inspections/{$inspection->getKey()}/edit")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Rqc/Edit'));
 
         // Update session
         $this->actingAs($this->admin)
-            ->put("/admin-v2/rqc-inspections/{$inspection->getKey()}", [
+            ->put("/admin/rqc-inspections/{$inspection->getKey()}", [
                 'user_id' => $this->roving->getKey(),
                 'inspected_date' => '2026-12-01',
                 'checking_time' => RqcInspection::AFTERNOON,
@@ -156,14 +156,14 @@ class AdminPhaseThreeTest extends TestCase
 
         // Export XLSX
         $this->actingAs($this->admin)
-            ->get('/admin-v2/rqc-inspections/export-xlsx')
+            ->get('/admin/rqc-inspections/export-xlsx')
             ->assertOk()
             ->assertDownload();
 
         // Delete
         $this->actingAs($this->admin)
-            ->delete("/admin-v2/rqc-inspections/{$inspection->getKey()}")
-            ->assertRedirect('/admin-v2/rqc-inspections');
+            ->delete("/admin/rqc-inspections/{$inspection->getKey()}")
+            ->assertRedirect('/admin/rqc-inspections');
 
         $this->assertDatabaseCount('rqc_inspections', 0);
     }
@@ -171,12 +171,12 @@ class AdminPhaseThreeTest extends TestCase
     public function test_admin_can_open_rqc_import_and_download_template(): void
     {
         $this->actingAs($this->admin)
-            ->get('/admin-v2/rqc-import')
+            ->get('/admin/rqc-import')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Rqc/Import'));
 
         $this->actingAs($this->admin)
-            ->get('/admin-v2/rqc-import/template')
+            ->get('/admin/rqc-import/template')
             ->assertOk()
             ->assertDownload('template-impor-rqc.xlsx');
     }

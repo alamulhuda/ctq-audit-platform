@@ -63,7 +63,7 @@ function toggleArticle(id) {
 }
 
 function submitProfile() {
-    profileForm.post(`/admin-v2/models/${props.model.id}`, {
+    profileForm.post(`/admin/models/${props.model.id}`, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -131,14 +131,14 @@ function openEditProcess(p) {
 
 function submitProcess() {
     if (editingProcess.value) {
-        processForm.put(`/admin-v2/model-processes/${editingProcess.value.id}`, {
+        processForm.put(`/admin/model-processes/${editingProcess.value.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 processSheetOpen.value = false;
             },
         });
     } else {
-        processForm.post('/admin-v2/model-processes', {
+        processForm.post('/admin/model-processes', {
             preserveScroll: true,
             onSuccess: () => {
                 processSheetOpen.value = false;
@@ -149,7 +149,7 @@ function submitProcess() {
 
 function toggleAreaStatus(areaId, active) {
     router.post(
-        `/admin-v2/models/${props.model.id}/toggle-area`,
+        `/admin/models/${props.model.id}/toggle-area`,
         { area_id: areaId, is_active: active },
         { preserveScroll: true },
     );
@@ -165,7 +165,7 @@ function addDefect(processId) {
     const name = (defectDrafts.value[processId] ?? '').trim();
     if (!name) return;
     router.post(
-        `/admin-v2/model-processes/${processId}/defects`,
+        `/admin/model-processes/${processId}/defects`,
         { name, is_active: true },
         {
             preserveScroll: true,
@@ -177,7 +177,7 @@ function addDefect(processId) {
 }
 
 function removeDefect(defectId) {
-    router.delete(`/admin-v2/process-defects/${defectId}`, { preserveScroll: true });
+    router.delete(`/admin/process-defects/${defectId}`, { preserveScroll: true });
 }
 
 // --- Tab 3: Visibilitas Cell ---
@@ -203,7 +203,7 @@ const savingCells = ref(false);
 function saveCells() {
     savingCells.value = true;
     router.post(
-        `/admin-v2/models/${props.model.id}/sync-cells`,
+        `/admin/models/${props.model.id}/sync-cells`,
         {
             cells: cellState.value.map((c) => ({
                 cell_id: c.id,
@@ -223,7 +223,7 @@ function saveCells() {
 const dupOpen = ref(false);
 const dupForm = useForm({ source_model_id: '' });
 function submitDuplicate() {
-    dupForm.post(`/admin-v2/models/${props.model.id}/duplicate`, {
+    dupForm.post(`/admin/models/${props.model.id}/duplicate`, {
         preserveScroll: true,
         onSuccess: () => {
             dupOpen.value = false;
@@ -253,8 +253,8 @@ function confirmDelete() {
     deleting.value = true;
     const url =
         deleteType.value === 'model'
-            ? `/admin-v2/models/${deleteTarget.value.id}`
-            : `/admin-v2/model-processes/${deleteTarget.value.id}`;
+            ? `/admin/models/${deleteTarget.value.id}`
+            : `/admin/model-processes/${deleteTarget.value.id}`;
 
     router.delete(url, {
         preserveScroll: true,
@@ -275,7 +275,7 @@ function confirmDelete() {
         <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
                 <Link
-                    href="/admin-v2/models"
+                    href="/admin/models"
                     class="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                     <ArrowLeft class="size-4" />
@@ -509,7 +509,7 @@ function confirmDelete() {
                     </button>
                 </div>
                 <p v-else class="mt-4 text-sm text-muted-foreground">
-                    Belum ada master artikel. Tambahkan lewat menu <Link href="/admin-v2/articles" class="text-primary underline">Artikel</Link>.
+                    Belum ada master artikel. Tambahkan lewat menu <Link href="/admin/articles" class="text-primary underline">Artikel</Link>.
                 </p>
             </Card>
         </div>
@@ -551,7 +551,7 @@ function confirmDelete() {
                     Grup USP menentukan tab pada halaman Defect CTQ untuk model ini.
                 </p>
                 <Link
-                    :href="`/admin-v2/usp-groups?model_id=${model.id}`"
+                    :href="`/admin/usp-groups?model_id=${model.id}`"
                     class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
                 >
                     Kelola Grup USP &amp; Pemetaan TQC

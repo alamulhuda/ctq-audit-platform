@@ -21,7 +21,7 @@ let timer = null;
 watch(search, (val) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-        router.get('/admin-v2/tqc-imports', val ? { search: val } : {}, {
+        router.get('/admin/tqc-imports', val ? { search: val } : {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -32,7 +32,7 @@ watch(search, (val) => {
 function handleSort({ sort, direction }) {
     const q = { sort, direction };
     if (search.value) q.search = search.value;
-    router.get('/admin-v2/tqc-imports', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/tqc-imports', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 const columns = [
@@ -50,7 +50,7 @@ const deleteOpen = ref(false);
 const deleting = ref(false);
 
 function handleMenu(row, item) {
-    if (item.key === 'show') router.visit(`/admin-v2/tqc-imports/${row.id}`);
+    if (item.key === 'show') router.visit(`/admin/tqc-imports/${row.id}`);
     else if (item.key === 'delete') {
         deleteTarget.value = row;
         deleteOpen.value = true;
@@ -60,7 +60,7 @@ function handleMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/tqc-imports/${deleteTarget.value.id}`, {
+    router.delete(`/admin/tqc-imports/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;
@@ -81,7 +81,7 @@ function confirmDelete() {
         >
             <template #actions>
                 <Link
-                    href="/admin-v2/tqc-import"
+                    href="/admin/tqc-import"
                     class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
                 >
                     <Upload class="size-3.5" />
@@ -107,7 +107,7 @@ function confirmDelete() {
             </template>
 
             <template #cell-file_name="{ row }">
-                <Link :href="`/admin-v2/tqc-imports/${row.id}`" class="font-medium text-foreground hover:text-primary hover:underline">
+                <Link :href="`/admin/tqc-imports/${row.id}`" class="font-medium text-foreground hover:text-primary hover:underline">
                     {{ row.file_name }}
                 </Link>
                 <div class="text-xs text-muted-foreground">Oleh {{ row.uploader }}</div>

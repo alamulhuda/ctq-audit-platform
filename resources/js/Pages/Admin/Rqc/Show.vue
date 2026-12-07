@@ -26,7 +26,7 @@ const deleting = ref(false);
 
 function confirmDelete() {
     deleting.value = true;
-    router.delete(`/admin-v2/rqc-inspections/${props.inspection.id}`, {
+    router.delete(`/admin/rqc-inspections/${props.inspection.id}`, {
         onFinish: () => {
             deleting.value = false;
         },
@@ -48,7 +48,7 @@ function ctqTypeVariant(name) {
         <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
                 <Link
-                    href="/admin-v2/rqc-inspections"
+                    href="/admin/rqc-inspections"
                     class="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                     <ArrowLeft class="size-4" />
@@ -71,7 +71,7 @@ function ctqTypeVariant(name) {
 
             <div class="flex items-center gap-2">
                 <Link
-                    :href="`/admin-v2/rqc-inspections/${inspection.id}/edit`"
+                    :href="`/admin/rqc-inspections/${inspection.id}/edit`"
                     class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
                 >
                     <Pencil class="size-3.5" />

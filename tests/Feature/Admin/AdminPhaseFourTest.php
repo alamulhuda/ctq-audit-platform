@@ -49,12 +49,12 @@ class AdminPhaseFourTest extends TestCase
     public function test_admin_can_open_tqc_import_and_download_template(): void
     {
         $this->actingAs($this->admin)
-            ->get('/admin-v2/tqc-import')
+            ->get('/admin/tqc-import')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Tqc/Import'));
 
         $this->actingAs($this->admin)
-            ->get('/admin-v2/tqc-import/template')
+            ->get('/admin/tqc-import/template')
             ->assertOk()
             ->assertDownload('template-impor-tqc.xlsx');
     }
@@ -74,18 +74,18 @@ class AdminPhaseFourTest extends TestCase
         ]);
 
         $this->actingAs($this->admin)
-            ->get('/admin-v2/tqc-imports')
+            ->get('/admin/tqc-imports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Tqc/ImportsIndex'));
 
         $this->actingAs($this->admin)
-            ->get("/admin-v2/tqc-imports/{$import->getKey()}")
+            ->get("/admin/tqc-imports/{$import->getKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Tqc/ImportsShow'));
 
         $this->actingAs($this->admin)
-            ->delete("/admin-v2/tqc-imports/{$import->getKey()}")
-            ->assertRedirect('/admin-v2/tqc-imports');
+            ->delete("/admin/tqc-imports/{$import->getKey()}")
+            ->assertRedirect('/admin/tqc-imports');
 
         $this->assertDatabaseMissing('tqc_imports', ['id' => $import->getKey()]);
     }
@@ -94,7 +94,7 @@ class AdminPhaseFourTest extends TestCase
     {
         // Add manual defect
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-inspections', [
+            ->post('/admin/tqc-inspections', [
                 'inspected_date' => '2026-12-01',
                 'time_start' => 'A008',
                 'cell_id' => $this->cell->getKey(),
@@ -113,7 +113,7 @@ class AdminPhaseFourTest extends TestCase
 
         // Update defect & header
         $this->actingAs($this->admin)
-            ->put("/admin-v2/tqc-defects/{$defect->getKey()}", [
+            ->put("/admin/tqc-defects/{$defect->getKey()}", [
                 'defect_name' => 'Over cementing updated',
                 'defect_code' => 'D02',
                 'qty' => 5,
@@ -124,7 +124,7 @@ class AdminPhaseFourTest extends TestCase
 
         $inspection = TqcInspection::query()->firstOrFail();
         $this->actingAs($this->admin)
-            ->put("/admin-v2/tqc-inspections/{$inspection->getKey()}/header", [
+            ->put("/admin/tqc-inspections/{$inspection->getKey()}/header", [
                 'inspected_date' => '2026-12-01',
                 'time_start' => 'A009',
                 'cell_id' => $this->cell->getKey(),
@@ -138,7 +138,7 @@ class AdminPhaseFourTest extends TestCase
 
         // Sync calendar
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-daily-checks/sync')
+            ->post('/admin/tqc-daily-checks/sync')
             ->assertRedirect();
 
         $check = TqcDailyCheck::query()->firstOrFail();
@@ -146,17 +146,17 @@ class AdminPhaseFourTest extends TestCase
 
         // Open calendar index & detail & update target
         $this->actingAs($this->admin)
-            ->get('/admin-v2/tqc-daily-checks')
+            ->get('/admin/tqc-daily-checks')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Tqc/CalendarIndex'));
 
         $this->actingAs($this->admin)
-            ->get("/admin-v2/tqc-daily-checks/{$check->getKey()}")
+            ->get("/admin/tqc-daily-checks/{$check->getKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Tqc/CalendarShow'));
 
         $this->actingAs($this->admin)
-            ->put("/admin-v2/tqc-daily-checks/{$check->getKey()}", [
+            ->put("/admin/tqc-daily-checks/{$check->getKey()}", [
                 'target_per_hour' => 100,
                 'hours' => 7,
             ])
@@ -168,7 +168,7 @@ class AdminPhaseFourTest extends TestCase
 
         // Delete defect (also cleans up empty inspection)
         $this->actingAs($this->admin)
-            ->delete("/admin-v2/tqc-defects/{$defect->getKey()}")
+            ->delete("/admin/tqc-defects/{$defect->getKey()}")
             ->assertRedirect();
 
         $this->assertDatabaseCount('tqc_defects', 0);

@@ -61,7 +61,7 @@ defineProps({
 
                 <div class="mt-5 border-t border-border pt-3">
                     <Link
-                        :href="`/admin-v2/users?role=${role.value}`"
+                        :href="`/admin/users?role=${role.value}`"
                         class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
                         Lihat daftar {{ role.label }}

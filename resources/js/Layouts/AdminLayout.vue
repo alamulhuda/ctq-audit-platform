@@ -105,8 +105,8 @@ const navTree = [
         label: 'RQC',
         icon: ClipboardCheck,
         items: [
-            { label: 'Input Data RQC', href: '/admin-v2/rqc-inspections' },
-            { label: 'Unggah RQC', href: '/admin-v2/rqc-import' },
+            { label: 'Input Data RQC', href: '/admin/rqc-inspections' },
+            { label: 'Unggah RQC', href: '/admin/rqc-import' },
         ],
     },
     {
@@ -114,10 +114,10 @@ const navTree = [
         label: 'TQC',
         icon: FileSpreadsheet,
         items: [
-            { label: 'Unggah TQC', href: '/admin-v2/tqc-import' },
-            { label: 'Riwayat Unggah', href: '/admin-v2/tqc-imports' },
-            { label: 'Data TQC', href: '/admin-v2/tqc-inspections' },
-            { label: 'Kalender Produksi', href: '/admin-v2/tqc-daily-checks' },
+            { label: 'Unggah TQC', href: '/admin/tqc-import' },
+            { label: 'Riwayat Unggah', href: '/admin/tqc-imports' },
+            { label: 'Data TQC', href: '/admin/tqc-inspections' },
+            { label: 'Kalender Produksi', href: '/admin/tqc-daily-checks' },
         ],
     },
     {
@@ -125,9 +125,9 @@ const navTree = [
         label: 'Setup CTQ',
         icon: Boxes,
         items: [
-            { label: 'Model & Setup', href: '/admin-v2/models' },
-            { label: 'Proses CTQ', href: '/admin-v2/model-processes' },
-            { label: 'Grup USP', href: '/admin-v2/usp-groups' },
+            { label: 'Model & Setup', href: '/admin/models' },
+            { label: 'Proses CTQ', href: '/admin/model-processes' },
+            { label: 'Grup USP', href: '/admin/usp-groups' },
         ],
     },
     {
@@ -135,11 +135,11 @@ const navTree = [
         label: 'Master Data',
         icon: Database,
         items: [
-            { label: 'Area', href: '/admin-v2/areas' },
-            { label: 'Cell', href: '/admin-v2/cells' },
-            { label: 'Tipe CTQ', href: '/admin-v2/ctq-types' },
-            { label: 'Artikel', href: '/admin-v2/articles' },
-            { label: 'Purchase Order', href: '/admin-v2/purchase-orders' },
+            { label: 'Area', href: '/admin/areas' },
+            { label: 'Cell', href: '/admin/cells' },
+            { label: 'Tipe CTQ', href: '/admin/ctq-types' },
+            { label: 'Artikel', href: '/admin/articles' },
+            { label: 'Purchase Order', href: '/admin/purchase-orders' },
         ],
     },
     {
@@ -147,10 +147,10 @@ const navTree = [
         label: 'Akses & Pengaturan',
         icon: Settings,
         items: [
-            { label: 'Pengguna', href: '/admin-v2/users' },
-            { label: 'Peran', href: '/admin-v2/roles' },
-            { label: 'Pengaturan Domain', href: '/admin-v2/settings' },
-            { label: 'Tampilan Dashboard', href: '/admin-v2/dashboard-settings' },
+            { label: 'Pengguna', href: '/admin/users' },
+            { label: 'Peran', href: '/admin/roles' },
+            { label: 'Pengaturan Domain', href: '/admin/settings' },
+            { label: 'Tampilan Dashboard', href: '/admin/dashboard-settings' },
         ],
     },
 ];
@@ -189,8 +189,8 @@ function restoreSidebarScroll() {
 }
 
 function isItemActive(href) {
-    if (href === '/admin-v2') {
-        return currentUrl.value === '/admin-v2';
+    if (href === '/admin') {
+        return currentUrl.value === '/admin';
     }
     return currentUrl.value === href || currentUrl.value.startsWith(href + '/');
 }
@@ -200,7 +200,7 @@ function isGroupActive(group) {
 }
 
 const activeBreadcrumb = computed(() => {
-    if (currentUrl.value === '/admin-v2') {
+    if (currentUrl.value === '/admin') {
         return { group: 'Platform', page: 'Dashboard' };
     }
     for (const group of navTree) {
@@ -266,29 +266,24 @@ watch(
 );
 
 const workspaceItems = [
-    { key: 'admin-v2', label: 'Admin Panel (Vue)', icon: LayoutDashboard },
+    { key: 'admin', label: 'Admin Panel', icon: LayoutDashboard },
     { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
-    { separator: true },
-    { key: 'filament', label: 'Panel Filament (Lama)', icon: Layers },
 ];
 
 function handleWorkspace(item) {
-    if (item.key === 'admin-v2') router.visit('/admin-v2');
+    if (item.key === 'admin') router.visit('/admin');
     else if (item.key === 'auditor') router.visit('/');
-    else if (item.key === 'filament') window.location.href = '/admin';
 }
 
 const userMenuItems = computed(() => [
     { key: 'theme', label: isDark.value ? 'Mode Terang' : 'Mode Gelap', icon: isDark.value ? Sun : Moon },
     { key: 'auditor', label: 'Dashboard Auditor', icon: BarChart3 },
-    { key: 'filament', label: 'Panel Filament (Lama)', icon: Layers },
     { separator: true },
     { key: 'logout', label: 'Keluar', icon: LogOut, destructive: true },
 ]);
 
 function handleUserMenu(item) {
     if (item.key === 'auditor') router.visit('/');
-    else if (item.key === 'filament') window.location.href = '/admin';
     else if (item.key === 'theme') toggleTheme();
     else if (item.key === 'logout') router.post('/logout');
 }
@@ -357,13 +352,13 @@ function initials(name) {
 
                 <!-- Dashboard top-level item -->
                 <Link
-                    href="/admin-v2"
-                    :data-sidebar-active="isItemActive('/admin-v2') ? 'true' : undefined"
+                    href="/admin"
+                    :data-sidebar-active="isItemActive('/admin') ? 'true' : undefined"
                     :title="sidebarCollapsed ? 'Dashboard' : undefined"
                     :class="
                         cn(
                             'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
-                            isItemActive('/admin-v2')
+                            isItemActive('/admin')
                                 ? 'bg-primary text-primary-foreground shadow-sm'
                                 : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                         )

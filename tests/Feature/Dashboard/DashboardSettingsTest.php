@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Dashboard;
 
-use App\Filament\Pages\ManageDashboardSettings;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\DashboardSetting;
@@ -13,7 +12,7 @@ use App\Services\RqcInspectionService;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DashboardSettingsTest extends TestCase
@@ -27,7 +26,7 @@ class DashboardSettingsTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())
             ->get('/admin/dashboard-settings')
             ->assertOk()
-            ->assertSee('Pengaturan Dashboard');
+            ->assertInertia(fn (Assert $page) => $page->component('Admin/DashboardSettings/Edit'));
     }
 
     public function test_auditor_can_not_open_dashboard_settings_page(): void
@@ -109,21 +108,18 @@ class DashboardSettingsTest extends TestCase
 
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin);
-
-        $page = Livewire::test(ManageDashboardSettings::class)
-            ->assertOk();
-
-        $page->fillForm([
-            'chart_point_width' => 36,
-            'panel_row_limit' => 4,
-            'daily_defect_threshold' => 18,
-            'weekly_defect_threshold' => 4,
-            'top_defect_limit' => 5,
-            'findings_limit' => 12,
-            'summary_widgets' => ['daily_pass_rate'],
-            'rqc_widgets' => ['immediate_action', 'consistency'],
-        ])->call('save');
+        $this->actingAs($admin)
+            ->put('/admin/dashboard-settings', [
+                'chart_point_width' => 36,
+                'panel_row_limit' => 4,
+                'daily_defect_threshold' => 18,
+                'weekly_defect_threshold' => 4,
+                'top_defect_limit' => 5,
+                'findings_limit' => 12,
+                'summary_widgets' => ['daily_pass_rate'],
+                'rqc_widgets' => ['immediate_action', 'consistency'],
+            ])
+            ->assertRedirect();
 
         $settings = DashboardSetting::query()->firstOrFail();
 
@@ -149,13 +145,9 @@ class DashboardSettingsTest extends TestCase
             'rqc_widgets' => ['immediate_action'],
         ]);
 
-        $this->actingAs(User::factory()->admin()->create());
-
-        Livewire::test(ManageDashboardSettings::class)
-            ->mountAction('resetDefaults')
-            ->callMountedAction()
-            ->assertHasNoActionErrors()
-            ->call('save');
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/admin/dashboard-settings/reset')
+            ->assertRedirect();
 
         $settings = DashboardSetting::query()->firstOrFail();
 

@@ -72,4 +72,11 @@ class DashboardSettingController extends Controller
 
         return back()->with('success', 'Pengaturan tampilan dashboard berhasil disimpan.');
     }
+
+    public function reset(): RedirectResponse
+    {
+        DashboardSetting::stored()->update(DashboardSetting::defaults());
+
+        return back()->with('success', 'Pengaturan tampilan dashboard dikembalikan ke bawaan.');
+    }
 }

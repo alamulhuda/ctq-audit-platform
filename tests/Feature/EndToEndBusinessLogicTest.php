@@ -143,19 +143,19 @@ class EndToEndBusinessLogicTest extends TestCase
     {
         // Admin membuat Area, Cell, Tipe CTQ, Model, Artikel, PO, Proses & Defect via endpoint Admin Vue
         $this->actingAs($this->admin)
-            ->post('/admin-v2/areas', ['name' => 'Assembly', 'sort_order' => 1, 'is_active' => true])
+            ->post('/admin/areas', ['name' => 'Assembly', 'sort_order' => 1, 'is_active' => true])
             ->assertRedirect();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/cells', ['name' => 'F1-1', 'factory' => 'Factory 1', 'is_active' => true])
+            ->post('/admin/cells', ['name' => 'F1-1', 'factory' => 'Factory 1', 'is_active' => true])
             ->assertRedirect();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/ctq-types', ['name' => 'Appearance', 'is_active' => true])
+            ->post('/admin/ctq-types', ['name' => 'Appearance', 'is_active' => true])
             ->assertRedirect();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/models', ['name' => 'SPEED MAX', 'is_active' => true])
+            ->post('/admin/models', ['name' => 'SPEED MAX', 'is_active' => true])
             ->assertRedirect();
 
         $area = Area::where('name', 'Assembly')->firstOrFail();
@@ -164,13 +164,13 @@ class EndToEndBusinessLogicTest extends TestCase
         $model = ProductionModel::where('name', 'SPEED MAX')->firstOrFail();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/articles', ['code' => 'SM-001', 'model_id' => $model->id, 'is_active' => true])
+            ->post('/admin/articles', ['code' => 'SM-001', 'model_id' => $model->id, 'is_active' => true])
             ->assertRedirect();
 
         $article = Article::where('code', 'SM-001')->firstOrFail();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/purchase-orders', [
+            ->post('/admin/purchase-orders', [
                 'po_number' => 'MTF-SM-001',
                 'model_id' => $model->id,
                 'article_id' => $article->id,
@@ -179,7 +179,7 @@ class EndToEndBusinessLogicTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/model-processes', [
+            ->post('/admin/model-processes', [
                 'model_id' => $model->id,
                 'area_id' => $area->id,
                 'ctq_type_id' => $ctqType->id,
@@ -193,12 +193,12 @@ class EndToEndBusinessLogicTest extends TestCase
         $process = ModelProcess::where('name', 'Toe Lasting')->firstOrFail();
 
         $this->actingAs($this->admin)
-            ->post("/admin-v2/model-processes/{$process->id}/defects", ['name' => 'WRINKLE', 'is_active' => true])
+            ->post("/admin/model-processes/{$process->id}/defects", ['name' => 'WRINKLE', 'is_active' => true])
             ->assertRedirect();
 
         // Tugaskan model ke roving 1 melalui Admin Vue Users
         $this->actingAs($this->admin)
-            ->put("/admin-v2/users/{$this->roving->id}", [
+            ->put("/admin/users/{$this->roving->id}", [
                 'name' => $this->roving->name,
                 'nik' => $this->roving->nik,
                 'email' => $this->roving->email,
@@ -210,7 +210,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Atur visibilitas cell untuk model
         $this->actingAs($this->admin)
-            ->post("/admin-v2/models/{$model->id}/sync-cells", [
+            ->post("/admin/models/{$model->id}/sync-cells", [
                 'active_cell_ids' => [$cell->id],
             ])
             ->assertRedirect();
@@ -323,7 +323,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // 4. Cek Lonceng Notifikasi Admin Vue otomatis menerima notifikasi severity=danger
         $this->actingAs($this->admin)
-            ->getJson('/admin-v2/notifications')
+            ->getJson('/admin/notifications')
             ->assertOk()
             ->assertJsonPath('unread_count', 1)
             ->assertJsonPath('items.0.severity', 'danger')
@@ -440,7 +440,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Admin input defect TQC manual via Admin Vue
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-inspections', [
+            ->post('/admin/tqc-inspections', [
                 'inspected_date' => $monday,
                 'time_start' => 'A007',
                 'cell_id' => $s['cellVisible']->id,
@@ -457,7 +457,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Admin klik Sinkronkan kalender TQC -> otomatis membuat baris 960 pcs (120 x 8) origin = file
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-daily-checks/sync')
+            ->post('/admin/tqc-daily-checks/sync')
             ->assertRedirect();
 
         $calendar = TqcDailyCheck::whereDate('check_date', $monday)
@@ -470,7 +470,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Admin koreksi jam kerja menjadi 10 jam (120 x 10 = 1200) -> origin berubah menjadi manual
         $this->actingAs($this->admin)
-            ->put("/admin-v2/tqc-daily-checks/{$calendar->id}", [
+            ->put("/admin/tqc-daily-checks/{$calendar->id}", [
                 'target_per_hour' => 120,
                 'hours' => 10,
             ])
@@ -482,7 +482,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Sync ulang tidak boleh menimpa koreksi manual admin
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-daily-checks/sync')
+            ->post('/admin/tqc-daily-checks/sync')
             ->assertRedirect();
 
         $calendar->refresh();
@@ -563,7 +563,7 @@ class EndToEndBusinessLogicTest extends TestCase
         // -> TQC Defect Rate = 48/960 = 5% (0.05), TQC Pass Rate = 95% (0.95)
         // -> Master Pass Rate (50:50) = (0.80 + 0.95) / 2 = 0.875 (87.5%)
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-inspections', [
+            ->post('/admin/tqc-inspections', [
                 'inspected_date' => $monday,
                 'time_start' => 'A007',
                 'cell_id' => $s['cellVisible']->id,
@@ -577,7 +577,7 @@ class EndToEndBusinessLogicTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-daily-checks/sync')
+            ->post('/admin/tqc-daily-checks/sync')
             ->assertRedirect();
 
         // A. Auditor buka Model Picker (/)
@@ -703,7 +703,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Admin menonaktifkan Area Stitching via Switch di Admin Vue Model Setup
         $this->actingAs($this->admin)
-            ->post("/admin-v2/models/{$s['model']->id}/toggle-area", [
+            ->post("/admin/models/{$s['model']->id}/toggle-area", [
                 'area_id' => $s['stitching']->id,
                 'is_active' => false,
             ])
@@ -758,7 +758,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Menghapus semua area (0 area) HARUS ditolak
         $this->actingAs($this->admin)
-            ->put("/admin-v2/rqc-inspections/{$inspection->id}", [
+            ->put("/admin/rqc-inspections/{$inspection->id}", [
                 'inspected_date' => $monday,
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $s['cellVisible']->id,
@@ -772,7 +772,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Menghapus 1 area (Stitching) menyisakan Assembly & menghapus item Stitching
         $this->actingAs($this->admin)
-            ->put("/admin-v2/rqc-inspections/{$inspection->id}", [
+            ->put("/admin/rqc-inspections/{$inspection->id}", [
                 'inspected_date' => $monday,
                 'checking_time' => RqcInspection::MORNING,
                 'cell_id' => $s['cellVisible']->id,
@@ -828,7 +828,7 @@ class EndToEndBusinessLogicTest extends TestCase
 
         // Admin input TQC hari ini (48 defect) & sync kalender (960 pcs -> 5% defect rate)
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-inspections', [
+            ->post('/admin/tqc-inspections', [
                 'inspected_date' => $today,
                 'time_start' => 'A007',
                 'cell_id' => $s['cellVisible']->id,
@@ -842,12 +842,12 @@ class EndToEndBusinessLogicTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/tqc-daily-checks/sync')
+            ->post('/admin/tqc-daily-checks/sync')
             ->assertRedirect();
 
-        // Admin membuka Dashboard Admin Vue (/admin-v2)
+        // Admin membuka Dashboard Admin Vue (/admin)
         $this->actingAs($this->admin)
-            ->get('/admin-v2')
+            ->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Dashboard')

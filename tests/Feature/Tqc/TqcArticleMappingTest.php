@@ -2,10 +2,6 @@
 
 namespace Tests\Feature\Tqc;
 
-use App\Filament\Resources\Articles\Pages\CreateArticle;
-use App\Filament\Resources\Articles\Pages\EditArticle;
-use App\Filament\Resources\Models\Pages\CreateModel;
-use App\Filament\Resources\TqcDailyChecks\Pages\ListTqcDailyChecks;
 use App\Models\Article;
 use App\Models\Cell;
 use App\Models\Model;
@@ -20,7 +16,7 @@ use App\Support\DashboardFilters;
 use Carbon\CarbonImmutable;
 use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class TqcArticleMappingTest extends TestCase
@@ -129,21 +125,27 @@ class TqcArticleMappingTest extends TestCase
 
     public function test_model_form_can_attach_multiple_articles(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $admin = User::factory()->admin()->create();
 
         $first = Article::query()->create(['code' => 'LA0078']);
         $second = Article::query()->create(['code' => 'LA0079']);
 
-        Livewire::test(CreateModel::class)
-            ->fillForm([
+        $this->actingAs($admin)
+            ->post('/admin/models', [
                 'name' => 'TKD FULL GRAIN',
                 'is_active' => true,
-                'articles' => [$first->id, $second->id],
             ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+            ->assertRedirect();
 
         $model = Model::query()->where('name', 'TKD FULL GRAIN')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put("/admin/models/{$model->id}", [
+                'name' => 'TKD FULL GRAIN',
+                'is_active' => true,
+                'article_ids' => [$first->id, $second->id],
+            ])
+            ->assertRedirect();
 
         $this->assertSame(
             ['LA0078', 'LA0079'],
@@ -153,19 +155,17 @@ class TqcArticleMappingTest extends TestCase
 
     public function test_article_resource_can_assign_and_move_a_model(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
-
+        $admin = User::factory()->admin()->create();
         $model = Model::query()->where('name', 'GALAXY 8 M')->firstOrFail();
 
-        Livewire::test(CreateArticle::class)
-            ->fillForm([
+        $this->actingAs($admin)
+            ->post('/admin/articles', [
                 'code' => 'LC0099',
                 'name' => 'Artikel baru',
                 'model_id' => $model->id,
                 'is_active' => true,
             ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+            ->assertRedirect();
 
         $article = Article::query()->where('code', 'LC0099')->sole();
 
@@ -173,31 +173,41 @@ class TqcArticleMappingTest extends TestCase
 
         $other = Model::query()->where('name', 'DURAMO SL2 M')->firstOrFail();
 
-        Livewire::test(EditArticle::class, ['record' => $article->id])
-            ->fillForm([
+        $this->actingAs($admin)
+            ->put("/admin/articles/{$article->id}", [
                 'code' => 'LC0099',
                 'name' => 'Artikel baru',
                 'model_id' => $other->id,
                 'is_active' => true,
             ])
-            ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertRedirect();
 
         $this->assertSame([$other->id], $article->refresh()->models()->pluck('models.id')->all());
     }
 
     public function test_article_and_calendar_admin_pages_render(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $admin = User::factory()->admin()->create();
 
-        $this->get('/admin/articles')->assertOk()->assertSee('Artikel');
-        $this->get('/admin/tqc-daily-checks')->assertOk()->assertSee('Sinkronkan kalender TQC');
-        $this->get('/admin/models/create')->assertOk();
+        $this->actingAs($admin)
+            ->get('/admin/articles')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Admin/Master/Articles'));
+
+        $this->actingAs($admin)
+            ->get('/admin/tqc-daily-checks')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Admin/Tqc/CalendarIndex'));
+
+        $this->actingAs($admin)
+            ->get('/admin/models')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Admin/Models/Index'));
     }
 
     public function test_calendar_sync_action_builds_rows_from_mapped_articles(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $admin = User::factory()->admin()->create();
 
         $this->import([
             '20261201,A007,F1,F1-1,DURAMO SL2 M,ID9474,PO-TKD-5,1,USA,Assembly,Over cementing,2',
@@ -205,9 +215,9 @@ class TqcArticleMappingTest extends TestCase
 
         $this->assertSame(0, TqcDailyCheck::query()->count());
 
-        Livewire::test(ListTqcDailyChecks::class)
-            ->callAction('syncCalendar')
-            ->assertHasNoActionErrors();
+        $this->actingAs($admin)
+            ->post('/admin/tqc-daily-checks/sync')
+            ->assertRedirect();
 
         $this->assertSame(1, TqcDailyCheck::query()->count());
     }

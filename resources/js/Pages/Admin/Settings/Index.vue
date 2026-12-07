@@ -40,14 +40,14 @@ function openEdit(setting) {
 
 function submit() {
     if (editingKey.value) {
-        form.put(`/admin-v2/settings/${encodeURIComponent(editingKey.value)}`, {
+        form.put(`/admin/settings/${encodeURIComponent(editingKey.value)}`, {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
             },
         });
     } else {
-        form.post('/admin-v2/settings', {
+        form.post('/admin/settings', {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;

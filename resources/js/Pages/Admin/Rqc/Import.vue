@@ -25,7 +25,7 @@ function handleFileChange(event) {
 
 function runPreview() {
     if (!previewForm.file) return;
-    previewForm.post('/admin-v2/rqc-import/preview', {
+    previewForm.post('/admin/rqc-import/preview', {
         forceFormData: true,
         preserveScroll: true,
     });
@@ -37,7 +37,7 @@ function runImport() {
         ? { file: previewForm.file }
         : { token: props.uploadedToken, file_name: props.uploadedName };
 
-    router.post('/admin-v2/rqc-import/import', payload, {
+    router.post('/admin/rqc-import/import', payload, {
         forceFormData: Boolean(previewForm.file),
         preserveScroll: true,
         onFinish: () => {
@@ -58,7 +58,7 @@ function runImport() {
             description="Impor massal tanpa kolom foto defect & foto action plan. Sesi duplikat otomatis di-skip dan PO baru dibuat otomatis."
         >
             <template #actions>
-                <Button as="a" href="/admin-v2/rqc-import/template" variant="outline" size="sm">
+                <Button as="a" href="/admin/rqc-import/template" variant="outline" size="sm">
                     <Download class="size-4" />
                     Unduh Template XLSX
                 </Button>

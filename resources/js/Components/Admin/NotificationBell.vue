@@ -21,7 +21,7 @@ let pollTimer = null;
 async function fetchNotifications(silent = false) {
     if (!silent) loading.value = true;
     try {
-        const { data } = await axios.get('/admin-v2/notifications');
+        const { data } = await axios.get('/admin/notifications');
         const nextItems = data.items ?? [];
         const newest = nextItems[0];
 
@@ -47,7 +47,7 @@ async function openNotification(item) {
         item.read = true;
         unreadCount.value = Math.max(0, unreadCount.value - 1);
         try {
-            await axios.post(`/admin-v2/notifications/${item.id}/read`);
+            await axios.post(`/admin/notifications/${item.id}/read`);
         } catch {
             // abaikan
         }
@@ -56,7 +56,7 @@ async function openNotification(item) {
     open.value = false;
 
     if (item.inspection_id) {
-        router.visit(`/admin-v2/rqc-inspections/${item.inspection_id}`);
+        router.visit(`/admin/rqc-inspections/${item.inspection_id}`);
     }
 }
 
@@ -64,7 +64,7 @@ async function markAllRead() {
     unreadCount.value = 0;
     items.value = items.value.map((i) => ({ ...i, read: true }));
     try {
-        await axios.post('/admin-v2/notifications/read-all');
+        await axios.post('/admin/notifications/read-all');
     } catch {
         // abaikan
     }

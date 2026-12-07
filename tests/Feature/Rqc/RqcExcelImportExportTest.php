@@ -3,7 +3,6 @@
 namespace Tests\Feature\Rqc;
 
 use App\Enums\UserRole;
-use App\Filament\Pages\ImportRqc;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\CtqType;
@@ -329,11 +328,11 @@ class RqcExcelImportExportTest extends TestCase
     public function test_import_rqc_page_is_admin_only(): void
     {
         $this->actingAs($this->admin)
-            ->get(ImportRqc::getUrl())
+            ->get('/admin/rqc-import')
             ->assertOk();
 
         $this->actingAs($this->roving)
-            ->get(ImportRqc::getUrl())
+            ->get('/admin/rqc-import')
             ->assertForbidden();
     }
 

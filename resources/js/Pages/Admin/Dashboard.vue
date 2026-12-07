@@ -65,7 +65,7 @@ function applyFilters() {
     if (form.model_id) query.model_id = form.model_id;
     if (form.cell_id) query.cell_id = form.cell_id;
 
-    router.get('/admin-v2', query, {
+    router.get('/admin', query, {
         preserveState: true,
         preserveScroll: true,
         replace: true,
@@ -438,7 +438,7 @@ function initials(name) {
                         <h3 class="text-sm font-semibold tracking-tight text-foreground">Akses &amp; Pengguna</h3>
                     </div>
                     <Link
-                        href="/admin-v2/users"
+                        href="/admin/users"
                         class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
                         Kelola

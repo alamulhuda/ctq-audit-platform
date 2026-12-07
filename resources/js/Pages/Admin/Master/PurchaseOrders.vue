@@ -59,7 +59,7 @@ function applyFilters() {
     const q = {};
     if (filterForm.search) q.search = filterForm.search;
     if (filterForm.model_id) q.model_id = filterForm.model_id;
-    router.get('/admin-v2/purchase-orders', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/purchase-orders', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 const columns = [
@@ -105,14 +105,14 @@ function openEdit(row) {
 
 function submit() {
     if (editing.value) {
-        form.put(`/admin-v2/purchase-orders/${editing.value.id}`, {
+        form.put(`/admin/purchase-orders/${editing.value.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
             },
         });
     } else {
-        form.post('/admin-v2/purchase-orders', {
+        form.post('/admin/purchase-orders', {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
@@ -136,7 +136,7 @@ function handleMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/purchase-orders/${deleteTarget.value.id}`, {
+    router.delete(`/admin/purchase-orders/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;

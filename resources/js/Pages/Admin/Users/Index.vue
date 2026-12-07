@@ -63,7 +63,7 @@ function applyFilters() {
     if (filterForm.role) query.role = filterForm.role;
     if (filterForm.model_id) query.model_id = filterForm.model_id;
 
-    router.get('/admin-v2/users', query, {
+    router.get('/admin/users', query, {
         preserveState: true,
         preserveScroll: true,
         replace: true,
@@ -130,14 +130,14 @@ function toggleModelAssignment(id) {
 
 function submitUser() {
     if (editingUser.value) {
-        form.put(`/admin-v2/users/${editingUser.value.id}`, {
+        form.put(`/admin/users/${editingUser.value.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
             },
         });
     } else {
-        form.post('/admin-v2/users', {
+        form.post('/admin/users', {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
@@ -159,7 +159,7 @@ function askDelete(user) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/users/${deleteTarget.value.id}`, {
+    router.delete(`/admin/users/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;

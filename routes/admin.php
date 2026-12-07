@@ -22,9 +22,11 @@ use App\Http\Controllers\Admin\UspGroupController;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
+Route::redirect('/admin/login', '/login')->name('admin.login');
+
 Route::middleware(['auth', EnsureAdmin::class])
-    ->prefix('admin-v2')
-    ->name('admin-v2.')
+    ->prefix('admin')
+    ->name('admin.')
     ->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
 
@@ -137,4 +139,5 @@ Route::middleware(['auth', EnsureAdmin::class])
 
         Route::get('/dashboard-settings', [DashboardSettingController::class, 'edit'])->name('dashboard-settings.edit');
         Route::put('/dashboard-settings', [DashboardSettingController::class, 'update'])->name('dashboard-settings.update');
+        Route::post('/dashboard-settings/reset', [DashboardSettingController::class, 'reset'])->name('dashboard-settings.reset');
     });

@@ -21,7 +21,7 @@ const activeTab = ref('defects');
     <AdminLayout :title="`Kalender ${check.check_date_label}`">
         <div class="mb-5 flex items-center gap-3">
             <Link
-                href="/admin-v2/tqc-daily-checks"
+                href="/admin/tqc-daily-checks"
                 class="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
             >
                 <ArrowLeft class="size-4" />

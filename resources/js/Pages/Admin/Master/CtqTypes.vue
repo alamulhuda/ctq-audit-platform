@@ -23,7 +23,7 @@ let timer = null;
 watch(search, (val) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-        router.get('/admin-v2/ctq-types', val ? { search: val } : {}, {
+        router.get('/admin/ctq-types', val ? { search: val } : {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -58,14 +58,14 @@ function openEdit(row) {
 
 function submit() {
     if (editing.value) {
-        form.put(`/admin-v2/ctq-types/${editing.value.id}`, {
+        form.put(`/admin/ctq-types/${editing.value.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
             },
         });
     } else {
-        form.post('/admin-v2/ctq-types', {
+        form.post('/admin/ctq-types', {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
@@ -89,7 +89,7 @@ function handleMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/ctq-types/${deleteTarget.value.id}`, {
+    router.delete(`/admin/ctq-types/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;

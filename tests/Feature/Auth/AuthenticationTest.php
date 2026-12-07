@@ -4,7 +4,6 @@ namespace Tests\Feature\Auth;
 
 use App\Enums\UserRole;
 use App\Models\User;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -69,24 +68,31 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_admin_can_access_filament_panel(): void
+    public function test_admin_can_access_admin_panel(): void
     {
         $user = User::factory()->create(['role' => UserRole::Admin]);
 
-        $this->assertTrue($user->canAccessPanel(Filament::getPanel('admin')));
+        $this->assertTrue($user->canAccessPanel());
+        $this->actingAs($user)->get('/admin')->assertOk();
     }
 
-    public function test_roving_and_auditor_can_not_access_filament_panel(): void
+    public function test_roving_and_auditor_can_not_access_admin_panel(): void
     {
-        $this->assertFalse(User::factory()->create()->canAccessPanel(Filament::getPanel('admin')));
-        $this->assertFalse(User::factory()->auditor()->create()->canAccessPanel(Filament::getPanel('admin')));
+        $roving = User::factory()->create();
+        $auditor = User::factory()->auditor()->create();
+
+        $this->assertFalse($roving->canAccessPanel());
+        $this->assertFalse($auditor->canAccessPanel());
+        $this->actingAs($roving)->get('/admin')->assertForbidden();
+        $this->actingAs($auditor)->get('/admin')->assertForbidden();
     }
 
-    public function test_inactive_user_can_not_access_filament_panel(): void
+    public function test_inactive_user_can_not_access_admin_panel(): void
     {
         $user = User::factory()->inactive()->admin()->create();
 
-        $this->assertFalse($user->canAccessPanel(Filament::getPanel('admin')));
+        $this->assertFalse($user->canAccessPanel());
+        $this->actingAs($user)->get('/admin')->assertForbidden();
     }
 
     public function test_only_admin_and_auditor_can_access_dashboard(): void

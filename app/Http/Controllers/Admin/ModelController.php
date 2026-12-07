@@ -92,7 +92,7 @@ class ModelController extends Controller
         ]);
 
         return redirect()
-            ->route('admin-v2.models.edit', $model)
+            ->route('admin.models.edit', $model)
             ->with('success', "Model {$model->name} berhasil dibuat. Lengkapi setup CTQ di sini.");
     }
 
@@ -263,7 +263,7 @@ class ModelController extends Controller
         $model->delete();
 
         return redirect()
-            ->route('admin-v2.models.index')
+            ->route('admin.models.index')
             ->with('success', "Model {$name} dihapus.");
     }
 

@@ -45,7 +45,7 @@ function applyFilters() {
     Object.entries(filterForm).forEach(([k, v]) => {
         if (v !== '' && v !== null) q[k] = v;
     });
-    router.get('/admin-v2/tqc-inspections', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/tqc-inspections', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 function resetFilters() {
@@ -92,7 +92,7 @@ function handleSort({ sort, direction }) {
     Object.entries(filterForm).forEach(([k, v]) => {
         if (v !== '' && v !== null) q[k] = v;
     });
-    router.get('/admin-v2/tqc-inspections', { ...q, sort, direction }, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/tqc-inspections', { ...q, sort, direction }, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 const columns = [
@@ -120,7 +120,7 @@ const createForm = useForm({
 });
 
 function submitCreate() {
-    createForm.post('/admin-v2/tqc-inspections', {
+    createForm.post('/admin/tqc-inspections', {
         preserveScroll: true,
         onSuccess: () => {
             createOpen.value = false;
@@ -146,7 +146,7 @@ function openEditDefect(row) {
 
 function submitEditDefect() {
     if (!editingDefect.value) return;
-    defectForm.put(`/admin-v2/tqc-defects/${editingDefect.value.id}`, {
+    defectForm.put(`/admin/tqc-defects/${editingDefect.value.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             defectDialogOpen.value = false;
@@ -180,7 +180,7 @@ function openEditHeader(row) {
 
 function submitEditHeader() {
     if (!editingHeaderId.value) return;
-    headerForm.put(`/admin-v2/tqc-inspections/${editingHeaderId.value}/header`, {
+    headerForm.put(`/admin/tqc-inspections/${editingHeaderId.value}/header`, {
         preserveScroll: true,
         onSuccess: () => {
             headerDialogOpen.value = false;
@@ -205,7 +205,7 @@ function handleRowMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/tqc-defects/${deleteTarget.value.id}`, {
+    router.delete(`/admin/tqc-defects/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;

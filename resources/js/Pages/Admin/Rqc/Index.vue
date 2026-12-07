@@ -49,7 +49,7 @@ function buildQuery() {
 }
 
 function applyFilters() {
-    router.get('/admin-v2/rqc-inspections', buildQuery(), {
+    router.get('/admin/rqc-inspections', buildQuery(), {
         preserveState: true,
         preserveScroll: true,
         replace: true,
@@ -68,7 +68,7 @@ function resetFilters() {
 
 const exportUrl = computed(() => {
     const params = new URLSearchParams(buildQuery()).toString();
-    return params ? `/admin-v2/rqc-inspections/export-xlsx?${params}` : '/admin-v2/rqc-inspections/export-xlsx';
+    return params ? `/admin/rqc-inspections/export-xlsx?${params}` : '/admin/rqc-inspections/export-xlsx';
 });
 
 const cellOptions = computed(() => [
@@ -93,7 +93,7 @@ const checkingTimeOptions = computed(() => [
 
 function handleSort({ sort, direction }) {
     router.get(
-        '/admin-v2/rqc-inspections',
+        '/admin/rqc-inspections',
         { ...buildQuery(), sort, direction },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -117,8 +117,8 @@ const deleteTarget = ref(null);
 const deleting = ref(false);
 
 function handleRowMenu(row, item) {
-    if (item.key === 'show') router.visit(`/admin-v2/rqc-inspections/${row.id}`);
-    else if (item.key === 'edit') router.visit(`/admin-v2/rqc-inspections/${row.id}/edit`);
+    if (item.key === 'show') router.visit(`/admin/rqc-inspections/${row.id}`);
+    else if (item.key === 'edit') router.visit(`/admin/rqc-inspections/${row.id}/edit`);
     else if (item.key === 'delete') {
         deleteMode.value = 'single';
         deleteTarget.value = row;
@@ -135,7 +135,7 @@ function confirmDelete() {
     deleting.value = true;
     if (deleteMode.value === 'bulk') {
         router.post(
-            '/admin-v2/rqc-inspections/bulk-destroy',
+            '/admin/rqc-inspections/bulk-destroy',
             { ids: selectedIds.value },
             {
                 preserveScroll: true,
@@ -147,7 +147,7 @@ function confirmDelete() {
             },
         );
     } else if (deleteTarget.value) {
-        router.delete(`/admin-v2/rqc-inspections/${deleteTarget.value.id}`, {
+        router.delete(`/admin/rqc-inspections/${deleteTarget.value.id}`, {
             preserveScroll: true,
             onFinish: () => {
                 deleting.value = false;
@@ -173,14 +173,14 @@ function confirmDelete() {
                     Ekspor XLSX
                 </Button>
                 <Link
-                    href="/admin-v2/rqc-import"
+                    href="/admin/rqc-import"
                     class="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground shadow-sm hover:bg-accent"
                 >
                     <Upload class="size-3.5" />
                     Impor XLSX
                 </Link>
                 <Link
-                    href="/admin-v2/rqc-inspections/create"
+                    href="/admin/rqc-inspections/create"
                     class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
                 >
                     <Plus class="size-4" />
@@ -275,7 +275,7 @@ function confirmDelete() {
             </template>
 
             <template #cell-inspected_date="{ row }">
-                <Link :href="`/admin-v2/rqc-inspections/${row.id}`" class="font-medium text-foreground hover:text-primary hover:underline">
+                <Link :href="`/admin/rqc-inspections/${row.id}`" class="font-medium text-foreground hover:text-primary hover:underline">
                     {{ row.inspected_date }}
                 </Link>
             </template>

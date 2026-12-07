@@ -125,7 +125,7 @@ function submit() {
     }));
 
     form.transform((data) => ({ ...data, _method: 'put' })).post(
-        `/admin-v2/rqc-inspections/${props.inspection.id}`,
+        `/admin/rqc-inspections/${props.inspection.id}`,
         { preserveScroll: true, forceFormData: true },
     );
 }
@@ -137,7 +137,7 @@ function submit() {
     <AdminLayout :title="`Koreksi RQC #${inspection.id}`">
         <div class="mb-5 flex items-center gap-3">
             <Link
-                :href="`/admin-v2/rqc-inspections/${inspection.id}`"
+                :href="`/admin/rqc-inspections/${inspection.id}`"
                 class="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
             >
                 <ArrowLeft class="size-4" />
@@ -337,7 +337,7 @@ function submit() {
 
             <div class="flex items-center justify-end gap-2">
                 <Link
-                    :href="`/admin-v2/rqc-inspections/${inspection.id}`"
+                    :href="`/admin/rqc-inspections/${inspection.id}`"
                     class="inline-flex h-9 items-center rounded-md border border-input bg-card px-4 text-sm font-medium text-foreground hover:bg-accent"
                 >
                     Batal

@@ -35,7 +35,7 @@ function applyFilters() {
     Object.entries(filterForm).forEach(([k, v]) => {
         if (v !== '' && v !== null) q[k] = v;
     });
-    router.get('/admin-v2/tqc-daily-checks', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/tqc-daily-checks', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 function resetFilters() {
@@ -49,7 +49,7 @@ function resetFilters() {
 const syncing = ref(false);
 function runSync() {
     syncing.value = true;
-    router.post('/admin-v2/tqc-daily-checks/sync', {}, {
+    router.post('/admin/tqc-daily-checks/sync', {}, {
         preserveScroll: true,
         onFinish: () => {
             syncing.value = false;
@@ -72,7 +72,7 @@ function handleSort({ sort, direction }) {
     Object.entries(filterForm).forEach(([k, v]) => {
         if (v !== '' && v !== null) q[k] = v;
     });
-    router.get('/admin-v2/tqc-daily-checks', { ...q, sort, direction }, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/tqc-daily-checks', { ...q, sort, direction }, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 const columns = [
@@ -100,7 +100,7 @@ function openEdit(row) {
 
 function submitEdit() {
     if (!editingRow.value) return;
-    editForm.put(`/admin-v2/tqc-daily-checks/${editingRow.value.id}`, {
+    editForm.put(`/admin/tqc-daily-checks/${editingRow.value.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             editOpen.value = false;
@@ -113,7 +113,7 @@ const deleteOpen = ref(false);
 const deleting = ref(false);
 
 function handleRowMenu(row, item) {
-    if (item.key === 'show') router.visit(`/admin-v2/tqc-daily-checks/${row.id}`);
+    if (item.key === 'show') router.visit(`/admin/tqc-daily-checks/${row.id}`);
     else if (item.key === 'edit') openEdit(row);
     else if (item.key === 'delete') {
         deleteTarget.value = row;
@@ -124,7 +124,7 @@ function handleRowMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/tqc-daily-checks/${deleteTarget.value.id}`, {
+    router.delete(`/admin/tqc-daily-checks/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;
@@ -169,7 +169,7 @@ function confirmDelete() {
                 </div>
                 <Link
                     v-if="syncStatus.unmapped_count > 0"
-                    href="/admin-v2/articles?mapping=unmapped"
+                    href="/admin/articles?mapping=unmapped"
                     class="inline-flex h-8 items-center rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground hover:bg-accent"
                 >
                     Petakan Artikel
@@ -204,7 +204,7 @@ function confirmDelete() {
             </template>
 
             <template #cell-check_date_label="{ row }">
-                <Link :href="`/admin-v2/tqc-daily-checks/${row.id}`" class="font-medium text-foreground hover:text-primary hover:underline">
+                <Link :href="`/admin/tqc-daily-checks/${row.id}`" class="font-medium text-foreground hover:text-primary hover:underline">
                     {{ row.check_date_label }}
                 </Link>
             </template>

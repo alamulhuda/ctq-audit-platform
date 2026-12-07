@@ -43,7 +43,7 @@ class AdminPhaseOneTest extends TestCase
         ]);
 
         $this->actingAs($this->admin)
-            ->get('/admin-v2')
+            ->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Dashboard')
@@ -59,7 +59,7 @@ class AdminPhaseOneTest extends TestCase
         ]);
 
         $this->actingAs($this->admin)
-            ->post('/admin-v2/users', [
+            ->post('/admin/users', [
                 'name' => 'Roving Baru',
                 'nik' => 'ROV999',
                 'email' => 'roving999@example.com',
@@ -76,7 +76,7 @@ class AdminPhaseOneTest extends TestCase
 
         // Update user
         $this->actingAs($this->admin)
-            ->put("/admin-v2/users/{$created->getKey()}", [
+            ->put("/admin/users/{$created->getKey()}", [
                 'name' => 'Roving Diubah',
                 'nik' => 'ROV999',
                 'email' => 'roving999@example.com',
@@ -93,7 +93,7 @@ class AdminPhaseOneTest extends TestCase
 
         // Delete user without history
         $this->actingAs($this->admin)
-            ->delete("/admin-v2/users/{$created->getKey()}")
+            ->delete("/admin/users/{$created->getKey()}")
             ->assertRedirect();
 
         $this->assertDatabaseMissing('users', ['id' => $created->getKey()]);
@@ -102,7 +102,7 @@ class AdminPhaseOneTest extends TestCase
     public function test_admin_cannot_demote_deactivate_or_delete_self(): void
     {
         $this->actingAs($this->admin)
-            ->put("/admin-v2/users/{$this->admin->getKey()}", [
+            ->put("/admin/users/{$this->admin->getKey()}", [
                 'name' => $this->admin->name,
                 'email' => $this->admin->email,
                 'role' => UserRole::Auditor->value,
@@ -111,7 +111,7 @@ class AdminPhaseOneTest extends TestCase
             ->assertSessionHas('error');
 
         $this->actingAs($this->admin)
-            ->put("/admin-v2/users/{$this->admin->getKey()}", [
+            ->put("/admin/users/{$this->admin->getKey()}", [
                 'name' => $this->admin->name,
                 'email' => $this->admin->email,
                 'role' => UserRole::Admin->value,
@@ -120,7 +120,7 @@ class AdminPhaseOneTest extends TestCase
             ->assertSessionHas('error');
 
         $this->actingAs($this->admin)
-            ->delete("/admin-v2/users/{$this->admin->getKey()}")
+            ->delete("/admin/users/{$this->admin->getKey()}")
             ->assertSessionHas('error');
 
         $this->admin->refresh();
@@ -131,7 +131,7 @@ class AdminPhaseOneTest extends TestCase
     public function test_admin_can_view_roles_page(): void
     {
         $this->actingAs($this->admin)
-            ->get('/admin-v2/roles')
+            ->get('/admin/roles')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Roles/Index')
@@ -141,7 +141,7 @@ class AdminPhaseOneTest extends TestCase
     public function test_admin_can_manage_domain_settings(): void
     {
         $this->actingAs($this->admin)
-            ->post('/admin-v2/settings', [
+            ->post('/admin/settings', [
                 'key' => 'rqc_sample_size',
                 'value' => '25',
             ])
@@ -150,7 +150,7 @@ class AdminPhaseOneTest extends TestCase
         $this->assertSame(25, Setting::get('rqc_sample_size'));
 
         $this->actingAs($this->admin)
-            ->put('/admin-v2/settings/rqc_sample_size', [
+            ->put('/admin/settings/rqc_sample_size', [
                 'value' => '20',
             ])
             ->assertRedirect();
@@ -161,12 +161,12 @@ class AdminPhaseOneTest extends TestCase
     public function test_admin_can_update_dashboard_settings(): void
     {
         $this->actingAs($this->admin)
-            ->get('/admin-v2/dashboard-settings')
+            ->get('/admin/dashboard-settings')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/DashboardSettings/Edit'));
 
         $this->actingAs($this->admin)
-            ->put('/admin-v2/dashboard-settings', [
+            ->put('/admin/dashboard-settings', [
                 'daily_defect_threshold' => 15,
                 'weekly_defect_threshold' => 4,
                 'chart_point_width' => 40,

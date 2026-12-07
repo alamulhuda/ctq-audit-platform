@@ -7,7 +7,7 @@ Panduan untuk AI coding agent di repo ini. Baca ini dulu sebelum mengubah kode.
 Dashboard **CTQ Audit** (RQC + TQC) untuk lini produksi sepatu. Menggantikan Looker Studio + AppSheet.
 Satu aplikasi Laravel (monorepo):
 
-- **Filament** `/admin` — admin: setup CTQ, input RQC atas nama roving, impor TQC.
+- **Inertia + Vue (`shadcn-vue`)** `/admin` — admin: setup CTQ, input RQC atas nama roving, impor/ekspor RQC & TQC, kalender produksi, akses, pengaturan, & notifikasi RQC.
 - **Inertia + Vue** `/` — dashboard auditor (RQC, TQC, gabungan).
 - **Inertia + Vue** `/rqc` — input RQC + riwayat untuk roving (mobile-first).
 
@@ -22,13 +22,12 @@ Jangan ubah keputusan di `docs/decisions/` tanpa persetujuan user.
 ## Stack
 
 - PHP 8.3, Laravel 12
-- Filament 4
-- Inertia 2 + Vue 3 + Vite 7 + Tailwind 3
+- Inertia 2 + Vue 3 + Vite 7 + Tailwind 3 + `shadcn-vue` (`reka-ui`, `lucide-vue-next`, `@unovis/vue` untuk chart admin)
 - MySQL (`ctq_audit`); jangan kembali ke SQLite
-- ECharts (`vue-echarts`) untuk dashboard
-- `phpoffice/phpspreadsheet` untuk impor XLS
+- ECharts (`vue-echarts`) untuk dashboard auditor
+- `phpoffice/phpspreadsheet` untuk impor/ekspor XLSX
 - `spatie/laravel-activitylog` untuk log aktivitas
-- Sanctum **tidak dipakai** (sudah dihapus)
+- Sanctum & Filament **tidak dipakai** (sudah dihapus; lihat `docs/decisions/0013-admin-inertia-vue.md`)
 
 ## Perintah
 
@@ -48,8 +47,7 @@ php artisan make:filament-user
 ## Arsitektur
 
 - Model di `app/Models`, migration di `database/migrations`, seeder di `database/seeders`.
-- Filament resource di `app/Filament/Resources`, page di `app/Filament/Pages`, widget di `app/Filament/Widgets`.
-- Panel config: `app/Providers/Filament/AdminPanelProvider.php`.
+- Controller Admin di `app/Http/Controllers/Admin`, route admin di `routes/admin.php` (middleware `EnsureAdmin`), halaman Vue admin di `resources/js/Pages/Admin`, komponen admin & `shadcn-vue` di `resources/js/Components/Admin` dan `resources/js/Components/ui`.
 - Halaman Vue di `resources/js/Pages`, komponen di `resources/js/Components`, layout di `resources/js/Layouts`.
 - Route web di `routes/web.php`; controller di `app/Http/Controllers`.
 - Jangan edit `vendor/` atau `node_modules/`.

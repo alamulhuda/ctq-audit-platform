@@ -41,7 +41,7 @@ function toggleWidget(group, key, enabled) {
 }
 
 function submit() {
-    form.put('/admin-v2/dashboard-settings', {
+    form.put('/admin/dashboard-settings', {
         preserveScroll: true,
     });
 }

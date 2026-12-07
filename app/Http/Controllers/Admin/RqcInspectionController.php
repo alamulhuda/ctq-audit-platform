@@ -302,7 +302,7 @@ class RqcInspectionController extends Controller
         $inspection = $service->create($data, $request->user());
         $warning = $service->overflowWarning($inspection);
 
-        $redirect = redirect()->route('admin-v2.rqc-inspections.show', $inspection);
+        $redirect = redirect()->route('admin.rqc-inspections.show', $inspection);
 
         if ($warning !== null) {
             return $redirect
@@ -425,7 +425,7 @@ class RqcInspectionController extends Controller
         $service->update($rqcInspection, $data, $request->user());
 
         return redirect()
-            ->route('admin-v2.rqc-inspections.show', $rqcInspection)
+            ->route('admin.rqc-inspections.show', $rqcInspection)
             ->with('success', 'Koreksi sesi RQC berhasil disimpan.');
     }
 
@@ -434,7 +434,7 @@ class RqcInspectionController extends Controller
         $rqcInspection->delete();
 
         return redirect()
-            ->route('admin-v2.rqc-inspections.index')
+            ->route('admin.rqc-inspections.index')
             ->with('success', 'Sesi RQC dihapus.');
     }
 

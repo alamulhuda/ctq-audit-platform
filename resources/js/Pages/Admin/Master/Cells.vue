@@ -37,7 +37,7 @@ function applyFilters() {
     const q = {};
     if (filterForm.search) q.search = filterForm.search;
     if (filterForm.factory) q.factory = filterForm.factory;
-    router.get('/admin-v2/cells', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/cells', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 function setFactory(factory) {
@@ -73,14 +73,14 @@ function openEdit(row) {
 
 function submit() {
     if (editing.value) {
-        form.put(`/admin-v2/cells/${editing.value.id}`, {
+        form.put(`/admin/cells/${editing.value.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
             },
         });
     } else {
-        form.post('/admin-v2/cells', {
+        form.post('/admin/cells', {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
@@ -104,7 +104,7 @@ function handleMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/cells/${deleteTarget.value.id}`, {
+    router.delete(`/admin/cells/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;

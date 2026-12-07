@@ -17,7 +17,7 @@ const deleting = ref(false);
 
 function confirmDelete() {
     deleting.value = true;
-    router.delete(`/admin-v2/tqc-imports/${props.import.id}`, {
+    router.delete(`/admin/tqc-imports/${props.import.id}`, {
         onFinish: () => {
             deleting.value = false;
         },
@@ -32,7 +32,7 @@ function confirmDelete() {
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <Link
-                    href="/admin-v2/tqc-imports"
+                    href="/admin/tqc-imports"
                     class="inline-flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                     <ArrowLeft class="size-4" />

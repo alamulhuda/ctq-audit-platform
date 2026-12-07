@@ -14,7 +14,7 @@ class AdminAccessTest extends TestCase
 
     public function test_guest_is_redirected_to_login(): void
     {
-        $this->get('/admin-v2')
+        $this->get('/admin')
             ->assertRedirect('/login');
     }
 
@@ -26,7 +26,7 @@ class AdminAccessTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get('/admin-v2')
+            ->get('/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Dashboard')
@@ -46,8 +46,8 @@ class AdminAccessTest extends TestCase
         $auditor = User::factory()->create(['role' => UserRole::Auditor, 'is_active' => true]);
         $inactiveAdmin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => false]);
 
-        $this->actingAs($roving)->get('/admin-v2')->assertForbidden();
-        $this->actingAs($auditor)->get('/admin-v2')->assertForbidden();
-        $this->actingAs($inactiveAdmin)->get('/admin-v2')->assertForbidden();
+        $this->actingAs($roving)->get('/admin')->assertForbidden();
+        $this->actingAs($auditor)->get('/admin')->assertForbidden();
+        $this->actingAs($inactiveAdmin)->get('/admin')->assertForbidden();
     }
 }

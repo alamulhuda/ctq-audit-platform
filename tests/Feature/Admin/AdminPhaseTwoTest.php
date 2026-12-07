@@ -34,23 +34,23 @@ class AdminPhaseTwoTest extends TestCase
 
     public function test_admin_can_crud_areas_cells_and_ctq_types(): void
     {
-        $this->actingAs($this->admin)->post('/admin-v2/areas', ['name' => 'Assembly'])->assertRedirect();
+        $this->actingAs($this->admin)->post('/admin/areas', ['name' => 'Assembly'])->assertRedirect();
         $area = Area::query()->where('name', 'Assembly')->firstOrFail();
 
-        $this->actingAs($this->admin)->get('/admin-v2/areas')
+        $this->actingAs($this->admin)->get('/admin/areas')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Master/Areas'));
 
-        $this->actingAs($this->admin)->post('/admin-v2/cells', ['name' => 'F1-13', 'factory' => 'Factory 1'])->assertRedirect();
+        $this->actingAs($this->admin)->post('/admin/cells', ['name' => 'F1-13', 'factory' => 'Factory 1'])->assertRedirect();
         $this->assertDatabaseHas('cells', ['name' => 'F1-13']);
 
-        $this->actingAs($this->admin)->post('/admin-v2/ctq-types', ['name' => 'Appearance'])->assertRedirect();
+        $this->actingAs($this->admin)->post('/admin/ctq-types', ['name' => 'Appearance'])->assertRedirect();
         $ctqType = CtqType::query()->where('name', 'Appearance')->firstOrFail();
 
-        $this->actingAs($this->admin)->delete("/admin-v2/areas/{$area->getKey()}")->assertRedirect();
+        $this->actingAs($this->admin)->delete("/admin/areas/{$area->getKey()}")->assertRedirect();
         $this->assertDatabaseMissing('areas', ['id' => $area->getKey()]);
 
-        $this->actingAs($this->admin)->delete("/admin-v2/ctq-types/{$ctqType->getKey()}")->assertRedirect();
+        $this->actingAs($this->admin)->delete("/admin/ctq-types/{$ctqType->getKey()}")->assertRedirect();
         $this->assertDatabaseMissing('ctq_types', ['id' => $ctqType->getKey()]);
     }
 
@@ -58,7 +58,7 @@ class AdminPhaseTwoTest extends TestCase
     {
         $model = ProductionModel::query()->create(['name' => 'DURAMO SL2 M', 'is_active' => true]);
 
-        $this->actingAs($this->admin)->post('/admin-v2/articles', [
+        $this->actingAs($this->admin)->post('/admin/articles', [
             'code' => 'ih8218',
             'name' => 'Duramo Black',
             'model_id' => $model->getKey(),
@@ -68,7 +68,7 @@ class AdminPhaseTwoTest extends TestCase
         $article = Article::query()->where('code', 'IH8218')->firstOrFail();
         $this->assertSame($model->getKey(), $article->models()->first()?->getKey());
 
-        $this->actingAs($this->admin)->post('/admin-v2/purchase-orders', [
+        $this->actingAs($this->admin)->post('/admin/purchase-orders', [
             'po_number' => 'MTF-0046039874',
             'model_id' => $model->getKey(),
             'article_id' => $article->getKey(),
@@ -77,7 +77,7 @@ class AdminPhaseTwoTest extends TestCase
 
         $this->assertDatabaseHas('purchase_orders', ['po_number' => 'MTF-0046039874', 'model_id' => $model->getKey()]);
 
-        $this->actingAs($this->admin)->post('/admin-v2/usp-groups', [
+        $this->actingAs($this->admin)->post('/admin/usp-groups', [
             'model_id' => $model->getKey(),
             'name' => 'Shoes Weight',
             'is_active' => true,
@@ -100,7 +100,7 @@ class AdminPhaseTwoTest extends TestCase
         $target = ProductionModel::query()->create(['name' => 'MODEL B', 'is_active' => true]);
 
         // Add process & defect to source
-        $this->actingAs($this->admin)->post('/admin-v2/model-processes', [
+        $this->actingAs($this->admin)->post('/admin/model-processes', [
             'model_id' => $source->getKey(),
             'area_id' => $area->getKey(),
             'ctq_type_id' => $ctqType->getKey(),
@@ -111,7 +111,7 @@ class AdminPhaseTwoTest extends TestCase
 
         $process = ModelProcess::query()->where('model_id', $source->getKey())->firstOrFail();
 
-        $this->actingAs($this->admin)->post("/admin-v2/model-processes/{$process->getKey()}/defects", [
+        $this->actingAs($this->admin)->post("/admin/model-processes/{$process->getKey()}/defects", [
             'name' => 'Over cementing',
             'is_active' => true,
         ])->assertRedirect();
@@ -122,7 +122,7 @@ class AdminPhaseTwoTest extends TestCase
         ]);
 
         // Duplicate setup from source to target
-        $this->actingAs($this->admin)->post("/admin-v2/models/{$target->getKey()}/duplicate", [
+        $this->actingAs($this->admin)->post("/admin/models/{$target->getKey()}/duplicate", [
             'source_model_id' => $source->getKey(),
         ])->assertRedirect();
 
@@ -132,14 +132,14 @@ class AdminPhaseTwoTest extends TestCase
         $this->assertSame(1, ProcessDefect::query()->where('model_process_id', $copiedProcess->getKey())->count());
 
         // Toggle area status & sync cells
-        $this->actingAs($this->admin)->post("/admin-v2/models/{$target->getKey()}/toggle-area", [
+        $this->actingAs($this->admin)->post("/admin/models/{$target->getKey()}/toggle-area", [
             'area_id' => $area->getKey(),
             'is_active' => false,
         ])->assertRedirect();
 
         $this->assertFalse($copiedProcess->fresh()->is_active);
 
-        $this->actingAs($this->admin)->post("/admin-v2/models/{$target->getKey()}/sync-cells", [
+        $this->actingAs($this->admin)->post("/admin/models/{$target->getKey()}/sync-cells", [
             'cells' => [
                 ['cell_id' => $cell->getKey(), 'is_active' => true],
             ],
@@ -152,11 +152,11 @@ class AdminPhaseTwoTest extends TestCase
         ]);
 
         // Open Model Setup Hub & Cross-model Process Directory
-        $this->actingAs($this->admin)->get("/admin-v2/models/{$target->getKey()}")
+        $this->actingAs($this->admin)->get("/admin/models/{$target->getKey()}")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Models/Edit'));
 
-        $this->actingAs($this->admin)->get('/admin-v2/model-processes')
+        $this->actingAs($this->admin)->get('/admin/model-processes')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Setup/Processes'));
     }

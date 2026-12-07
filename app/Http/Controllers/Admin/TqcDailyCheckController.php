@@ -180,7 +180,7 @@ class TqcDailyCheckController extends Controller
         $tqcDailyCheck->delete();
 
         return redirect()
-            ->route('admin-v2.tqc-daily-checks.index')
+            ->route('admin.tqc-daily-checks.index')
             ->with('success', 'Baris kalender produksi TQC dihapus.');
     }
 }

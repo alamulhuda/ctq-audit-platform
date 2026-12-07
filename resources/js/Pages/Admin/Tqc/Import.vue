@@ -27,7 +27,7 @@ function handleFileChange(event) {
 
 function runPreview() {
     if (!previewForm.file) return;
-    previewForm.post('/admin-v2/tqc-import/preview', {
+    previewForm.post('/admin/tqc-import/preview', {
         forceFormData: true,
         preserveScroll: true,
     });
@@ -39,7 +39,7 @@ function runImport() {
         ? { file: previewForm.file }
         : { token: props.uploadedToken, file_name: props.uploadedName };
 
-    router.post('/admin-v2/tqc-import/import', payload, {
+    router.post('/admin/tqc-import/import', payload, {
         forceFormData: Boolean(previewForm.file),
         preserveScroll: true,
         onFinish: () => {
@@ -60,7 +60,7 @@ function runImport() {
             description="Mendukung format export ERP Defect Analysis maupun template XLSX. Impor bersifat idempoten dan tidak mengubah kalender secara otomatis."
         >
             <template #actions>
-                <Button as="a" href="/admin-v2/tqc-import/template" variant="outline" size="sm">
+                <Button as="a" href="/admin/tqc-import/template" variant="outline" size="sm">
                     <Download class="size-4" />
                     Unduh Template XLSX
                 </Button>
@@ -85,13 +85,13 @@ function runImport() {
                 <div class="flex gap-2">
                     <Link
                         v-if="unmappedArticles.length"
-                        href="/admin-v2/articles?mapping=unmapped"
+                        href="/admin/articles?mapping=unmapped"
                         class="inline-flex h-8 items-center rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground hover:bg-accent"
                     >
                         Petakan Artikel
                     </Link>
                     <Link
-                        href="/admin-v2/tqc-daily-checks"
+                        href="/admin/tqc-daily-checks"
                         class="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                     >
                         Buka Kalender TQC

@@ -55,7 +55,7 @@ function applyFilters() {
     if (filterForm.search) q.search = filterForm.search;
     if (filterForm.mapping) q.mapping = filterForm.mapping;
     if (filterForm.model_id) q.model_id = filterForm.model_id;
-    router.get('/admin-v2/articles', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/articles', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 const columns = [
@@ -90,14 +90,14 @@ function openEdit(row) {
 
 function submit() {
     if (editing.value) {
-        form.put(`/admin-v2/articles/${editing.value.id}`, {
+        form.put(`/admin/articles/${editing.value.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
             },
         });
     } else {
-        form.post('/admin-v2/articles', {
+        form.post('/admin/articles', {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
@@ -121,7 +121,7 @@ function handleMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/articles/${deleteTarget.value.id}`, {
+    router.delete(`/admin/articles/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;

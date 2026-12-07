@@ -50,13 +50,13 @@ function applyFilters() {
     if (filterForm.model_id) q.model_id = filterForm.model_id;
     if (filterForm.area_id) q.area_id = filterForm.area_id;
     if (filterForm.status) q.status = filterForm.status;
-    router.get('/admin-v2/model-processes', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/model-processes', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 function bulkToggle(isActive) {
     if (!selectedIds.value.length) return;
     router.post(
-        '/admin-v2/model-processes/bulk-status',
+        '/admin/model-processes/bulk-status',
         { ids: selectedIds.value, is_active: isActive },
         {
             preserveScroll: true,
@@ -157,7 +157,7 @@ const columns = [
 
             <template #cell-actions="{ row }">
                 <Link
-                    :href="`/admin-v2/models/${row.model_id}`"
+                    :href="`/admin/models/${row.model_id}`"
                     class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
                     Buka Model

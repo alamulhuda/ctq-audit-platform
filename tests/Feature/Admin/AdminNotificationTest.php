@@ -76,7 +76,7 @@ class AdminNotificationTest extends TestCase
         ], $roving);
 
         $response = $this->actingAs($admin)
-            ->getJson('/admin-v2/notifications')
+            ->getJson('/admin/notifications')
             ->assertOk()
             ->assertJsonPath('unread_count', 1)
             ->assertJsonPath('items.0.inspection_id', $inspection->getKey())
@@ -87,7 +87,7 @@ class AdminNotificationTest extends TestCase
 
         // Mark single as read
         $this->actingAs($admin)
-            ->postJson("/admin-v2/notifications/{$notificationId}/read")
+            ->postJson("/admin/notifications/{$notificationId}/read")
             ->assertOk()
             ->assertJsonPath('unread_count', 0);
 
@@ -106,13 +106,13 @@ class AdminNotificationTest extends TestCase
         ], $roving);
 
         $this->actingAs($admin)
-            ->getJson('/admin-v2/notifications')
+            ->getJson('/admin/notifications')
             ->assertOk()
             ->assertJsonPath('unread_count', 1);
 
         // Mark all read
         $this->actingAs($admin)
-            ->postJson('/admin-v2/notifications/read-all')
+            ->postJson('/admin/notifications/read-all')
             ->assertOk()
             ->assertJsonPath('unread_count', 0);
     }

@@ -39,7 +39,7 @@ function applyFilters() {
     const q = {};
     if (filterForm.search) q.search = filterForm.search;
     if (filterForm.status) q.status = filterForm.status;
-    router.get('/admin-v2/models', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/models', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 const createOpen = ref(false);
@@ -50,7 +50,7 @@ const createForm = useForm({
 });
 
 function submitCreate() {
-    createForm.post('/admin-v2/models', {
+    createForm.post('/admin/models', {
         forceFormData: true,
         onSuccess: () => {
             createOpen.value = false;
@@ -73,7 +73,7 @@ function openDuplicate(model) {
 
 function submitDuplicate() {
     if (!dupTarget.value) return;
-    dupForm.post(`/admin-v2/models/${dupTarget.value.id}/duplicate`, {
+    dupForm.post(`/admin/models/${dupTarget.value.id}/duplicate`, {
         preserveScroll: true,
         onSuccess: () => {
             dupOpen.value = false;
@@ -95,7 +95,7 @@ function toggleSelect(id) {
 function bulkSetStatus(isActive) {
     if (!selectedIds.value.length) return;
     router.post(
-        '/admin-v2/models/bulk-status',
+        '/admin/models/bulk-status',
         { ids: selectedIds.value, is_active: isActive },
         {
             preserveScroll: true,
@@ -245,7 +245,7 @@ function bulkSetStatus(isActive) {
                         </Button>
 
                         <Link
-                            :href="`/admin-v2/models/${model.id}`"
+                            :href="`/admin/models/${model.id}`"
                             class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
                         >
                             Kelola Setup

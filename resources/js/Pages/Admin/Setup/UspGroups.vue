@@ -49,7 +49,7 @@ function applyFilters() {
     const q = {};
     if (filterForm.search) q.search = filterForm.search;
     if (filterForm.model_id) q.model_id = filterForm.model_id;
-    router.get('/admin-v2/usp-groups', q, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/admin/usp-groups', q, { preserveState: true, preserveScroll: true, replace: true });
 }
 
 const columns = [
@@ -116,14 +116,14 @@ function removeTqcDefect(index) {
 
 function submit() {
     if (editing.value) {
-        form.put(`/admin-v2/usp-groups/${editing.value.id}`, {
+        form.put(`/admin/usp-groups/${editing.value.id}`, {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
             },
         });
     } else {
-        form.post('/admin-v2/usp-groups', {
+        form.post('/admin/usp-groups', {
             preserveScroll: true,
             onSuccess: () => {
                 sheetOpen.value = false;
@@ -147,7 +147,7 @@ function handleMenu(row, item) {
 function confirmDelete() {
     if (!deleteTarget.value) return;
     deleting.value = true;
-    router.delete(`/admin-v2/usp-groups/${deleteTarget.value.id}`, {
+    router.delete(`/admin/usp-groups/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
             deleting.value = false;

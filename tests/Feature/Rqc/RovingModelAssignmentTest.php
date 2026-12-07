@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Rqc;
 
-use App\Filament\Resources\RqcInspections\Pages\CreateRqcInspection;
-use App\Filament\Resources\Users\Pages\EditUser;
 use App\Models\Area;
 use App\Models\Cell;
 use App\Models\Model as ProductionModel;
@@ -17,7 +15,6 @@ use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class RovingModelAssignmentTest extends TestCase
@@ -140,14 +137,16 @@ class RovingModelAssignmentTest extends TestCase
         $roving = User::factory()->create();
         $duramo = ProductionModel::query()->where('name', 'DURAMO SL2 M')->firstOrFail();
 
-        $this->actingAs($admin);
-
-        Livewire::test(EditUser::class, ['record' => $roving->getKey()])
-            ->fillForm([
-                'models' => [$this->purchaseOrder->model_id, $duramo->id],
+        $this->actingAs($admin)
+            ->put("/admin/users/{$roving->getKey()}", [
+                'name' => $roving->name,
+                'nik' => $roving->nik,
+                'email' => $roving->email,
+                'role' => 'roving',
+                'is_active' => true,
+                'model_ids' => [$this->purchaseOrder->model_id, $duramo->id],
             ])
-            ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertRedirect();
 
         $this->assertSame(
             [$this->purchaseOrder->model_id, $duramo->id],
@@ -162,15 +161,19 @@ class RovingModelAssignmentTest extends TestCase
         $roving->models()->attach($this->purchaseOrder->model_id);
         $duramo = ProductionModel::query()->where('name', 'DURAMO SL2 M')->firstOrFail();
 
-        $this->actingAs($admin);
+        $this->actingAs($admin)
+            ->get('/admin/rqc-inspections/create')
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use ($roving, $duramo) {
+                $page->component('Admin/Rqc/Create')
+                    ->where('rovings', function ($rovings) use ($roving, $duramo) {
+                        $row = collect($rovings)->firstWhere('id', $roving->id);
+                        $modelIds = collect($row['models'] ?? [])->pluck('id')->all();
 
-        $component = Livewire::test(CreateRqcInspection::class)
-            ->fillForm(['user_id' => $roving->id]);
-
-        $options = $component->instance()->getSchema('form')->getFlatFields()['model_id']->getOptions();
-
-        $this->assertArrayHasKey($this->purchaseOrder->model_id, $options);
-        $this->assertArrayNotHasKey($duramo->id, $options);
+                        return in_array($this->purchaseOrder->model_id, $modelIds, true)
+                            && ! in_array($duramo->id, $modelIds, true);
+                    });
+            });
     }
 
     /**

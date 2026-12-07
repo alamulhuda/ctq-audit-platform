@@ -188,7 +188,7 @@ class TqcImportController extends Controller
         $tqcImport->delete();
 
         return redirect()
-            ->route('admin-v2.tqc-imports.index')
+            ->route('admin.tqc-imports.index')
             ->with('success', "Riwayat unggah {$name} beserta pemeriksaan & kalender terkait telah dihapus.");
     }
 }
