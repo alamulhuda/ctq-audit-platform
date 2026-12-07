@@ -250,30 +250,43 @@ class CtqDocumentController extends Controller
     public function storeAttachment(StoreCtqDocumentAttachmentRequest $request, CtqDocumentPoint $point): RedirectResponse
     {
         $data = $request->validated();
-        $file = $request->file('file');
+        $uploadedFiles = $request->file('files');
+
+        if (! is_array($uploadedFiles) || $uploadedFiles === []) {
+            $single = $request->file('file');
+            $uploadedFiles = $single ? [$single] : [];
+        }
+
         $documentId = $point->ctq_document_id;
-
-        $path = $file->store("ctq-documents/{$documentId}", 'public');
-        $mime = $file->getMimeType() ?: $file->getClientMimeType();
-        $isImage = is_string($mime) && str_starts_with($mime, 'image/');
         $nextOrder = ((int) $point->attachments()->max('sort_order')) + 1;
+        $label = trim($data['label']);
+        $documentCode = filled($data['document_code'] ?? null) ? trim((string) $data['document_code']) : null;
+        $description = filled($data['description'] ?? null) ? trim((string) $data['description']) : null;
 
-        $point->attachments()->create([
-            'label' => trim($data['label']),
-            'document_code' => filled($data['document_code'] ?? null) ? trim((string) $data['document_code']) : null,
-            'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
-            'file_path' => $path,
-            'original_name' => $file->getClientOriginalName(),
-            'mime_type' => $mime,
-            'file_size' => (int) $file->getSize(),
-            'is_image' => $isImage,
-            'sort_order' => $nextOrder,
-            'uploaded_by' => $request->user()?->getKey(),
-        ]);
+        foreach ($uploadedFiles as $file) {
+            $path = $file->store("ctq-documents/{$documentId}", 'public');
+            $mime = $file->getMimeType() ?: $file->getClientMimeType();
+            $isImage = is_string($mime) && str_starts_with($mime, 'image/');
+
+            $point->attachments()->create([
+                'label' => $label,
+                'document_code' => $documentCode,
+                'description' => $description,
+                'file_path' => $path,
+                'original_name' => $file->getClientOriginalName(),
+                'mime_type' => $mime,
+                'file_size' => (int) $file->getSize(),
+                'is_image' => $isImage,
+                'sort_order' => $nextOrder++,
+                'uploaded_by' => $request->user()?->getKey(),
+            ]);
+        }
 
         $point->document?->update(['updated_by' => $request->user()?->getKey()]);
 
-        return back()->with('success', 'Evidence berhasil diunggah.');
+        $count = count($uploadedFiles);
+
+        return back()->with('success', $count > 1 ? "{$count} dokumen berhasil diunggah ke label \"{$label}\"." : 'Dokumen berhasil diunggah.');
     }
 
     public function updateAttachment(Request $request, CtqDocumentAttachment $attachment): RedirectResponse
@@ -292,7 +305,7 @@ class CtqDocumentController extends Controller
 
         $attachment->point?->document?->update(['updated_by' => $request->user()?->getKey()]);
 
-        return back()->with('success', 'Label evidence berhasil diperbarui.');
+        return back()->with('success', 'Label dokumen berhasil diperbarui.');
     }
 
     public function destroyAttachment(Request $request, CtqDocumentAttachment $attachment): RedirectResponse
@@ -305,6 +318,6 @@ class CtqDocumentController extends Controller
         $attachment->delete();
         $document?->update(['updated_by' => $request->user()?->getKey()]);
 
-        return back()->with('success', 'Evidence berhasil dihapus.');
+        return back()->with('success', 'Dokumen berhasil dihapus.');
     }
 }

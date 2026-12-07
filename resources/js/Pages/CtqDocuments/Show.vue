@@ -1,15 +1,16 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     CheckCircle2,
-    ChevronDown,
-    ChevronsUpDown,
+    ChevronLeft,
+    ChevronRight,
     Download,
     FileSpreadsheet,
     FileText,
     Image as ImageIcon,
+    MinusCircle,
     Paperclip,
     Pencil,
     Printer,
@@ -17,7 +18,6 @@ import {
     Search,
     X,
     XCircle,
-    MinusCircle,
 } from 'lucide-vue-next';
 import QrCodeModal from '@/Components/CtqDocument/QrCodeModal.vue';
 import UserProfileBadge from '@/Components/UserProfileBadge.vue';
@@ -29,31 +29,69 @@ const props = defineProps({
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
 
-const activeTab = ref('all');
+// Bawaan langsung masuk ke Point pertama (mode 1 point = 1 layar penuh).
+// User tetap bisa klik "All Assessments" untuk melihat semua point sekaligus.
+const activeTab = ref(props.document.points[0]?.id ?? 'all');
 const search = ref('');
-const collapsedMap = reactive({});
 
-const allCollapsed = computed(() => {
-    if (props.document.points.length === 0) return false;
-    return props.document.points.every((p) => Boolean(collapsedMap[p.id]));
-});
+const isSingleSlideMode = computed(() => activeTab.value !== 'all' && search.value.trim() === '');
 
-function toggleAll() {
-    const next = !allCollapsed.value;
-    for (const point of props.document.points) {
-        collapsedMap[point.id] = next;
+const activePointIndex = computed(() =>
+    props.document.points.findIndex((p) => p.id === activeTab.value),
+);
+
+function goPrevPoint() {
+    if (props.document.points.length === 0) return;
+    if (activeTab.value === 'all') {
+        activeTab.value = props.document.points[0].id;
+        return;
+    }
+    const idx = activePointIndex.value;
+    if (idx > 0) {
+        activeTab.value = props.document.points[idx - 1].id;
     }
 }
 
-function togglePoint(id) {
-    collapsedMap[id] = !collapsedMap[id];
+function goNextPoint() {
+    if (props.document.points.length === 0) return;
+    if (activeTab.value === 'all') {
+        activeTab.value = props.document.points[0].id;
+        return;
+    }
+    const idx = activePointIndex.value;
+    if (idx >= 0 && idx < props.document.points.length - 1) {
+        activeTab.value = props.document.points[idx + 1].id;
+    }
 }
+
+function handleKeydown(event) {
+    if (lightbox.value || qrModal.open) {
+        if (event.key === 'Escape') {
+            lightbox.value = null;
+            qrModal.open = false;
+        }
+        return;
+    }
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    if (event.key === 'ArrowRight') goNextPoint();
+    else if (event.key === 'ArrowLeft') goPrevPoint();
+}
+
+onMounted(() => {
+    window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', handleKeydown);
+});
 
 const filteredPoints = computed(() => {
     const q = search.value.trim().toLowerCase();
 
     return props.document.points.filter((point) => {
-        if (activeTab.value !== 'all' && activeTab.value !== point.id) {
+        if (!q && activeTab.value !== 'all' && activeTab.value !== point.id) {
             return false;
         }
         if (!q) return true;
@@ -75,12 +113,33 @@ const filteredPoints = computed(() => {
     });
 });
 
-function imageAttachments(point) {
-    return point.attachments.filter((a) => a.is_image);
+function groupAttachments(point) {
+    const map = new Map();
+    for (const att of point.attachments) {
+        const key = (att.label || '').trim().toLowerCase();
+        if (!map.has(key)) {
+            map.set(key, {
+                key,
+                label: att.label,
+                document_code: att.document_code || null,
+                description: att.description || null,
+                images: [],
+                files: [],
+            });
+        }
+        const group = map.get(key);
+        if (!group.document_code && att.document_code) group.document_code = att.document_code;
+        if (!group.description && att.description) group.description = att.description;
+        if (att.is_image) group.images.push(att);
+        else group.files.push(att);
+    }
+    return Array.from(map.values());
 }
 
-function fileAttachments(point) {
-    return point.attachments.filter((a) => !a.is_image);
+function groupGridColsClass(count) {
+    if (count <= 1) return 'grid-cols-1';
+    if (count === 2) return 'grid-cols-1 lg:grid-cols-2';
+    return 'grid-cols-1 lg:grid-cols-3';
 }
 
 function resultBadge(result) {
@@ -147,7 +206,7 @@ function openFileQr(att) {
     qrModal.open = true;
 }
 
-// Lightbox untuk gambar bukti
+// Lightbox untuk gambar
 const lightbox = ref(null);
 
 function exportPdf() {
@@ -158,10 +217,13 @@ function exportPdf() {
 <template>
     <Head :title="`CTQ Document — ${document.model_name}`" />
 
-    <div class="ctq-doc-shell flex min-h-screen flex-col bg-[#f4f7fb] text-slate-900">
+    <div
+        class="ctq-doc-shell flex flex-col bg-[#f4f7fb] text-slate-900"
+        :class="isSingleSlideMode ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen'"
+    >
         <!-- Top Brand Bar -->
-        <header class="border-b border-slate-200 bg-white print:border-b-2">
-            <div class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <header class="flex-none border-b border-slate-200 bg-white print:border-b-2">
+            <div class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
                 <div class="flex items-center gap-3">
                     <Link
                         href="/ctq-documents"
@@ -170,7 +232,7 @@ function exportPdf() {
                     >
                         <ArrowLeft class="size-4" />
                     </Link>
-                    <div class="flex size-9 items-center justify-center rounded-lg bg-[#0d1f33] text-xs font-extrabold tracking-tight text-white">
+                    <div class="flex size-8 items-center justify-center rounded-lg bg-[#0d1f33] text-xs font-extrabold tracking-tight text-white">
                         PWI
                     </div>
                     <div class="text-sm font-extrabold tracking-wide text-[#0d1f33] sm:text-base">
@@ -182,7 +244,7 @@ function exportPdf() {
                     <Link
                         v-if="user?.can_manage_documents"
                         :href="`/admin/ctq-documents/${document.id}/edit`"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
                     >
                         <Pencil class="size-3.5" />
                         <span>Edit di Admin</span>
@@ -190,7 +252,7 @@ function exportPdf() {
 
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
                         @click="exportPdf"
                     >
                         <Printer class="size-3.5 text-rose-600" />
@@ -199,7 +261,7 @@ function exportPdf() {
 
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#0d1f33] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#173657]"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#0d1f33] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#173657]"
                         @click="openGlobalQr"
                     >
                         <QrCode class="size-3.5" />
@@ -212,8 +274,8 @@ function exportPdf() {
         </header>
 
         <!-- Context Banner (Dark Navy) -->
-        <section class="bg-[#0d1f33] text-white">
-            <div class="flex w-full flex-wrap items-center gap-x-8 gap-y-2.5 px-4 py-3.5 sm:px-6">
+        <section class="flex-none bg-[#0d1f33] text-white">
+            <div class="flex w-full flex-wrap items-center gap-x-8 gap-y-1.5 px-4 py-2.5 sm:px-6">
                 <div class="flex items-center gap-2">
                     <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-300/80">
                         ARTICLE / MODEL
@@ -248,64 +310,89 @@ function exportPdf() {
         </section>
 
         <!-- Filter & Point Navigation Bar -->
-        <section class="border-b border-slate-200 bg-white print:hidden">
-            <div class="flex w-full flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
-                    <button
-                        type="button"
-                        class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                        :class="
-                            activeTab === 'all'
-                                ? 'bg-[#102a43] text-white shadow-xs'
-                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
-                        "
-                        @click="activeTab = 'all'"
-                    >
-                        All Assessments
-                    </button>
+        <section class="flex-none border-b border-slate-200 bg-white print:hidden">
+            <div class="flex w-full flex-col gap-2 px-4 py-2 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
                     <button
                         v-for="point in document.points"
                         :key="point.id"
                         type="button"
-                        class="max-w-[220px] shrink-0 truncate rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                        class="max-w-[230px] shrink-0 truncate rounded-lg px-3 py-1.5 text-xs font-semibold transition"
                         :class="
-                            activeTab === point.id
+                            activeTab === point.id && !search
                                 ? 'bg-[#102a43] text-white shadow-xs'
                                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                         "
-                        @click="activeTab = point.id"
+                        @click="
+                            search = '';
+                            activeTab = point.id;
+                        "
                     >
                         Point {{ point.point_number }}: {{ point.title }}
+                    </button>
+
+                    <button
+                        type="button"
+                        class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                        :class="
+                            activeTab === 'all' && !search
+                                ? 'bg-[#102a43] text-white shadow-xs'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
+                        "
+                        @click="
+                            search = '';
+                            activeTab = 'all';
+                        "
+                    >
+                        All Assessments
                     </button>
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <div class="relative flex-1 sm:w-64">
+                    <div class="relative flex-1 sm:w-56">
                         <Search class="pointer-events-none absolute left-2.5 top-2 size-3.5 text-slate-400" />
                         <input
                             v-model="search"
                             type="text"
-                            placeholder="Search checklist or evidence..."
+                            placeholder="Search checklist or document..."
                             class="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#164b77] focus:bg-white focus:outline-none"
                         />
                     </div>
-                    <button
-                        type="button"
-                        class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                        @click="toggleAll"
-                    >
-                        <ChevronsUpDown class="size-3.5" />
-                        <span>{{ allCollapsed ? 'Expand All' : 'Toggle All' }}</span>
-                    </button>
+
+                    <div v-if="document.points.length > 1" class="flex shrink-0 items-center gap-1">
+                        <button
+                            type="button"
+                            :disabled="activePointIndex <= 0"
+                            class="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            title="Point sebelumnya (←)"
+                            @click="goPrevPoint"
+                        >
+                            <ChevronLeft class="size-3.5" />
+                            <span>Prev</span>
+                        </button>
+                        <button
+                            type="button"
+                            :disabled="activeTab !== 'all' && activePointIndex >= document.points.length - 1"
+                            class="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            title="Point berikutnya (→)"
+                            @click="goNextPoint"
+                        >
+                            <span>Next</span>
+                            <ChevronRight class="size-3.5" />
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>
 
         <!-- Assessment Points Content -->
-        <main class="w-full flex-1 space-y-5 px-4 py-6 sm:px-6">
+        <main
+            class="w-full flex-1 px-4 py-3 sm:px-6"
+            :class="isSingleSlideMode ? 'flex min-h-0 flex-col lg:overflow-hidden' : 'space-y-5 py-5'"
+        >
             <div
                 v-if="filteredPoints.length === 0"
-                class="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500"
+                class="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500"
             >
                 Tidak ada Assessment Point yang cocok dengan filter pencarian.
             </div>
@@ -313,61 +400,56 @@ function exportPdf() {
             <article
                 v-for="point in filteredPoints"
                 :key="point.id"
-                class="ctq-point-card overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/90"
+                class="ctq-point-card flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/90"
+                :class="isSingleSlideMode ? 'min-h-0 flex-1' : ''"
             >
                 <!-- Point Header (Navy) -->
-                <div
-                    class="flex cursor-pointer flex-wrap items-start justify-between gap-4 bg-[#164b77] px-5 py-4 text-white"
-                    @click="togglePoint(point.id)"
-                >
-                    <div class="flex min-w-0 flex-1 items-start gap-3.5">
-                        <div class="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl bg-white text-[#164b77] shadow-sm">
-                            <span class="text-[9px] font-bold uppercase leading-none opacity-75">NO</span>
+                <div class="flex flex-none flex-wrap items-start justify-between gap-4 bg-[#164b77] px-5 py-3 text-white">
+                    <div class="flex min-w-0 flex-1 items-start gap-3">
+                        <div class="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-white text-[#164b77] shadow-sm">
+                            <span class="text-[8px] font-bold uppercase leading-none opacity-75">NO</span>
                             <span class="text-base font-extrabold leading-tight tabular-nums">
                                 {{ String(point.point_number).padStart(2, '0') }}
                             </span>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <h2 class="text-base font-bold leading-snug text-white">
+                            <h2 class="text-sm font-bold leading-snug text-white sm:text-base">
                                 Assessment Point {{ point.point_number }}: {{ point.title }}
                             </h2>
                             <p
                                 v-if="point.criteria"
-                                class="mt-1 whitespace-pre-line text-xs leading-relaxed text-sky-100/90"
+                                class="mt-0.5 whitespace-pre-line text-xs leading-snug text-sky-100/90"
                             >
                                 {{ point.criteria }}
                             </p>
                         </div>
                     </div>
 
-                    <div class="flex shrink-0 items-center gap-3">
-                        <div class="text-right">
-                            <div class="text-[9px] font-semibold uppercase tracking-wider text-sky-200/80">
-                                ASSESSMENT RESULT
-                            </div>
-                            <div
-                                class="mt-1 inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold shadow-xs"
-                                :class="resultBadge(point.result).cls"
-                            >
-                                <component :is="resultBadge(point.result).icon" class="size-3.5" />
-                                <span>{{ resultBadge(point.result).label }}</span>
-                            </div>
+                    <div class="shrink-0 text-right">
+                        <div class="text-[9px] font-semibold uppercase tracking-wider text-sky-200/80">
+                            ASSESSMENT RESULT
                         </div>
-                        <ChevronDown
-                            class="size-4 text-sky-200 transition-transform print:hidden"
-                            :class="collapsedMap[point.id] ? '-rotate-90' : ''"
-                        />
+                        <div
+                            class="mt-0.5 inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold shadow-xs"
+                            :class="resultBadge(point.result).cls"
+                        >
+                            <component :is="resultBadge(point.result).icon" class="size-3.5" />
+                            <span>{{ resultBadge(point.result).label }}</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Point Body -->
-                <div v-show="!collapsedMap[point.id]" class="space-y-6 p-5 sm:p-6">
+                <!-- Point Body (scales cleanly inside remaining viewport height) -->
+                <div
+                    class="flex flex-col gap-3 p-4"
+                    :class="isSingleSlideMode ? 'min-h-0 flex-1 overflow-hidden' : 'p-5 sm:p-6'"
+                >
                     <!-- Section Subheader -->
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#164b77]">
+                    <div class="flex flex-none flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#164b77]">
                             <span class="size-2 rounded-full bg-sky-500" />
                             <Paperclip class="size-3.5" />
-                            <span>EVIDENCE ATTACHMENTS &amp; VERIFICATION ARTIFACTS</span>
+                            <span>DOCUMENT ATTACHMENTS &amp; VERIFICATION ARTIFACTS</span>
                         </div>
                         <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
                             {{ point.attachments.length }} Attachment{{ point.attachments.length === 1 ? '' : 's' }} Recorded
@@ -376,138 +458,167 @@ function exportPdf() {
 
                     <div
                         v-if="point.attachments.length === 0"
-                        class="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-500"
+                        class="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center text-xs text-slate-500"
                     >
-                        Belum ada evidence yang diunggah untuk Assessment Point ini.
+                        Belum ada dokumen yang diunggah untuk Assessment Point ini.
                     </div>
 
-                    <!-- Visual Evidence / Screenshots -->
-                    <div v-if="imageAttachments(point).length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <!-- Grouped by Label (auto-fits viewport columns in single-slide mode) -->
+                    <div
+                        v-else
+                        class="grid gap-4"
+                        :class="[
+                            groupGridColsClass(groupAttachments(point).length),
+                            isSingleSlideMode ? 'min-h-0 flex-1' : '',
+                        ]"
+                    >
                         <div
-                            v-for="img in imageAttachments(point)"
-                            :key="img.id"
-                            class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50/50"
+                            v-for="group in groupAttachments(point)"
+                            :key="group.key"
+                            class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50/40"
+                            :class="isSingleSlideMode ? 'min-h-0' : ''"
                         >
-                            <div
-                                class="group relative flex aspect-[16/10] cursor-zoom-in items-center justify-center overflow-hidden bg-white p-2"
-                                @click="lightbox = img"
-                            >
-                                <img
-                                    :src="img.preview_url"
-                                    :alt="img.label"
-                                    class="max-h-full max-w-full object-contain transition duration-300 group-hover:scale-[1.02]"
-                                />
-                                <span
-                                    v-if="img.document_code"
-                                    class="absolute left-2.5 top-2.5 rounded bg-[#0d1f33]/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-white"
-                                >
-                                    {{ img.document_code }}
+                            <!-- Label Header -->
+                            <div class="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="rounded-md bg-[#0ea5e9]/10 px-2.5 py-0.5 text-xs font-bold text-[#0369a1]">
+                                            {{ group.label }}
+                                        </span>
+                                        <span
+                                            v-if="group.document_code"
+                                            class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
+                                        >
+                                            ID: {{ group.document_code }}
+                                        </span>
+                                    </div>
+                                    <p v-if="group.description" class="mt-0.5 truncate text-[11px] text-slate-500">
+                                        {{ group.description }}
+                                    </p>
+                                </div>
+                                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
+                                    {{ group.images.length + group.files.length }} File
                                 </span>
                             </div>
 
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-3">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                                        <ImageIcon class="size-3.5 shrink-0 text-sky-600" />
-                                        <span class="truncate">{{ img.label }}</span>
-                                    </div>
-                                    <p v-if="img.description" class="mt-0.5 text-[11px] text-slate-500">
-                                        {{ img.description }}
-                                    </p>
-                                    <div class="mt-0.5 text-[10px] text-slate-400">
-                                        {{ img.original_name }} &middot; {{ img.human_size }}
-                                    </div>
-                                </div>
-
-                                <div class="flex shrink-0 items-center gap-1.5 print:hidden">
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#164b77] transition hover:bg-sky-100"
-                                        @click="openFileQr(img)"
-                                    >
-                                        <QrCode class="size-3.5" />
-                                        <span>Download via QR</span>
-                                    </button>
-                                    <a
-                                        :href="img.download_url"
-                                        target="_blank"
-                                        rel="noopener"
-                                        class="inline-flex items-center gap-1 rounded-lg bg-[#0d1f33] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#193d60]"
-                                    >
-                                        <Download class="size-3" />
-                                        <span>Direct</span>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Supporting Documents (PDF, XLSX, DOCX, etc.) -->
-                    <div v-if="fileAttachments(point).length > 0" class="space-y-3">
-                        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                            <FileText class="size-3.5 text-amber-500" />
-                            <span>SUPPORTING REGULATORY STANDARDS &amp; MATRIX DOCUMENTS</span>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                            <!-- Group Content -->
                             <div
-                                v-for="docFile in fileAttachments(point)"
-                                :key="docFile.id"
-                                class="flex flex-col justify-between rounded-xl border bg-white p-4 shadow-2xs transition"
-                                :class="extAccentClass(docFile.extension)"
+                                class="flex flex-col gap-2.5 p-3"
+                                :class="isSingleSlideMode ? 'min-h-0 flex-1 overflow-hidden' : ''"
                             >
-                                <div>
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span
-                                            v-if="docFile.document_code"
-                                            class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
+                                <!-- Images in this Label (auto-scales to available height without clipping footer) -->
+                                <div
+                                    v-if="group.images.length > 0"
+                                    class="grid gap-2.5"
+                                    :class="[
+                                        group.images.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1',
+                                        isSingleSlideMode ? 'min-h-0 flex-1 auto-rows-fr' : '',
+                                    ]"
+                                >
+                                    <div
+                                        v-for="img in group.images"
+                                        :key="img.id"
+                                        class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white"
+                                        :class="isSingleSlideMode ? 'h-full min-h-0' : ''"
+                                    >
+                                        <div
+                                            class="group relative flex cursor-zoom-in items-center justify-center overflow-hidden bg-slate-50 p-1.5"
+                                            :class="isSingleSlideMode ? 'min-h-0 flex-1' : 'aspect-[16/10]'"
+                                            @click="lightbox = img"
                                         >
-                                            ID NUMBER: {{ docFile.document_code }}
-                                        </span>
-                                        <span
-                                            v-else
-                                            class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"
-                                        >
-                                            <FileSpreadsheet
-                                                v-if="['XLSX', 'XLS', 'CSV'].includes(docFile.extension)"
-                                                class="size-3 text-emerald-600"
+                                            <img
+                                                :src="img.preview_url"
+                                                :alt="img.original_name"
+                                                class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
                                             />
-                                            <FileText v-else class="size-3 text-slate-500" />
-                                            DOCUMENT FILE
-                                        </span>
+                                        </div>
 
-                                        <span class="font-mono text-[11px] font-bold" :class="extPillClass(docFile.extension)">
-                                            {{ docFile.extension }} &middot; {{ docFile.human_size }}
-                                        </span>
-                                    </div>
+                                        <div class="flex flex-none items-center justify-between gap-2 border-t border-slate-200 bg-white px-2.5 py-1.5">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex items-center gap-1 text-[11px] font-semibold text-slate-800">
+                                                    <ImageIcon class="size-3 shrink-0 text-sky-600" />
+                                                    <span class="truncate">{{ img.original_name }}</span>
+                                                </div>
+                                                <div class="text-[10px] leading-tight text-slate-400">
+                                                    {{ img.extension }} &middot; {{ img.human_size }}
+                                                </div>
+                                            </div>
 
-                                    <h3 class="mt-2.5 text-sm font-bold text-slate-900">{{ docFile.label }}</h3>
-                                    <p v-if="docFile.description" class="mt-0.5 text-xs text-slate-500">
-                                        {{ docFile.description }}
-                                    </p>
-                                    <div class="mt-1.5 truncate font-mono text-[11px] text-slate-400">
-                                        {{ docFile.original_name }}
+                                            <div class="flex shrink-0 items-center gap-1 print:hidden">
+                                                <button
+                                                    type="button"
+                                                    class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-semibold text-[#164b77] transition hover:bg-sky-100"
+                                                    @click="openFileQr(img)"
+                                                >
+                                                    <QrCode class="size-3" />
+                                                    <span>QR</span>
+                                                </button>
+                                                <a
+                                                    :href="img.download_url"
+                                                    target="_blank"
+                                                    rel="noopener"
+                                                    class="inline-flex items-center gap-1 rounded-md bg-[#0d1f33] px-2 py-1 text-[10px] font-semibold text-white transition hover:bg-[#193d60]"
+                                                >
+                                                    <Download class="size-3" />
+                                                    <span>Direct</span>
+                                                </a>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div class="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3 print:hidden">
-                                    <a
-                                        :href="docFile.download_url"
-                                        target="_blank"
-                                        rel="noopener"
-                                        class="inline-flex items-center gap-1 rounded-lg bg-[#0d1f33] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#193d60]"
+                                <!-- Document Files in this Label -->
+                                <div
+                                    v-if="group.files.length > 0"
+                                    class="grid flex-none gap-2.5"
+                                    :class="group.files.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'"
+                                >
+                                    <div
+                                        v-for="docFile in group.files"
+                                        :key="docFile.id"
+                                        class="flex flex-col justify-between rounded-xl border bg-white p-3 shadow-2xs transition"
+                                        :class="extAccentClass(docFile.extension)"
                                     >
-                                        <Download class="size-3" />
-                                        <span>Direct</span>
-                                    </a>
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-semibold text-[#164b77] transition hover:bg-sky-100"
-                                        @click="openFileQr(docFile)"
-                                    >
-                                        <QrCode class="size-3.5" />
-                                        <span>Scan QR</span>
-                                    </button>
+                                        <div>
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                                                    <FileSpreadsheet
+                                                        v-if="['XLSX', 'XLS', 'CSV'].includes(docFile.extension)"
+                                                        class="size-3.5 text-emerald-600"
+                                                    />
+                                                    <FileText v-else class="size-3.5 text-rose-500" />
+                                                    {{ docFile.extension }}
+                                                </span>
+                                                <span class="font-mono text-[10px] font-bold" :class="extPillClass(docFile.extension)">
+                                                    {{ docFile.human_size }}
+                                                </span>
+                                            </div>
+
+                                            <div class="mt-1.5 break-words font-mono text-xs font-semibold text-slate-900">
+                                                {{ docFile.original_name }}
+                                            </div>
+                                        </div>
+
+                                        <div class="mt-2.5 flex items-center justify-end gap-1.5 border-t border-slate-100 pt-2 print:hidden">
+                                            <a
+                                                :href="docFile.download_url"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="inline-flex items-center gap-1 rounded-md bg-[#0d1f33] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#193d60]"
+                                            >
+                                                <Download class="size-3" />
+                                                <span>Direct</span>
+                                            </a>
+                                            <button
+                                                type="button"
+                                                class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-[#164b77] transition hover:bg-sky-100"
+                                                @click="openFileQr(docFile)"
+                                            >
+                                                <QrCode class="size-3" />
+                                                <span>Scan QR</span>
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -517,14 +628,14 @@ function exportPdf() {
         </main>
 
         <!-- Footer (Dark Navy) -->
-        <footer class="mt-auto bg-[#0d1f33] text-slate-300">
-            <div class="flex w-full flex-wrap items-center justify-between gap-4 px-4 py-4 text-xs sm:px-6">
+        <footer class="flex-none bg-[#0d1f33] text-slate-300">
+            <div class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs sm:px-6">
                 <div class="flex items-center gap-2.5">
-                    <div class="flex size-7 items-center justify-center rounded bg-white text-[11px] font-extrabold text-[#0d1f33]">
+                    <div class="flex size-6 items-center justify-center rounded bg-white text-[10px] font-extrabold text-[#0d1f33]">
                         P
                     </div>
                     <div class="leading-tight">
-                        <div class="font-bold text-white">PT. PARKLAND WORLD INDONESIA</div>
+                        <div class="text-xs font-bold text-white">PT. PARKLAND WORLD INDONESIA</div>
                         <div class="text-[10px] text-slate-400">Quality Management System Division &middot; Footwear Commercialization</div>
                     </div>
                 </div>
@@ -608,6 +719,8 @@ function exportPdf() {
 <style scoped>
 @media print {
     .ctq-doc-shell {
+        height: auto !important;
+        overflow: visible !important;
         background: #ffffff !important;
     }
     .ctq-point-card {

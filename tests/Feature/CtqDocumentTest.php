@@ -77,6 +77,21 @@ class CtqDocumentTest extends TestCase
         $this->assertFalse($attachment->is_image);
         Storage::disk('public')->assertExists($attachment->file_path);
 
+        // Bisa upload beberapa dokumen sekaligus dalam 1 label
+        $file1 = UploadedFile::fake()->create('CS1-SUMMARY.xlsx', 80, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $file2 = UploadedFile::fake()->create('CS3-SUMMARY.xlsx', 90, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->actingAs($docManager)
+            ->post("/admin/ctq-document-points/{$point->id}/attachments", [
+                'label' => 'Summary CS1 & CS3 Meeting',
+                'files' => [$file1, $file2],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(
+            2,
+            $point->attachments()->where('label', 'Summary CS1 & CS3 Meeting')->count()
+        );
+
         // Bisa buka portal CTQ Document & Dashboard CTQ (read-only)
         $this->actingAs($docManager)
             ->get("/ctq-documents/{$model->id}")

@@ -121,7 +121,7 @@ class PublicCtqDocumentController extends Controller
         }
 
         if ($added === 0) {
-            $zip->addFromString('README.txt', 'Belum ada file evidence yang diunggah pada CTQ Document ini.');
+            $zip->addFromString('README.txt', 'Belum ada dokumen yang diunggah pada CTQ Document ini.');
         }
 
         $zip->close();

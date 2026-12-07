@@ -115,7 +115,7 @@ const deleting = ref(false);
 
 function rowMenuItems() {
     return [
-        { key: 'edit', label: 'Kelola Point & Evidence', icon: Pencil },
+        { key: 'edit', label: 'Kelola Point & Dokumen', icon: Pencil },
         { key: 'portal', label: 'Lihat di Portal', icon: ExternalLink },
         { separator: true },
         { key: 'delete', label: 'Hapus CTQ Document', icon: Trash2, destructive: true },

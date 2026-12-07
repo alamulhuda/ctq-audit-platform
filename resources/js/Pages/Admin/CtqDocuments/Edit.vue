@@ -13,6 +13,7 @@ import {
     Save,
     Trash2,
     Upload,
+    X,
 } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import PageHeader from '@/Components/Admin/PageHeader.vue';
@@ -110,7 +111,7 @@ function submitPoint() {
     }
 }
 
-// Attachment Upload Sheet
+// Attachment Upload Sheet (supports multiple files under 1 label)
 const uploadSheetOpen = ref(false);
 const uploadTargetPoint = ref(null);
 const fileInputRef = ref(null);
@@ -118,24 +119,33 @@ const uploadForm = useForm({
     label: '',
     document_code: '',
     description: '',
-    file: null,
+    files: [],
 });
 
-function openUploadAttachment(point) {
+function openUploadAttachment(point, preset = null) {
     uploadTargetPoint.value = point;
     uploadForm.reset();
     uploadForm.clearErrors();
-    uploadForm.file = null;
+    uploadForm.label = preset?.label ?? '';
+    uploadForm.document_code = preset?.document_code ?? '';
+    uploadForm.description = preset?.description ?? '';
+    uploadForm.files = [];
     if (fileInputRef.value) fileInputRef.value.value = '';
     uploadSheetOpen.value = true;
 }
 
 function onFileChange(event) {
-    const file = event.target?.files?.[0] ?? null;
-    uploadForm.file = file;
-    if (file && !uploadForm.label) {
-        uploadForm.label = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+    const picked = Array.from(event.target?.files ?? []);
+    if (picked.length === 0) return;
+    uploadForm.files = [...uploadForm.files, ...picked];
+    if (!uploadForm.label && picked[0]) {
+        uploadForm.label = picked[0].name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
     }
+    if (fileInputRef.value) fileInputRef.value.value = '';
+}
+
+function removePickedFile(index) {
+    uploadForm.files = uploadForm.files.filter((_, i) => i !== index);
 }
 
 function submitAttachment() {
@@ -146,9 +156,37 @@ function submitAttachment() {
         onSuccess: () => {
             uploadSheetOpen.value = false;
             uploadForm.reset();
-            uploadForm.file = null;
+            uploadForm.files = [];
         },
     });
+}
+
+function groupAttachmentsByLabel(attachments) {
+    const map = new Map();
+    for (const att of attachments) {
+        const key = (att.label || '').trim().toLowerCase();
+        if (!map.has(key)) {
+            map.set(key, {
+                key,
+                label: att.label,
+                document_code: att.document_code || '',
+                description: att.description || '',
+                items: [],
+            });
+        }
+        const group = map.get(key);
+        if (!group.document_code && att.document_code) group.document_code = att.document_code;
+        if (!group.description && att.description) group.description = att.description;
+        group.items.push(att);
+    }
+    return Array.from(map.values());
+}
+
+function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(2)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${bytes} B`;
 }
 
 // Edit Attachment Label Sheet
@@ -192,7 +230,7 @@ function askDeletePoint(point) {
     deleteDialog.value = {
         open: true,
         title: `Hapus Point ${point.point_number}?`,
-        description: `Point "${point.title}" beserta seluruh file evidence di dalamnya akan dihapus permanen.`,
+        description: `Point "${point.title}" beserta seluruh dokumen di dalamnya akan dihapus permanen.`,
         url: `/admin/ctq-document-points/${point.id}`,
     };
 }
@@ -200,7 +238,7 @@ function askDeletePoint(point) {
 function askDeleteAttachment(att) {
     deleteDialog.value = {
         open: true,
-        title: 'Hapus Evidence?',
+        title: 'Hapus Dokumen?',
         description: `File "${att.label}" (${att.original_name}) akan dihapus permanen dari penyimpanan.`,
         url: `/admin/ctq-document-attachments/${att.id}`,
     };
@@ -231,7 +269,7 @@ function resultBadgeClass(result) {
     <AdminLayout :title="`CTQ Document — ${document.model_name}`">
         <PageHeader
             :title="document.model_name"
-            description="Atur metadata audit, Assessment Point, Result, serta unggah gambar & file evidence berlabel."
+            description="Atur metadata audit, Assessment Point, Result, serta unggah gambar & file dokumen berlabel."
         >
             <template #actions>
                 <Button :as="Link" href="/admin/ctq-documents" variant="outline" size="sm">
@@ -241,10 +279,6 @@ function resultBadgeClass(result) {
                 <Button as="a" :href="document.portal_url" target="_blank" rel="noopener" variant="outline" size="sm">
                     <ExternalLink class="size-4" />
                     Lihat Tampilan Portal
-                </Button>
-                <Button size="sm" @click="openCreatePoint">
-                    <Plus class="size-4" />
-                    Tambah Point
                 </Button>
             </template>
         </PageHeader>
@@ -300,7 +334,7 @@ function resultBadgeClass(result) {
                 <h2 class="text-base font-semibold text-foreground">
                     Daftar Assessment Point ({{ document.points.length }})
                 </h2>
-                <Button size="sm" variant="outline" @click="openCreatePoint">
+                <Button size="sm" @click="openCreatePoint">
                     <Plus class="size-4" />
                     Tambah Assessment Point
                 </Button>
@@ -309,14 +343,8 @@ function resultBadgeClass(result) {
             <Card v-if="document.points.length === 0" class="p-10 text-center">
                 <p class="text-sm font-medium text-foreground">Belum ada Assessment Point untuk model ini.</p>
                 <p class="mt-1 text-xs text-muted-foreground">
-                    Klik tombol "Tambah Point" untuk menambahkan Point 1, Result, dan mengunggah evidence.
+                    Klik tombol "Tambah Assessment Point" untuk menambahkan Point 1, Result, dan mengunggah dokumen.
                 </p>
-                <div class="mt-4">
-                    <Button size="sm" @click="openCreatePoint">
-                        <Plus class="size-4" />
-                        Tambah Point Pertama
-                    </Button>
-                </div>
             </Card>
 
             <Card v-for="point in document.points" :key="point.id" class="overflow-hidden">
@@ -345,7 +373,7 @@ function resultBadgeClass(result) {
                     <div class="flex shrink-0 items-center gap-1.5">
                         <Button size="sm" variant="outline" @click="openUploadAttachment(point)">
                             <Upload class="size-3.5" />
-                            Upload Evidence
+                            Upload Document
                         </Button>
                         <Button size="icon" variant="ghost" title="Edit Point" @click="openEditPoint(point)">
                             <Pencil class="size-4" />
@@ -362,87 +390,109 @@ function resultBadgeClass(result) {
                     </div>
                 </div>
 
-                <!-- Attachments List -->
+                <!-- Attachments List (grouped by Label) -->
                 <div class="p-5">
                     <div v-if="point.attachments.length === 0" class="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-                        Belum ada gambar atau file evidence pada Point ini. Klik <strong>Upload Evidence</strong> untuk menambahkan.
+                        Belum ada dokumen pada Point ini. Klik <strong>Upload Document</strong> untuk menambahkan.
                     </div>
 
-                    <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    <div v-else class="space-y-4">
                         <div
-                            v-for="att in point.attachments"
-                            :key="att.id"
-                            class="flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card"
+                            v-for="group in groupAttachmentsByLabel(point.attachments)"
+                            :key="group.key"
+                            class="overflow-hidden rounded-xl border border-border bg-muted/15"
                         >
-                            <div>
-                                <div
-                                    v-if="att.is_image && att.preview_url"
-                                    class="relative aspect-[16/9] overflow-hidden border-b border-border bg-muted/40"
-                                >
-                                    <img
-                                        :src="att.preview_url"
-                                        :alt="att.label"
-                                        class="h-full w-full object-cover"
-                                    />
-                                    <span class="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                        {{ att.extension }} &middot; {{ att.human_size }}
-                                    </span>
-                                </div>
-
-                                <div class="p-3.5">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                                            <ImageIcon v-if="att.is_image" class="size-3.5 text-sky-600" />
-                                            <FileText v-else class="size-3.5 text-emerald-600" />
-                                            <span v-if="att.document_code" class="font-mono text-foreground">
-                                                {{ att.document_code }}
-                                            </span>
-                                            <span v-else>{{ att.is_image ? 'Gambar Bukti' : 'Dokumen Lampiran' }}</span>
-                                        </div>
-                                        <Badge v-if="!att.is_image" variant="secondary" class="text-[10px]">
-                                            {{ att.extension }} &middot; {{ att.human_size }}
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/35 px-4 py-2.5">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-semibold text-foreground">{{ group.label }}</span>
+                                        <Badge variant="secondary" class="text-[10px] tabular-nums">
+                                            {{ group.items.length }} File
                                         </Badge>
+                                        <span v-if="group.document_code" class="rounded bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground ring-1 ring-border">
+                                            {{ group.document_code }}
+                                        </span>
                                     </div>
-
-                                    <div class="mt-1.5 text-sm font-semibold text-foreground">{{ att.label }}</div>
-                                    <p v-if="att.description" class="mt-0.5 text-xs text-muted-foreground">
-                                        {{ att.description }}
+                                    <p v-if="group.description" class="mt-0.5 text-xs text-muted-foreground">
+                                        {{ group.description }}
                                     </p>
-                                    <div class="mt-1.5 truncate font-mono text-[11px] text-muted-foreground">
-                                        {{ att.original_name }}
-                                    </div>
                                 </div>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    @click="openUploadAttachment(point, group)"
+                                >
+                                    <Plus class="size-3.5" />
+                                    Tambah File
+                                </Button>
                             </div>
 
-                            <div class="flex items-center justify-between gap-1 border-t border-border bg-muted/20 px-3 py-2">
-                                <a
-                                    :href="att.download_url"
-                                    target="_blank"
-                                    rel="noopener"
-                                    class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                            <div class="grid grid-cols-1 gap-3 p-3.5 md:grid-cols-2 lg:grid-cols-3">
+                                <div
+                                    v-for="att in group.items"
+                                    :key="att.id"
+                                    class="flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card"
                                 >
-                                    <Download class="size-3.5" />
-                                    Unduh
-                                </a>
-                                <div class="flex items-center gap-1">
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        class="size-7"
-                                        title="Edit Label"
-                                        @click="openEditAttachment(att)"
-                                    >
-                                        <Pencil class="size-3.5" />
-                                    </Button>
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        class="size-7 text-destructive hover:text-destructive"
-                                        title="Hapus Evidence"
-                                        @click="askDeleteAttachment(att)"
-                                    >
-                                        <Trash2 class="size-3.5" />
-                                    </Button>
+                                    <div>
+                                        <div
+                                            v-if="att.is_image && att.preview_url"
+                                            class="relative aspect-[16/9] overflow-hidden border-b border-border bg-muted/40"
+                                        >
+                                            <img
+                                                :src="att.preview_url"
+                                                :alt="att.label"
+                                                class="h-full w-full object-cover"
+                                            />
+                                            <span class="absolute right-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                                {{ att.extension }} &middot; {{ att.human_size }}
+                                            </span>
+                                        </div>
+
+                                        <div class="p-3">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
+                                                    <ImageIcon v-if="att.is_image" class="size-3.5 shrink-0 text-sky-600" />
+                                                    <FileText v-else class="size-3.5 shrink-0 text-emerald-600" />
+                                                    <span class="truncate font-mono text-[11px]">{{ att.original_name }}</span>
+                                                </div>
+                                                <Badge v-if="!att.is_image" variant="secondary" class="shrink-0 text-[10px]">
+                                                    {{ att.extension }} &middot; {{ att.human_size }}
+                                                </Badge>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center justify-between gap-1 border-t border-border bg-muted/20 px-3 py-2">
+                                        <a
+                                            :href="att.download_url"
+                                            target="_blank"
+                                            rel="noopener"
+                                            class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                                        >
+                                            <Download class="size-3.5" />
+                                            Unduh
+                                        </a>
+                                        <div class="flex items-center gap-1">
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                class="size-7"
+                                                title="Edit Label"
+                                                @click="openEditAttachment(att)"
+                                            >
+                                                <Pencil class="size-3.5" />
+                                            </Button>
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                class="size-7 text-destructive hover:text-destructive"
+                                                title="Hapus Dokumen"
+                                                @click="askDeleteAttachment(att)"
+                                            >
+                                                <Trash2 class="size-3.5" />
+                                            </Button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -511,28 +561,72 @@ function resultBadgeClass(result) {
             </template>
         </Sheet>
 
-        <!-- Sheet Upload Evidence -->
+        <!-- Sheet Upload Document -->
         <Sheet
             v-model:open="uploadSheetOpen"
-            :title="uploadTargetPoint ? `Upload Evidence — Point ${uploadTargetPoint.point_number}` : 'Upload Evidence'"
-            description="Unggah gambar bukti (JPG/PNG/WebP) atau file dokumen (PDF/XLSX/DOCX/PPTX, maks. 20 MB)."
+            :title="uploadTargetPoint ? `Upload Document — Point ${uploadTargetPoint.point_number}` : 'Upload Document'"
+            description="Unggah gambar (JPG/PNG/WebP) atau file dokumen (PDF/XLSX/DOCX/PPTX, maks. 20 MB)."
         >
-            <form id="upload-evidence-form" class="space-y-4" @submit.prevent="submitAttachment">
+            <form id="upload-document-form" class="space-y-4" @submit.prevent="submitAttachment">
                 <div class="space-y-1.5">
-                    <Label for-id="ev-file" required>Pilih File</Label>
+                    <Label for-id="ev-file" required>Pilih File (bisa lebih dari satu)</Label>
                     <input
                         id="ev-file"
                         ref="fileInputRef"
                         type="file"
+                        multiple
                         accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.xlsx,.xls,.csv,.doc,.docx,.ppt,.pptx"
-                        class="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary"
+                        class="sr-only"
                         @change="onFileChange"
                     />
-                    <p v-if="uploadForm.errors.file" class="text-xs text-destructive">{{ uploadForm.errors.file }}</p>
+                    <div
+                        class="flex items-center justify-between gap-3 rounded-lg border border-dashed border-input bg-muted/20 px-3 py-2.5"
+                    >
+                        <div class="min-w-0 flex-1 text-xs text-muted-foreground">
+                            <span v-if="uploadForm.files.length === 0">Belum ada file dipilih</span>
+                            <span v-else class="font-medium text-foreground">
+                                {{ uploadForm.files.length }} file dipilih
+                            </span>
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            @click="fileInputRef?.click()"
+                        >
+                            <Upload class="size-3.5" />
+                            {{ uploadForm.files.length > 0 ? 'Tambah File Lagi' : 'Pilih File' }}
+                        </Button>
+                    </div>
+                    <p class="text-[11px] text-muted-foreground">
+                        Anda bisa memilih beberapa file sekaligus (mis. 2 file Excel atau gambar + PDF) dalam satu label yang sama.
+                    </p>
+                    <div v-if="uploadForm.files.length > 0" class="space-y-1.5 pt-1">
+                        <div
+                            v-for="(f, idx) in uploadForm.files"
+                            :key="`${f.name}-${idx}`"
+                            class="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-2.5 py-1.5 text-xs"
+                        >
+                            <div class="min-w-0 flex-1">
+                                <div class="truncate font-medium text-foreground">{{ f.name }}</div>
+                                <div class="text-[10px] text-muted-foreground">{{ formatBytes(f.size) }}</div>
+                            </div>
+                            <button
+                                type="button"
+                                class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                @click="removePickedFile(idx)"
+                            >
+                                <X class="size-3.5" />
+                            </button>
+                        </div>
+                    </div>
+                    <p v-if="uploadForm.errors.files || uploadForm.errors.file || uploadForm.errors['files.0']" class="text-xs text-destructive">
+                        {{ uploadForm.errors.files || uploadForm.errors.file || uploadForm.errors['files.0'] }}
+                    </p>
                 </div>
 
                 <div class="space-y-1.5">
-                    <Label for-id="ev-label" required>Label Dokumen / Evidence</Label>
+                    <Label for-id="ev-label" required>Label Dokumen</Label>
                     <Input
                         id="ev-label"
                         v-model="uploadForm.label"
@@ -565,21 +659,27 @@ function resultBadgeClass(result) {
                 <Button variant="outline" :disabled="uploadForm.processing" @click="uploadSheetOpen = false">
                     Batal
                 </Button>
-                <Button type="submit" form="upload-evidence-form" :disabled="uploadForm.processing || !uploadForm.file">
-                    {{ uploadForm.processing ? 'Mengunggah...' : 'Unggah Evidence' }}
+                <Button type="submit" form="upload-document-form" :disabled="uploadForm.processing || uploadForm.files.length === 0">
+                    {{
+                        uploadForm.processing
+                            ? 'Mengunggah...'
+                            : uploadForm.files.length > 1
+                              ? `Unggah ${uploadForm.files.length} Dokumen`
+                              : 'Unggah Dokumen'
+                    }}
                 </Button>
             </template>
         </Sheet>
 
-        <!-- Sheet Edit Label Evidence -->
+        <!-- Sheet Edit Label Dokumen -->
         <Sheet
             v-model:open="editAttSheetOpen"
-            title="Edit Label Evidence"
-            description="Perbarui label, nomor dokumen, atau deskripsi evidence."
+            title="Edit Label Dokumen"
+            description="Perbarui label, nomor dokumen, atau deskripsi dokumen."
         >
             <form id="edit-att-form" class="space-y-4" @submit.prevent="submitEditAttachment">
                 <div class="space-y-1.5">
-                    <Label for-id="edit-ev-label" required>Label Dokumen / Evidence</Label>
+                    <Label for-id="edit-ev-label" required>Label Dokumen</Label>
                     <Input id="edit-ev-label" v-model="editAttForm.label" />
                     <p v-if="editAttForm.errors.label" class="text-xs text-destructive">{{ editAttForm.errors.label }}</p>
                 </div>
