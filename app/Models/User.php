@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -27,6 +26,8 @@ class User extends Authenticatable
         'password',
         'role',
         'is_active',
+        'can_access_dashboard',
+        'can_access_documents',
     ];
 
     /**
@@ -51,6 +52,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'can_access_dashboard' => 'boolean',
+            'can_access_documents' => 'boolean',
         ];
     }
 
@@ -74,8 +77,13 @@ class User extends Authenticatable
         return $this->role === UserRole::Auditor;
     }
 
+    public function isDocumentManager(): bool
+    {
+        return $this->role === UserRole::Document;
+    }
+
     /**
-     * Model yang boleh diinput roving ini. Diatur admin di panel.
+     * Model yang ditugaskan ke pengguna ini (roving: input RQC; auditor: pembatasan model).
      */
     public function models(): BelongsToMany
     {
@@ -90,18 +98,83 @@ class User extends Authenticatable
         return $this->models()->whereKey($modelId)->exists();
     }
 
+    /**
+     * Daftar ID model yang dibatasi untuk auditor; null artinya boleh lihat semua model aktif.
+     *
+     * @return list<int>|null
+     */
+    public function restrictedModelIds(): ?array
+    {
+        if (! $this->isAuditor()) {
+            return null;
+        }
+
+        $ids = $this->relationLoaded('models')
+            ? $this->models->pluck('id')->map(fn ($id): int => (int) $id)->values()->all()
+            : $this->models()->pluck('models.id')->map(fn ($id): int => (int) $id)->values()->all();
+
+        return $ids === [] ? null : $ids;
+    }
+
+    public function canViewModel(int $modelId): bool
+    {
+        $restricted = $this->restrictedModelIds();
+
+        return $restricted === null || in_array($modelId, $restricted, true);
+    }
+
     public function canAccessDashboard(): bool
     {
-        return $this->is_active && $this->role->canAccessDashboard();
+        if (! $this->is_active) {
+            return false;
+        }
+
+        if ($this->isAdmin() || $this->isDocumentManager()) {
+            return true;
+        }
+
+        if ($this->isAuditor()) {
+            return (bool) ($this->can_access_dashboard ?? true);
+        }
+
+        return false;
+    }
+
+    public function canAccessDocuments(): bool
+    {
+        if (! $this->is_active) {
+            return false;
+        }
+
+        if ($this->isAdmin() || $this->isDocumentManager()) {
+            return true;
+        }
+
+        if ($this->isAuditor()) {
+            return (bool) ($this->can_access_documents ?? true);
+        }
+
+        return false;
+    }
+
+    public function canManageDocuments(): bool
+    {
+        return $this->is_active && $this->role->canManageDocuments();
     }
 
     /**
-     * Route tujuan setelah login, ditentukan oleh role.
-     *
-     * Ini satu-satunya tempat menentukan "rumah" tiap role.
+     * Route tujuan setelah login, ditentukan oleh role & izin modul auditor.
      */
     public function homeRouteName(): string
     {
+        if ($this->isAuditor()) {
+            if (! $this->canAccessDashboard() && $this->canAccessDocuments()) {
+                return 'ctq-documents.index';
+            }
+
+            return 'dashboard';
+        }
+
         return $this->role->homeRouteName();
     }
 }

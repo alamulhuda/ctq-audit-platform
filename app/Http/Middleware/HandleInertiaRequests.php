@@ -41,6 +41,9 @@ class HandleInertiaRequests extends Middleware
                         'email' => $request->user()->email,
                         'role' => $request->user()->role->value,
                         'is_admin' => $request->user()->isAdmin(),
+                        'can_access_dashboard' => $request->user()->canAccessDashboard(),
+                        'can_access_documents' => $request->user()->canAccessDocuments(),
+                        'can_manage_documents' => $request->user()->canManageDocuments(),
                     ]
                     : null,
             ],

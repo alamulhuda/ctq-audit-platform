@@ -7,6 +7,7 @@ enum UserRole: string
     case Roving = 'roving';
     case Admin = 'admin';
     case Auditor = 'auditor';
+    case Document = 'document';
 
     public function label(): string
     {
@@ -14,20 +15,36 @@ enum UserRole: string
             self::Roving => 'Roving',
             self::Admin => 'Admin',
             self::Auditor => 'Auditor',
+            self::Document => 'Document',
         };
     }
 
     /**
-     * Auditor hanya membaca dashboard. Roving tidak (dia hanya input RQC).
+     * Admin, auditor, dan document dapat membaca dashboard (untuk auditor bisa dibatasi per akun).
      */
     public function canAccessDashboard(): bool
     {
-        return $this === self::Admin || $this === self::Auditor;
+        return $this === self::Admin || $this === self::Auditor || $this === self::Document;
     }
 
     /**
-     * Panel Filament hanya untuk admin: setup, verifikasi, dan input RQC
-     * atas nama roving.
+     * Role yang boleh membuka portal CTQ Document (untuk auditor bisa dibatasi per akun).
+     */
+    public function canAccessDocuments(): bool
+    {
+        return $this === self::Admin || $this === self::Auditor || $this === self::Document;
+    }
+
+    /**
+     * Role yang boleh mengelola (CRUD/upload) CTQ Document di panel /admin.
+     */
+    public function canManageDocuments(): bool
+    {
+        return $this === self::Admin || $this === self::Document;
+    }
+
+    /**
+     * Panel admin penuh hanya untuk admin.
      */
     public function canAccessPanel(): bool
     {
@@ -35,17 +52,15 @@ enum UserRole: string
     }
 
     /**
-     * Route tujuan setelah login. Satu-satunya tempat menentukan "rumah"
-     * tiap role.
+     * Route tujuan bawaan setelah login.
      */
     public function homeRouteName(): string
     {
         return match ($this) {
             self::Roving => 'rqc.index',
-            self::Auditor => 'dashboard',
-            // Admin login lewat Vue `/login` mendarat di dashboard. Panel
-            // Filament dibuka lewat menu Admin.
+            self::Auditor => 'home',
             self::Admin => 'dashboard',
+            self::Document => 'admin.ctq-documents.index',
         };
     }
 }

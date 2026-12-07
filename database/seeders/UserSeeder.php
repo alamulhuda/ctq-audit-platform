@@ -54,6 +54,20 @@ class UserSeeder extends Seeder
                 'password' => 'auditor1234',
                 'role' => UserRole::Auditor,
                 'is_active' => true,
+                'can_access_dashboard' => true,
+                'can_access_documents' => true,
+                'email_verified_at' => now(),
+            ],
+        );
+
+        User::updateOrCreate(
+            ['nik' => '264171'],
+            [
+                'name' => 'Document Contoh',
+                'email' => 'document@user.com',
+                'password' => 'document1234',
+                'role' => UserRole::Document,
+                'is_active' => true,
                 'email_verified_at' => now(),
             ],
         );

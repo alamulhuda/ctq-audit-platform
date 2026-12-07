@@ -33,9 +33,11 @@ class DashboardController extends Controller
             ->pluck('last_inspected_date', 'model_id');
 
         $baseFilters = DashboardFilters::fromRequest($request);
+        $allowedModelIds = $request->user()?->restrictedModelIds();
 
         $models = ProductionModel::query()
             ->active()
+            ->when($allowedModelIds !== null, fn ($query) => $query->whereIn('id', $allowedModelIds))
             ->with(['processes' => fn ($query) => $query->active()->with('area:id,name')])
             ->orderBy('name')
             ->get()
@@ -76,9 +78,10 @@ class DashboardController extends Controller
     public function index(Request $request): Response
     {
         $filters = DashboardFilters::fromRequest($request);
-        $model = $this->rqc->resolveModel($filters);
+        $allowedModelIds = $request->user()?->restrictedModelIds();
+        $model = $this->resolveAuthorizedModel($filters, $allowedModelIds);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
-        $options = $this->rqc->filterOptions($dataFilters);
+        $options = $this->rqc->filterOptions($dataFilters, $allowedModelIds);
         $filters = $this->sanitizeCtqType($filters, $options);
         $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
         $rqcSummary = $model ? $this->rqc->summary($dataFilters) : null;
@@ -151,9 +154,10 @@ class DashboardController extends Controller
     public function defectCtq(Request $request): Response
     {
         $filters = DashboardFilters::fromRequest($request);
-        $model = $this->rqc->resolveModel($filters);
+        $allowedModelIds = $request->user()?->restrictedModelIds();
+        $model = $this->resolveAuthorizedModel($filters, $allowedModelIds);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
-        $options = $this->rqc->filterOptions($dataFilters);
+        $options = $this->rqc->filterOptions($dataFilters, $allowedModelIds);
 
         $groups = $model
             ? UspGroup::query()
@@ -220,8 +224,9 @@ class DashboardController extends Controller
     public function ctqType(Request $request, int $ctqType): Response
     {
         $filters = DashboardFilters::fromRequest($request);
-        $model = $this->rqc->resolveModel($filters);
-        $options = $this->rqc->filterOptions($model ? $filters->withModel($model['id']) : $filters);
+        $allowedModelIds = $request->user()?->restrictedModelIds();
+        $model = $this->resolveAuthorizedModel($filters, $allowedModelIds);
+        $options = $this->rqc->filterOptions($model ? $filters->withModel($model['id']) : $filters, $allowedModelIds);
         $filters = $this->sanitizeCtqType($filters, $options);
 
         $detail = null;
@@ -254,9 +259,10 @@ class DashboardController extends Controller
     public function rqc(Request $request): Response
     {
         $filters = DashboardFilters::fromRequest($request);
-        $model = $this->rqc->resolveModel($filters);
+        $allowedModelIds = $request->user()?->restrictedModelIds();
+        $model = $this->resolveAuthorizedModel($filters, $allowedModelIds);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
-        $options = $this->rqc->filterOptions($dataFilters);
+        $options = $this->rqc->filterOptions($dataFilters, $allowedModelIds);
         $filters = $this->sanitizeCtqType($filters, $options);
         $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
         $areas = $model ? $this->rqc->areaSummaries($dataFilters, $model['id']) : [];
@@ -314,7 +320,8 @@ class DashboardController extends Controller
     public function immediateAction(Request $request): Response
     {
         $filters = DashboardFilters::fromRequest($request);
-        $model = $this->rqc->resolveModel($filters);
+        $allowedModelIds = $request->user()?->restrictedModelIds();
+        $model = $this->resolveAuthorizedModel($filters, $allowedModelIds);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
         $areas = $model ? $this->rqc->areaSummaries($dataFilters, $model['id']) : [];
         $processFocus = $this->resolveProcessFocus($model, $filters->processId, $areas);
@@ -330,7 +337,7 @@ class DashboardController extends Controller
         $dataFilters = $dataFilters
             ->withArea($selectedAreaId)
             ->withProcess($processFocus['id'] ?? null);
-        $options = $this->rqc->filterOptions($dataFilters);
+        $options = $this->rqc->filterOptions($dataFilters, $allowedModelIds);
         $filters = $this->sanitizeCtqType($filters, $options);
         $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
         $settings = $this->rqc->settings();
@@ -364,9 +371,10 @@ class DashboardController extends Controller
     public function tqc(Request $request): Response
     {
         $filters = DashboardFilters::fromRequest($request);
-        $model = $this->rqc->resolveModel($filters);
+        $allowedModelIds = $request->user()?->restrictedModelIds();
+        $model = $this->resolveAuthorizedModel($filters, $allowedModelIds);
         $dataFilters = $model ? $filters->withModel($model['id']) : $filters;
-        $options = $this->rqc->filterOptions($dataFilters);
+        $options = $this->rqc->filterOptions($dataFilters, $allowedModelIds);
         $filters = $this->sanitizeCtqType($filters, $options);
         $dataFilters = $dataFilters->withCtqType($filters->ctqTypeId);
 
@@ -385,6 +393,19 @@ class DashboardController extends Controller
             'defects' => $this->tqc->defectRates($dataFilters),
             'settings' => $settings,
         ]);
+    }
+
+    /**
+     * @param  list<int>|null  $allowedModelIds
+     * @return array{id: int, name: string, photo_path: ?string, updated_at: ?int}|null
+     */
+    private function resolveAuthorizedModel(DashboardFilters $filters, ?array $allowedModelIds): ?array
+    {
+        if ($filters->modelId && $allowedModelIds !== null && ! in_array($filters->modelId, $allowedModelIds, true)) {
+            abort(403, 'Akun ini tidak memiliki akses ke model tersebut.');
+        }
+
+        return $this->rqc->resolveModel($filters, $allowedModelIds);
     }
 
     /**

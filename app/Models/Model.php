@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Model extends EloquentModel
 {
@@ -72,5 +73,13 @@ class Model extends EloquentModel
     public function rovers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'model_user')->withTimestamps();
+    }
+
+    /**
+     * CTQ Audit Document milik model ini (1 model = 1 dokumen).
+     */
+    public function ctqDocument(): HasOne
+    {
+        return $this->hasOne(CtqDocument::class, 'model_id');
     }
 }

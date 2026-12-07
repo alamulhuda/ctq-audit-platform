@@ -602,12 +602,14 @@ class AuditDashboardService
     }
 
     /**
+     * @param  list<int>|null  $allowedModelIds
      * @return array<string, mixed>
      */
-    public function filterOptions(DashboardFilters $filters): array
+    public function filterOptions(DashboardFilters $filters, ?array $allowedModelIds = null): array
     {
         $models = ProductionModel::query()
             ->active()
+            ->when($allowedModelIds !== null, fn ($q) => $q->whereIn('id', $allowedModelIds))
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (ProductionModel $model): array => ['id' => $model->id, 'name' => $model->name])
@@ -753,11 +755,16 @@ class AuditDashboardService
     }
 
     /**
-     * @return array{id: int, name: string}|null
+     * @param  list<int>|null  $allowedModelIds
+     * @return array{id: int, name: string, photo_path: ?string, updated_at: ?int}|null
      */
-    public function resolveModel(DashboardFilters $filters): ?array
+    public function resolveModel(DashboardFilters $filters, ?array $allowedModelIds = null): ?array
     {
         if ($filters->modelId) {
+            if ($allowedModelIds !== null && ! in_array($filters->modelId, $allowedModelIds, true)) {
+                return null;
+            }
+
             $model = ProductionModel::query()->find($filters->modelId);
 
             return $model
@@ -770,14 +777,24 @@ class AuditDashboardService
                 $filters->dateFrom->toDateString(),
                 $filters->dateTo->toDateString(),
             ])
+            ->when($allowedModelIds !== null, fn ($q) => $q->whereIn('model_id', $allowedModelIds))
             ->orderByDesc('inspected_date')
             ->orderByDesc('id')
             ->value('model_id');
 
         $modelId ??= ModelProcess::query()
             ->active()
+            ->when($allowedModelIds !== null, fn ($q) => $q->whereIn('model_id', $allowedModelIds))
             ->orderBy('model_id')
             ->value('model_id');
+
+        if (! $modelId && $allowedModelIds !== null && $allowedModelIds !== []) {
+            $modelId = ProductionModel::query()
+                ->active()
+                ->whereIn('id', $allowedModelIds)
+                ->orderBy('name')
+                ->value('id');
+        }
 
         if (! $modelId) {
             return null;
