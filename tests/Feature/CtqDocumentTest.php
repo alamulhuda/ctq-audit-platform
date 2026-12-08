@@ -254,4 +254,108 @@ class CtqDocumentTest extends TestCase
         $this->assertStringContainsString('Tracking_Plan.pdf', (string) $zip->getNameIndex(0));
         $zip->close();
     }
+
+    public function test_admin_can_update_metadata_regenerate_token_edit_and_delete_points_and_documents(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+        ]);
+
+        $model = ProductionModel::query()->create(['name' => 'GALAXY 8 M', 'is_active' => true]);
+
+        // Buat dokumen
+        $this->actingAs($admin)
+            ->post('/admin/ctq-documents', [
+                'model_id' => $model->id,
+                'articles' => ['GX001'],
+                'development_season' => 'SS27',
+                'audit_reference_id' => 'AUD-01',
+                'overall_status' => CtqDocument::STATUS_DRAFT,
+            ])
+            ->assertRedirect();
+
+        // Model sama tidak boleh dibuat 2x (1 model = 1 dokumen)
+        $this->actingAs($admin)
+            ->post('/admin/ctq-documents', [
+                'model_id' => $model->id,
+                'overall_status' => CtqDocument::STATUS_DRAFT,
+            ])
+            ->assertSessionHasErrors('model_id');
+
+        $document = CtqDocument::query()->where('model_id', $model->id)->firstOrFail();
+
+        // Update metadata & article tags
+        $this->actingAs($admin)
+            ->put("/admin/ctq-documents/{$document->id}", [
+                'articles' => ['GX001', 'GX002'],
+                'development_season' => 'FW27',
+                'audit_reference_id' => 'AUD-02',
+                'overall_status' => CtqDocument::STATUS_PASSED,
+            ])
+            ->assertRedirect();
+
+        $document->refresh();
+        $this->assertSame(['GX001', 'GX002'], $document->articles);
+        $this->assertSame('FW27', $document->development_season);
+        $this->assertSame(CtqDocument::STATUS_PASSED, $document->overall_status);
+
+        // Reset token QR Global: token lama 404, token baru 200
+        $oldToken = $document->public_token;
+        $this->actingAs($admin)
+            ->post("/admin/ctq-documents/{$document->id}/regenerate-token")
+            ->assertRedirect();
+
+        $document->refresh();
+        $this->assertNotSame($oldToken, $document->public_token);
+        $this->get("/d/m/{$oldToken}")->assertNotFound();
+        $this->get("/d/m/{$document->public_token}")->assertOk();
+
+        // Tambah & edit Assessment Point
+        $this->actingAs($admin)
+            ->post("/admin/ctq-documents/{$document->id}/points", [
+                'point_number' => 1,
+                'title' => 'Point Awal',
+                'criteria' => 'Kriteria awal',
+                'result' => CtqDocumentPoint::RESULT_YES,
+            ])
+            ->assertRedirect();
+
+        $point = $document->points()->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put("/admin/ctq-document-points/{$point->id}", [
+                'point_number' => 1,
+                'title' => 'Point Revisi',
+                'criteria' => 'Kriteria revisi',
+                'result' => CtqDocumentPoint::RESULT_NO,
+            ])
+            ->assertRedirect();
+
+        $point->refresh();
+        $this->assertSame('Point Revisi', $point->title);
+        $this->assertSame(CtqDocumentPoint::RESULT_NO, $point->result);
+
+        // Upload file ke point lalu hapus dokumen utama -> file fisik ikut terhapus
+        $file = UploadedFile::fake()->create('Handover.pdf', 50, 'application/pdf');
+        $this->actingAs($admin)
+            ->post("/admin/ctq-document-points/{$point->id}/attachments", [
+                'label' => 'Approval Handover',
+                'files' => [$file],
+            ])
+            ->assertRedirect();
+
+        $attachment = $point->attachments()->firstOrFail();
+        $storedPath = $attachment->file_path;
+        Storage::disk('public')->assertExists($storedPath);
+
+        $this->actingAs($admin)
+            ->delete("/admin/ctq-documents/{$document->id}")
+            ->assertRedirect(route('admin.ctq-documents.index'));
+
+        $this->assertDatabaseMissing('ctq_documents', ['id' => $document->id]);
+        Storage::disk('public')->assertMissing($storedPath);
+    }
 }
