@@ -97,6 +97,9 @@ if [[ -f "$HOT_FILE" ]]; then
     mv "$HOT_FILE" "$HOT_BACKUP"
     HOT_MOVED=1
     echo "✔ public/hot disingkirkan (halaman pakai aset build, bukan Vite dev)."
+elif [[ -f "$HOT_BACKUP" ]]; then
+    HOT_MOVED=1
+    echo "ℹ public/hot sudah dalam backup dari sesi sebelumnya (akan dikembalikan saat keluar)."
 fi
 
 # 4. Tunnel
@@ -106,23 +109,60 @@ cloudflared tunnel --url "$APP_HOST" --no-autoupdate --protocol http2 > "$TUNNEL
 TUNNEL_PID=$!
 
 TUNNEL_URL=""
-for _ in $(seq 1 40); do
+for i in $(seq 1 40); do
     TUNNEL_URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$TUNNEL_LOG" | head -1 || true)
     [[ -n "$TUNNEL_URL" ]] && break
     kill -0 "$TUNNEL_PID" 2>/dev/null || break
+    if (( i % 5 == 0 )); then
+        echo "  … masih menunggu URL dari Cloudflare (${i}s)"
+    fi
     sleep 1
 done
 
 if [[ -z "$TUNNEL_URL" ]]; then
     echo "✖ Gagal membuat tunnel. Lihat ${TUNNEL_LOG}." >&2
+    tail -20 "$TUNNEL_LOG" >&2 || true
     exit 1
 fi
 
+echo "✔ URL tunnel dibuat: ${TUNNEL_URL}"
+
+TUNNEL_HOST="${TUNNEL_URL#https://}"
+
+# Tunggu koneksi edge Cloudflare terdaftar dulu sebelum mengecek HTTP.
+for i in $(seq 1 20); do
+    grep -q 'Registered tunnel connection' "$TUNNEL_LOG" 2>/dev/null && break
+    kill -0 "$TUNNEL_PID" 2>/dev/null || break
+    sleep 1
+done
+
+# Cek DNS lewat 1.1.1.1 dulu supaya DNS lokal / mDNSResponder macOS tidak
+# terkena negative cache (NXDOMAIN) akibat dicek terlalu cepat.
+echo "→ Mengecek propagasi DNS (1.1.1.1) & respon /login …"
+EDGE_IP=""
+if command -v dig >/dev/null 2>&1; then
+    for i in $(seq 1 15); do
+        EDGE_IP=$(dig +short @1.1.1.1 A "$TUNNEL_HOST" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+        [[ -n "$EDGE_IP" ]] && break
+        echo "  … menunggu DNS 1.1.1.1 (${i}/15)"
+        sleep 2
+    done
+else
+    sleep 5
+fi
+
 HTTP_CODE="000"
-for _ in $(seq 1 20); do
-    HTTP_CODE=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "${TUNNEL_URL}/login" 2>/dev/null || true)
+for i in $(seq 1 15); do
+    if [[ -n "$EDGE_IP" ]]; then
+        HTTP_CODE=$(curl -s -o /dev/null -m 5 -w '%{http_code}' --resolve "${TUNNEL_HOST}:443:${EDGE_IP}" "${TUNNEL_URL}/login" 2>/dev/null || true)
+    else
+        HTTP_CODE=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "${TUNNEL_URL}/login" 2>/dev/null || true)
+    fi
     HTTP_CODE="${HTTP_CODE:-000}"
-    [[ "$HTTP_CODE" == "200" ]] && break
+    if [[ "$HTTP_CODE" == "200" ]]; then
+        break
+    fi
+    echo "  … percobaan ${i}/15: HTTP ${HTTP_CODE} (menunggu edge Cloudflare)"
     sleep 2
 done
 
@@ -139,11 +179,19 @@ cat <<EOF
   Status /login  : HTTP ${HTTP_CODE}
   Log tunnel     : ${TUNNEL_LOG}
 
-  Tunnel ini publik — matikan dengan Ctrl+C setelah demo.
+  Tunnel ini publik — matikan dengan Ctrl+C (jangan Ctrl+Z).
   Selama mode ini HMR mati; kembali normal otomatis saat keluar.
 ────────────────────────────────────────────────────────────
 
 EOF
+
+if [[ "$HTTP_CODE" == "200" ]] && command -v dig >/dev/null 2>&1; then
+    LOCAL_IP=$(dig +short A "$TUNNEL_HOST" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+    if [[ -z "$LOCAL_IP" ]]; then
+        echo "ℹ Tunnel aktif (HTTP 200 via Cloudflare), tapi DNS lokal belum meresolve domain ini." >&2
+        echo "  Buka dari HP (4G/5G) atau atur DNS perangkat ke 1.1.1.1 / 8.8.8.8 jika browser lokal gagal membuka." >&2
+    fi
+fi
 
 if [[ "$HTTP_CODE" != "200" ]]; then
     echo "⚠ URL belum menjawab 200 (DNS trycloudflare kadang butuh ~1 menit). Coba buka lagi." >&2

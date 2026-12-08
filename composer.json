@@ -74,6 +74,10 @@
         "tunnel": [
             "Composer\\Config::disableProcessTimeout",
             "bash scripts/tunnel.sh"
+        ],
+        "tunnel:tailscale": [
+            "Composer\\Config::disableProcessTimeout",
+            "bash scripts/tunnel-tailscale.sh"
         ]
     },
     "extra": {
