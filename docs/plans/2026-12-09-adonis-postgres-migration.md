@@ -54,25 +54,25 @@ Dokumen ini menjadi panduan bertahap untuk memigrasikan **CTQ Audit Dashboard** 
 - [x] Siapkan script migrasi data **MySQL → PostgreSQL** (termasuk reset `SEQUENCE` auto-increment setelah impor).
 
 ### Fase 3 — Fondasi Backend (Auth, Role, Storage, Activity Log)
-- [ ] Porting auth (`routes/auth.php`): login 1 field (**NIK atau email**), cek `is_active`, logout, ganti password, profil.
-- [ ] Pastikan verifikasi hash bcrypt Laravel (`$2y$` → `$2b$`) agar akun lama tetap bisa login tanpa reset password.
-- [ ] Porting middleware akses:
+- [x] Porting auth (`routes/auth.php`): login 1 field (**NIK atau email**), cek `is_active`, logout, ganti password, profil.
+- [x] Pastikan verifikasi hash bcrypt Laravel (`$2y$` → `$2b$`) agar akun lama tetap bisa login tanpa reset password.
+- [x] Porting middleware akses:
   - `EnsureAdmin` (`/admin/*`)
   - `EnsureRoving` (`/rqc/*`)
   - `EnsureDashboardAccess` (`/`, `/dashboard/*`)
   - `EnsureDocumentManager` (`/admin/ctq-documents/*`)
   - `EnsureDocumentViewer` (`/ctq-documents/*`)
-- [ ] Konfigurasi shared props Inertia (`auth.user`, `flash`, `errors`, jumlah notifikasi belum dibaca).
-- [ ] Buat service fondasi:
+- [x] Konfigurasi shared props Inertia (`auth.user`, `flash`, `errors`, jumlah notifikasi belum dibaca).
+- [x] Buat service fondasi:
   - `ActivityLogService` (pengganti `spatie/laravel-activitylog`)
   - `MasterDeletionService` (blokir hapus master yang masih dipakai relasi dengan pesan alasan)
   - Storage upload & serving aman untuk foto defect, foto action plan, dan lampiran dokumen CTQ.
 
 ### Fase 4 — Master Data, Setup CTQ, Akses & Pengaturan
-- [ ] Porting CRUD master: `Area`, `Cell`, `CtqType`, `Article`, `PurchaseOrder`, `UspGroup`.
-- [ ] Porting `ModelController` + `ModelSetupService` (duplikat setup antar model, bulk aktif/nonaktif, toggle status proses per area, sync `model_cell`).
-- [ ] Porting `ModelProcessController` (proses & defect per proses, bulk status).
-- [ ] Porting `UserController` (penugasan `model_user`, proteksi akun sendiri, blokir hapus jika punya riwayat RQC), `RoleController`, `SettingController`, dan `DashboardSettingController`.
+- [x] Porting CRUD master: `Area`, `Cell`, `CtqType`, `Article`, `PurchaseOrder`, `UspGroup`.
+- [x] Porting `ModelController` + `ModelSetupService` (duplikat setup antar model, bulk aktif/nonaktif, toggle status proses per area, sync `model_cell`).
+- [x] Porting `ModelProcessController` (proses & defect per proses, bulk status).
+- [x] Porting `UserController` (penugasan `model_user`, proteksi akun sendiri, blokir hapus jika punya riwayat RQC), `RoleController`, `SettingController`, dan `DashboardSettingController`.
 
 ### Fase 5 — Modul Dokumen CTQ & Portal QR Publik
 - [ ] Porting `Admin/CtqDocumentController` (CRUD dokumen, points, attachments, label groups, regenerate token 40 karakter).
