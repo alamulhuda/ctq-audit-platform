@@ -45,6 +45,8 @@ class CtqDocumentPortalController extends Controller
                     'points_count' => $pointsCount,
                     'compliant_count' => $compliantCount,
                     'attachments_count' => $attachmentsCount,
+                    'public_url' => route('public.ctq-documents.show', ['token' => $doc->public_token]),
+                    'zip_url' => route('public.ctq-documents.zip', ['token' => $doc->public_token]),
                     'updated_at' => $doc->updated_at?->format('d M Y'),
                 ];
             })

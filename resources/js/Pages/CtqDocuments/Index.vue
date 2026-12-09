@@ -1,7 +1,9 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { FileCheck2, FolderOpen, Search } from 'lucide-vue-next';
+import { FolderOpen, QrCode, Search } from 'lucide-vue-next';
+import QRCode from 'qrcode';
+import QrCodeModal from '@/Components/CtqDocument/QrCodeModal.vue';
 import ModelImage from '@/Components/Dashboard/ModelImage.vue';
 import UserProfileBadge from '@/Components/UserProfileBadge.vue';
 
@@ -12,6 +14,73 @@ const props = defineProps({
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const search = ref('');
+const now = ref(new Date());
+let clockTimer = null;
+
+const qrMap = reactive({});
+const qrModal = reactive({
+    open: false,
+    title: '',
+    subtitle: '',
+    url: '',
+    directDownloadUrl: '',
+});
+
+async function generateQrCodes(docs) {
+    for (const doc of docs) {
+        if (!doc.public_url || qrMap[doc.id]) continue;
+        try {
+            qrMap[doc.id] = await QRCode.toDataURL(doc.public_url, {
+                width: 144,
+                margin: 1,
+                color: {
+                    dark: '#0d1f33',
+                    light: '#ffffff',
+                },
+            });
+        } catch {
+            // abaikan gagal render QR
+        }
+    }
+}
+
+watch(
+    () => props.documents,
+    (docs) => {
+        generateQrCodes(docs || []);
+    },
+    { immediate: true },
+);
+
+function openQr(doc) {
+    qrModal.title = `QR Dokumen — ${doc.model_name}`;
+    qrModal.subtitle = 'Scan untuk lihat seluruh poin assessment & unduh semua file tanpa login';
+    qrModal.url = doc.public_url || '';
+    qrModal.directDownloadUrl = doc.zip_url || '';
+    qrModal.open = true;
+}
+
+const clockLabel = computed(() =>
+    now.value.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+);
+const dateLabel = computed(() =>
+    now.value.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }),
+);
+
+onMounted(() => {
+    clockTimer = setInterval(() => {
+        now.value = new Date();
+    }, 30000);
+});
+
+onBeforeUnmount(() => {
+    clearInterval(clockTimer);
+});
 
 const filteredDocuments = computed(() => {
     const q = search.value.trim().toLowerCase();
@@ -36,23 +105,33 @@ function statusBadgeClass(status) {
 
     <div class="flex min-h-screen flex-col bg-gradient-to-br from-slate-50 via-white to-sky-50/40 text-slate-900">
         <!-- Header -->
-        <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-            <div class="flex w-full flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
+        <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur">
+            <div class="flex items-center justify-between gap-4 px-6 py-3">
                 <div class="flex items-center gap-3">
-                    <div class="flex size-11 items-center justify-center rounded-xl bg-[#102a43] text-white shadow-sm">
-                        <FileCheck2 class="size-6" />
+                    <div class="flex size-11 items-center justify-center rounded-xl bg-[#2f7ed8] shadow-sm shadow-blue-500/30">
+                        <img src="/images/ap-logo-white.png" alt="AP" class="size-7 object-contain" />
                     </div>
                     <div class="leading-tight">
-                        <h1 class="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+                        <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
                             CTQ Audit Document
                         </h1>
-                        <p class="text-xs text-slate-500">
+                        <p class="text-xs text-slate-500 sm:text-sm">
                             Pilih model sepatu untuk membuka checklist assessment &amp; bukti dokumen
                         </p>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-5">
+                    <div class="hidden text-right leading-tight md:block">
+                        <div class="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
+                            {{ clockLabel }}
+                        </div>
+                        <div class="text-xs capitalize text-slate-500">
+                            {{ dateLabel }}
+                        </div>
+                    </div>
+                    <div class="hidden h-10 w-px bg-slate-200 md:block" />
+                    <img src="/images/adidas-logo.png" alt="adidas" class="h-8 w-auto opacity-90 invert" />
                     <UserProfileBadge />
                 </div>
             </div>
@@ -124,21 +203,39 @@ function statusBadgeClass(status) {
                         </span>
                     </div>
 
-                    <!-- Info Model -->
+                    <!-- Info Model + QR Code -->
                     <div class="flex flex-1 flex-col justify-between p-4">
-                        <div>
-                            <div class="text-sm font-bold uppercase tracking-tight text-slate-900 group-hover:text-[#164b77]">
-                                {{ doc.model_name }}
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-sm font-bold uppercase tracking-tight text-slate-900 group-hover:text-[#164b77]">
+                                    {{ doc.model_name }}
+                                </div>
+                                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                                    <span v-if="doc.development_season" class="font-medium text-slate-700">
+                                        {{ doc.development_season }}
+                                    </span>
+                                    <span v-if="doc.development_season && doc.audit_reference_id">&middot;</span>
+                                    <span v-if="doc.audit_reference_id" class="font-mono text-[10px]">
+                                        {{ doc.audit_reference_id }}
+                                    </span>
+                                </div>
                             </div>
-                            <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
-                                <span v-if="doc.development_season" class="font-medium text-slate-700">
-                                    {{ doc.development_season }}
-                                </span>
-                                <span v-if="doc.development_season && doc.audit_reference_id">&middot;</span>
-                                <span v-if="doc.audit_reference_id" class="font-mono text-[10px]">
-                                    {{ doc.audit_reference_id }}
-                                </span>
-                            </div>
+
+                            <button
+                                v-if="doc.public_url"
+                                type="button"
+                                class="flex size-16 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs transition hover:scale-105 hover:border-[#164b77]/50 hover:shadow-sm"
+                                title="Scan QR atau klik untuk perbesar (akses publik tanpa login)"
+                                @click.prevent.stop="openQr(doc)"
+                            >
+                                <img
+                                    v-if="qrMap[doc.id]"
+                                    :src="qrMap[doc.id]"
+                                    :alt="`QR ${doc.model_name}`"
+                                    class="size-full object-contain"
+                                />
+                                <QrCode v-else class="size-6 text-slate-400" />
+                            </button>
                         </div>
 
                         <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px]">
@@ -156,5 +253,14 @@ function statusBadgeClass(status) {
                 </Link>
             </div>
         </main>
+
+        <QrCodeModal
+            v-model:open="qrModal.open"
+            :title="qrModal.title"
+            :subtitle="qrModal.subtitle"
+            :url="qrModal.url"
+            :direct-download-url="qrModal.directDownloadUrl"
+            direct-label="Unduh Semua (.zip)"
+        />
     </div>
 </template>
