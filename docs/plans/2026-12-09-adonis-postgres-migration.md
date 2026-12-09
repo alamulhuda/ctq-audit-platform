@@ -42,16 +42,16 @@ Dokumen ini menjadi panduan bertahap untuk memigrasikan **CTQ Audit Dashboard** 
 - [x] Verifikasi `npm run dev` / `npm run build` jalan dan halaman `/login` berhasil tampil via Inertia.
 
 ### Fase 2 — Skema Database PostgreSQL & Migrasi Data
-- [ ] Konsolidasikan seluruh 51 migration Laravel menjadi skema PostgreSQL final yang bersih:
+- [x] Konsolidasikan seluruh 51 migration Laravel menjadi skema PostgreSQL final yang bersih:
   - **Master & Setup**: `users`, `models`, `areas`, `cells`, `ctq_types`, `articles`, `purchase_orders`, `model_processes`, `process_defects`, `usp_groups`, `usp_group_tqc_defects`, `settings`, `dashboard_settings`.
   - **Pivot**: `model_user`, `model_cell`, `article_model`, `rqc_inspection_areas`.
   - **Transaksi RQC**: `rqc_inspections`, `rqc_items`, `rqc_item_defects`.
   - **Transaksi TQC**: `tqc_imports`, `tqc_inspections`, `tqc_defects`, `tqc_daily_checks`.
   - **Dokumen CTQ**: `ctq_documents`, `ctq_document_points`, `ctq_document_attachments`.
   - **Sistem**: `notifications`, `activity_log`.
-- [ ] Pasang seluruh index performa (`inspected_date + cell_id + model_id`, unique constraint sesi RQC & idempotensi TQC).
-- [ ] Buat model Lucid untuk 25 entitas beserta relasinya.
-- [ ] Siapkan script migrasi data **MySQL → PostgreSQL** (termasuk reset `SEQUENCE` auto-increment setelah impor).
+- [x] Pasang seluruh index performa (`inspected_date + cell_id + model_id`, unique constraint sesi RQC & idempotensi TQC).
+- [x] Buat model Lucid untuk 25 entitas (+ `ActivityLog` & `Notification`) beserta relasinya.
+- [x] Siapkan script migrasi data **MySQL → PostgreSQL** (termasuk reset `SEQUENCE` auto-increment setelah impor).
 
 ### Fase 3 — Fondasi Backend (Auth, Role, Storage, Activity Log)
 - [ ] Porting auth (`routes/auth.php`): login 1 field (**NIK atau email**), cek `is_active`, logout, ganti password, profil.
