@@ -96,7 +96,7 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
         RqcInspectionService.create(
           {
             inspected_date: '2026-12-09',
-            checking_time: 'Pagi',
+            checking_time: 'MORNING',
             cell_id: cell.id,
             model_id: model.id,
             purchase_order_id: po.id,
@@ -117,7 +117,7 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
       await RqcInspectionService.create(
         {
           inspected_date: '2026-12-09',
-          checking_time: 'Pagi',
+          checking_time: 'MORNING',
           cell_id: cell.id,
           model_id: model.id,
           purchase_order_id: po.id,
@@ -140,7 +140,7 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
     const insp1 = await RqcInspectionService.create(
       {
         inspected_date: '2026-12-09',
-        checking_time: 'Pagi',
+        checking_time: 'MORNING',
         cell_id: cell.id,
         model_id: model.id,
         purchase_order_id: po.id,
@@ -179,7 +179,7 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
         RqcInspectionService.create(
           {
             inspected_date: '2026-12-09',
-            checking_time: 'Pagi',
+            checking_time: 'MORNING',
             cell_id: cell.id,
             model_id: model.id,
             purchase_order_id: po.id,
@@ -195,7 +195,7 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
     const insp2 = await RqcInspectionService.create(
       {
         inspected_date: '2026-12-09',
-        checking_time: 'Sore',
+        checking_time: 'AFTERNOON',
         cell_id: cell.id,
         model_id: model.id,
         purchase_order_id: po.id,
@@ -209,7 +209,7 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
     const insp3 = await RqcInspectionService.create(
       {
         inspected_date: '2026-12-09',
-        checking_time: 'Pagi',
+        checking_time: 'MORNING',
         cell_id: cell.id,
         model_id: model.id,
         purchase_order_id: po.id,

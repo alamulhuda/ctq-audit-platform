@@ -57,8 +57,8 @@ export default class RqcInspectionService {
 
   static checkingTimeOptions(): Record<string, string> {
     return {
-      Pagi: 'Pagi',
-      Sore: 'Sore',
+      MORNING: 'Pagi',
+      AFTERNOON: 'Sore',
     }
   }
 

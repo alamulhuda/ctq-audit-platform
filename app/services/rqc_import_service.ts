@@ -132,10 +132,10 @@ function parseDateValue(raw: unknown): string | null {
   return null
 }
 
-function normalizeCheckingTime(raw: string): 'Pagi' | 'Sore' | null {
+function normalizeCheckingTime(raw: string): 'MORNING' | 'AFTERNOON' | null {
   const s = raw.trim().toLowerCase()
-  if (s === 'pagi' || s === 'am' || s === 'morning' || s === '1') return 'Pagi'
-  if (s === 'sore' || s === 'pm' || s === 'afternoon' || s === '2') return 'Sore'
+  if (s === 'pagi' || s === 'am' || s === 'morning' || s === '1') return 'MORNING'
+  if (s === 'sore' || s === 'pm' || s === 'afternoon' || s === '2') return 'AFTERNOON'
   return null
 }
 
@@ -268,7 +268,7 @@ export default class RqcImportService {
       user_id: number
       roving_name: string
       inspected_date: string
-      checking_time: 'Pagi' | 'Sore'
+      checking_time: 'MORNING' | 'AFTERNOON'
       cell_id: number
       cell_name: string
       model_id: number
@@ -443,7 +443,7 @@ export default class RqcImportService {
       user_id: number
       roving_name: string
       inspected_date: string
-      checking_time: 'Pagi' | 'Sore'
+      checking_time: 'MORNING' | 'AFTERNOON'
       cell_id: number
       cell_name: string
       model_id: number
