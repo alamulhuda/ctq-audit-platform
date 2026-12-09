@@ -1,3 +1,5 @@
+import crypto from 'node:crypto'
+import path from 'node:path'
 import { DateTime } from 'luxon'
 import { BaseModel, belongsTo, column } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
@@ -6,6 +8,22 @@ import User from '#models/user'
 
 export default class CtqDocumentAttachment extends BaseModel {
   static table = 'ctq_document_attachments'
+
+  static generateToken(): string {
+    return crypto.randomBytes(30).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40)
+  }
+
+  fileExtension(): string {
+    const ext = path.extname(this.originalName || this.filePath || '').replace(/^\./, '')
+    return ext ? ext.toUpperCase() : 'FILE'
+  }
+
+  humanFileSize(): string {
+    const bytes = Number(this.fileSize || 0)
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+  }
 
   @column({ isPrimary: true })
   declare id: number

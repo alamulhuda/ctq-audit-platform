@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { DateTime } from 'luxon'
 import { BaseModel, belongsTo, column, hasMany } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
@@ -8,6 +9,13 @@ import User from '#models/user'
 
 export default class CtqDocument extends BaseModel {
   static table = 'ctq_documents'
+  static readonly STATUS_DRAFT = 'DRAFT'
+  static readonly STATUS_PASSED = 'PASSED'
+  static readonly STATUS_FAILED = 'FAILED'
+
+  static generateToken(): string {
+    return crypto.randomBytes(30).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40)
+  }
 
   @column({ isPrimary: true })
   declare id: number
