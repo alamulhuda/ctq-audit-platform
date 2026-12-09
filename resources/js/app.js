@@ -2,11 +2,15 @@ import '../css/app.css';
 import './bootstrap';
 
 import { createInertiaApp } from '@inertiajs/vue3';
-import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
+import { resolvePageComponent } from '@adonisjs/inertia/helpers';
 import { createApp, h } from 'vue';
-import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { RoutePlugin, route } from './Support/route';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+if (typeof window !== 'undefined') {
+    window.route = route;
+}
+
+const appName = import.meta.env.VITE_APP_NAME || 'CTQ Audit Dashboard';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
@@ -18,7 +22,7 @@ createInertiaApp({
     setup({ el, App, props, plugin }) {
         return createApp({ render: () => h(App, props) })
             .use(plugin)
-            .use(ZiggyVue)
+            .use(RoutePlugin)
             .mount(el);
     },
     progress: {
