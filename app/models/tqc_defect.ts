@@ -5,6 +5,8 @@ import TqcInspection from '#models/tqc_inspection'
 
 export default class TqcDefect extends BaseModel {
   static table = 'tqc_defects'
+  static readonly ORIGIN_IMPORT = 'import'
+  static readonly ORIGIN_MANUAL = 'manual'
 
   @column({ isPrimary: true })
   declare id: number

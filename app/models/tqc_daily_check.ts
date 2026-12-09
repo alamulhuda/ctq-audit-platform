@@ -6,6 +6,15 @@ import Model from '#models/model'
 
 export default class TqcDailyCheck extends BaseModel {
   static table = 'tqc_daily_checks'
+  static readonly ORIGIN_FILE = 'file'
+  static readonly ORIGIN_MANUAL = 'manual'
+
+  static originOptions(): Record<string, string> {
+    return {
+      file: 'File TQC',
+      manual: 'Manual',
+    }
+  }
 
   @column({ isPrimary: true })
   declare id: number

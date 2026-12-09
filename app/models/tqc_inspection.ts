@@ -10,6 +10,30 @@ import TqcImport from '#models/tqc_import'
 export default class TqcInspection extends BaseModel {
   static table = 'tqc_inspections'
 
+  static hourFrom(code: string | null | undefined): string | null {
+    const clean = String(code ?? '').trim().toUpperCase()
+    if (!clean) return null
+
+    const colonMatch = clean.match(/(\d{1,2})[:.](\d{2})/)
+    if (colonMatch) {
+      const h = Number.parseInt(colonMatch[1], 10) % 24
+      return `${String(h).padStart(2, '0')}:${colonMatch[2]}`
+    }
+
+    const digits = clean.replace(/\D/g, '')
+    if (!digits) return null
+    if (digits.length >= 4) {
+      const h = Number.parseInt(digits.slice(0, 2), 10) % 24
+      return `${String(h).padStart(2, '0')}:${digits.slice(2, 4)}`
+    }
+    const h = Number.parseInt(digits, 10) % 24
+    return `${String(h).padStart(2, '0')}:00`
+  }
+
+  hourLabel(): string | null {
+    return TqcInspection.hourFrom(this.timeStart)
+  }
+
   @column({ isPrimary: true })
   declare id: number
 
