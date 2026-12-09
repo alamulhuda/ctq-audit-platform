@@ -17,4 +17,13 @@ export default class Setting extends BaseModel {
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+
+  static async set(key: string, value: unknown): Promise<Setting> {
+    return this.updateOrCreate({ key }, { value })
+  }
+
+  static async getValue<T = unknown>(key: string, fallback: T): Promise<T> {
+    const row = await this.find(key)
+    return row ? (row.value as T) : fallback
+  }
 }
