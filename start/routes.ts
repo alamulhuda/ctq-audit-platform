@@ -13,6 +13,7 @@ import StorageService from '#services/storage_service'
 
 const AuthController = () => import('#controllers/auth_controller')
 const CtqDocumentPortalController = () => import('#controllers/ctq_document_portal_controller')
+const DashboardController = () => import('#controllers/dashboard_controller')
 const PublicCtqDocumentController = () => import('#controllers/public_ctq_document_controller')
 const RqcInputController = () => import('#controllers/rqc_input_controller')
 const AdminAreaController = () => import('#controllers/admin/area_controller')
@@ -20,6 +21,7 @@ const AdminArticleController = () => import('#controllers/admin/article_controll
 const AdminCellController = () => import('#controllers/admin/cell_controller')
 const AdminCtqDocumentController = () => import('#controllers/admin/ctq_document_controller')
 const AdminCtqTypeController = () => import('#controllers/admin/ctq_type_controller')
+const AdminDashboardController = () => import('#controllers/admin/dashboard_controller')
 const AdminDashboardSettingController = () =>
   import('#controllers/admin/dashboard_setting_controller')
 const AdminModelController = () => import('#controllers/admin/model_controller')
@@ -30,6 +32,9 @@ const AdminRoleController = () => import('#controllers/admin/role_controller')
 const AdminRqcImportController = () => import('#controllers/admin/rqc_import_controller')
 const AdminRqcInspectionController = () => import('#controllers/admin/rqc_inspection_controller')
 const AdminSettingController = () => import('#controllers/admin/setting_controller')
+const AdminTqcDailyCheckController = () => import('#controllers/admin/tqc_daily_check_controller')
+const AdminTqcImportController = () => import('#controllers/admin/tqc_import_controller')
+const AdminTqcInspectionController = () => import('#controllers/admin/tqc_inspection_controller')
 const AdminUserController = () => import('#controllers/admin/user_controller')
 const AdminUspGroupController = () => import('#controllers/admin/usp_group_controller')
 
@@ -59,6 +64,8 @@ router
 // Admin Panel routes (/admin/*)
 router
   .group(() => {
+    router.get('/', [AdminDashboardController, 'index'])
+
     // Notifikasi in-app (lonceng topbar)
     router.get('/notifications', [AdminNotificationController, 'index'])
     router.post('/notifications/read-all', [AdminNotificationController, 'markAllRead'])
@@ -80,6 +87,31 @@ router
     router.get('/rqc-import/template', [AdminRqcImportController, 'downloadTemplate'])
     router.post('/rqc-import/preview', [AdminRqcImportController, 'preview'])
     router.post('/rqc-import/import', [AdminRqcImportController, 'import'])
+
+    // Modul TQC: Unggah, Riwayat Unggah, Data Defect TQC, Kalender Produksi
+    router.get('/tqc-import', [AdminTqcImportController, 'upload'])
+    router.get('/tqc-import/template', [AdminTqcImportController, 'downloadTemplate'])
+    router.post('/tqc-import/preview', [AdminTqcImportController, 'preview'])
+    router.post('/tqc-import/import', [AdminTqcImportController, 'store'])
+
+    router.get('/tqc-imports', [AdminTqcImportController, 'index'])
+    router.get('/tqc-imports/:tqcImport', [AdminTqcImportController, 'show'])
+    router.delete('/tqc-imports/:tqcImport', [AdminTqcImportController, 'destroy'])
+
+    router.get('/tqc-inspections', [AdminTqcInspectionController, 'index'])
+    router.post('/tqc-inspections', [AdminTqcInspectionController, 'store'])
+    router.put('/tqc-defects/:tqcDefect', [AdminTqcInspectionController, 'updateDefect'])
+    router.put('/tqc-inspections/:tqcInspection/header', [
+      AdminTqcInspectionController,
+      'updateHeader',
+    ])
+    router.delete('/tqc-defects/:tqcDefect', [AdminTqcInspectionController, 'destroyDefect'])
+
+    router.get('/tqc-daily-checks', [AdminTqcDailyCheckController, 'index'])
+    router.post('/tqc-daily-checks/sync', [AdminTqcDailyCheckController, 'sync'])
+    router.get('/tqc-daily-checks/:tqcDailyCheck', [AdminTqcDailyCheckController, 'show'])
+    router.put('/tqc-daily-checks/:tqcDailyCheck', [AdminTqcDailyCheckController, 'update'])
+    router.delete('/tqc-daily-checks/:tqcDailyCheck', [AdminTqcDailyCheckController, 'destroy'])
 
     // Setup CTQ: Model, Proses & Defect, Grup USP
     router.get('/models', [AdminModelController, 'index'])
@@ -251,10 +283,22 @@ router.get('/storage/*', async ({ params, response }) => {
   return response.download(resolved)
 })
 
-// Placeholder root redirect (diganti DashboardController di Fase 8)
-router.get('/', async ({ auth, response }) => {
-  if (await auth.check()) {
-    return response.redirect(auth.user!.homePath())
-  }
-  return response.redirect('/login')
-})
+// Dashboard auditor (RQC, TQC, Gabungan)
+router
+  .group(() => {
+    router.get('/', [DashboardController, 'home']).as('home')
+    router.get('/dashboard', [DashboardController, 'index']).as('dashboard')
+    router
+      .get('/dashboard/ctq/:ctqType', [DashboardController, 'ctqType'])
+      .where('ctqType', router.matchers.number())
+      .as('dashboard.ctq')
+    router.get('/dashboard/rqc', [DashboardController, 'rqc']).as('dashboard.rqc')
+    router
+      .get('/dashboard/defect-ctq', [DashboardController, 'defectCtq'])
+      .as('dashboard.defect-ctq')
+    router
+      .get('/dashboard/rqc/immediate-action', [DashboardController, 'immediateAction'])
+      .as('dashboard.rqc.immediate-action')
+    router.get('/dashboard/tqc', [DashboardController, 'tqc']).as('dashboard.tqc')
+  })
+  .use([middleware.auth(), middleware.dashboardAccess()])
