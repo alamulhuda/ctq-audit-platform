@@ -12,16 +12,23 @@ import { middleware } from '#start/kernel'
 import StorageService from '#services/storage_service'
 
 const AuthController = () => import('#controllers/auth_controller')
+const CtqDocumentPortalController = () => import('#controllers/ctq_document_portal_controller')
+const PublicCtqDocumentController = () => import('#controllers/public_ctq_document_controller')
+const RqcInputController = () => import('#controllers/rqc_input_controller')
 const AdminAreaController = () => import('#controllers/admin/area_controller')
 const AdminArticleController = () => import('#controllers/admin/article_controller')
 const AdminCellController = () => import('#controllers/admin/cell_controller')
+const AdminCtqDocumentController = () => import('#controllers/admin/ctq_document_controller')
 const AdminCtqTypeController = () => import('#controllers/admin/ctq_type_controller')
 const AdminDashboardSettingController = () =>
   import('#controllers/admin/dashboard_setting_controller')
 const AdminModelController = () => import('#controllers/admin/model_controller')
 const AdminModelProcessController = () => import('#controllers/admin/model_process_controller')
+const AdminNotificationController = () => import('#controllers/admin/notification_controller')
 const AdminPurchaseOrderController = () => import('#controllers/admin/purchase_order_controller')
 const AdminRoleController = () => import('#controllers/admin/role_controller')
+const AdminRqcImportController = () => import('#controllers/admin/rqc_import_controller')
+const AdminRqcInspectionController = () => import('#controllers/admin/rqc_inspection_controller')
 const AdminSettingController = () => import('#controllers/admin/setting_controller')
 const AdminUserController = () => import('#controllers/admin/user_controller')
 const AdminUspGroupController = () => import('#controllers/admin/usp_group_controller')
@@ -52,6 +59,28 @@ router
 // Admin Panel routes (/admin/*)
 router
   .group(() => {
+    // Notifikasi in-app (lonceng topbar)
+    router.get('/notifications', [AdminNotificationController, 'index'])
+    router.post('/notifications/read-all', [AdminNotificationController, 'markAllRead'])
+    router.post('/notifications/:notificationId/read', [AdminNotificationController, 'markRead'])
+
+    // Modul RQC: Riwayat, Input/Koreksi, Ekspor XLSX, Unggah RQC
+    router.get('/rqc-inspections', [AdminRqcInspectionController, 'index'])
+    router.get('/rqc-inspections/export-xlsx', [AdminRqcInspectionController, 'exportXlsx'])
+    router.get('/rqc-inspections/create', [AdminRqcInspectionController, 'create'])
+    router.get('/rqc-inspections/model-setup/:model', [AdminRqcInspectionController, 'modelSetup'])
+    router.post('/rqc-inspections', [AdminRqcInspectionController, 'store'])
+    router.post('/rqc-inspections/bulk-destroy', [AdminRqcInspectionController, 'bulkDestroy'])
+    router.get('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'show'])
+    router.get('/rqc-inspections/:rqcInspection/edit', [AdminRqcInspectionController, 'edit'])
+    router.put('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'update'])
+    router.delete('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'destroy'])
+
+    router.get('/rqc-import', [AdminRqcImportController, 'index'])
+    router.get('/rqc-import/template', [AdminRqcImportController, 'downloadTemplate'])
+    router.post('/rqc-import/preview', [AdminRqcImportController, 'preview'])
+    router.post('/rqc-import/import', [AdminRqcImportController, 'import'])
+
     // Setup CTQ: Model, Proses & Defect, Grup USP
     router.get('/models', [AdminModelController, 'index'])
     router.post('/models', [AdminModelController, 'store'])
@@ -124,6 +153,93 @@ router
   })
   .prefix('/admin')
   .use([middleware.auth(), middleware.admin()])
+
+// Admin CTQ Documents (akses oleh admin & role document)
+router
+  .group(() => {
+    router.get('/ctq-documents', [AdminCtqDocumentController, 'index'])
+    router.post('/ctq-documents', [AdminCtqDocumentController, 'store'])
+    router.get('/ctq-documents/:ctqDocument/edit', [AdminCtqDocumentController, 'edit'])
+    router.put('/ctq-documents/:ctqDocument', [AdminCtqDocumentController, 'update'])
+    router.delete('/ctq-documents/:ctqDocument', [AdminCtqDocumentController, 'destroy'])
+    router.post('/ctq-documents/:ctqDocument/regenerate-token', [
+      AdminCtqDocumentController,
+      'regenerateToken',
+    ])
+
+    router.post('/ctq-documents/:ctqDocument/points', [AdminCtqDocumentController, 'storePoint'])
+    router.put('/ctq-document-points/:point', [AdminCtqDocumentController, 'updatePoint'])
+    router.delete('/ctq-document-points/:point', [AdminCtqDocumentController, 'destroyPoint'])
+
+    router.post('/ctq-document-points/:point/attachments', [
+      AdminCtqDocumentController,
+      'storeAttachment',
+    ])
+    router.put('/ctq-document-points/:point/labels', [
+      AdminCtqDocumentController,
+      'updateLabelGroup',
+    ])
+    router.put('/ctq-document-attachments/:attachment', [
+      AdminCtqDocumentController,
+      'updateAttachment',
+    ])
+    router.delete('/ctq-document-attachments/:attachment', [
+      AdminCtqDocumentController,
+      'destroyAttachment',
+    ])
+  })
+  .prefix('/admin')
+  .use([middleware.auth(), middleware.documentManager()])
+
+// Portal CTQ Documents (hanya-baca untuk admin, document, dan auditor berizin)
+router
+  .group(() => {
+    router.get('/', [CtqDocumentPortalController, 'index'])
+    router.get('/:model', [CtqDocumentPortalController, 'show']).where('model', router.matchers.number())
+  })
+  .prefix('/ctq-documents')
+  .use([middleware.auth(), middleware.documentViewer()])
+
+// RQC Mobile Roving (/rqc/*)
+router
+  .group(() => {
+    router.get('/', [RqcInputController, 'index'])
+    router.get('/profil', [RqcInputController, 'profile'])
+    router.get('/riwayat', [RqcInputController, 'history'])
+    router
+      .get('/riwayat/:inspection', [RqcInputController, 'show'])
+      .where('inspection', router.matchers.number())
+    router
+      .get('/riwayat/:inspection/edit', [RqcInputController, 'edit'])
+      .where('inspection', router.matchers.number())
+    router
+      .put('/riwayat/:inspection', [RqcInputController, 'update'])
+      .where('inspection', router.matchers.number())
+
+    router.get('/input/cek-sesi', [RqcInputController, 'checkSession'])
+    router
+      .get('/input/:model/setup', [RqcInputController, 'setup'])
+      .where('model', router.matchers.number())
+    router
+      .post('/input/:model', [RqcInputController, 'store'])
+      .where('model', router.matchers.number())
+    router
+      .get('/input/:model', [RqcInputController, 'create'])
+      .where('model', router.matchers.number())
+  })
+  .prefix('/rqc')
+  .use([middleware.auth(), middleware.roving()])
+
+// Endpoint publik QR Barcode (tanpa login, dilindungi token 40 karakter)
+router
+  .group(() => {
+    router.get('/f/:token', [PublicCtqDocumentController, 'downloadFile'])
+    router.get('/l/:token', [PublicCtqDocumentController, 'showLabelBundle'])
+    router.get('/l/:token/zip', [PublicCtqDocumentController, 'downloadLabelZip'])
+    router.get('/m/:token', [PublicCtqDocumentController, 'showBundle'])
+    router.get('/m/:token/zip', [PublicCtqDocumentController, 'downloadBundleZip'])
+  })
+  .prefix('/d')
 
 // Safe local storage serving (/storage/*) — kompatibel dengan URL foto Laravel
 router.get('/storage/*', async ({ params, response }) => {
