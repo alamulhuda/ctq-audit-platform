@@ -21,6 +21,25 @@ export default defineConfig({
     }),
   ],
 
+  optimizeDeps: {
+    include: [
+      'vue',
+      '@inertiajs/vue3',
+      '@adonisjs/inertia/helpers',
+      'axios',
+      'qrcode',
+      'echarts',
+      'vue-echarts',
+      '@unovis/ts',
+      '@unovis/vue',
+      'reka-ui',
+      'lucide-vue-next',
+      'class-variance-authority',
+      'clsx',
+      'tailwind-merge',
+    ],
+  },
+
   resolve: {
     alias: {
       '@': `${getDirname(import.meta.url)}/resources/js`,
