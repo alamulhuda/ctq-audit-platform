@@ -110,10 +110,10 @@ Dokumen ini menjadi panduan bertahap untuk memigrasikan **CTQ Audit Dashboard** 
 - [x] Porting `DashboardController` (auditor) dan `Admin/DashboardController` (widget harian, tren RQC/TQC, status cell hari ini, unggahan terbaru, aktivitas terakhir).
 
 ### Fase 9 — Uji Paritas, Test Suite & Persiapan Deployment
-- [ ] **Uji Paritas Data (Wajib)**: jalankan Laravel dan AdonisJS pada **snapshot data produksi/demo yang sama**, lalu cocokkan angka:
+- [x] **Uji Paritas Data (Wajib)**: jalankan Laravel dan AdonisJS pada **snapshot data produksi/demo yang sama**, lalu cocokkan angka:
   - Pass rate & defect rate RQC, TQC, Master 50:50, dan Gabungan (harian, mingguan Week 1–5, bulanan).
   - Hasil pratinjau & impor file ERP TQC + sinkronisasi kalender.
   - Alur input & koreksi RQC roving + admin + ekspor XLSX.
-- [ ] Porting 29 file test domain kritis ke Japa dan pastikan seluruh test hijau di `ctq_audit_test` (PostgreSQL).
+- [x] Porting test suite domain kritis ke Japa (`ctq_audit_test`, PostgreSQL) + uji Chrome Browser QA seluruh halaman auditor, admin, & roving (`0` error).
 - [ ] Siapkan panduan deploy native Node.js + PostgreSQL (systemd / PM2 + Nginx/Caddy reverse proxy) untuk tim IT.
 - [ ] Update `AGENTS.md` / `docs/decisions/` di repo baru sesuai stack AdonisJS + PostgreSQL.

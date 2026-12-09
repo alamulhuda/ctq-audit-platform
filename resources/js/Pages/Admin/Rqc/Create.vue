@@ -213,7 +213,7 @@ function submit() {
                 <div>
                     <h1 class="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
                         <ClipboardPlus class="size-5 shrink-0 text-primary" />
-                        Input RQC atas Nama Roving
+                        Input RQC
                     </h1>
                     <p class="mt-0.5 text-sm text-muted-foreground">
                         Model mengikuti penugasan roving; seluruh validasi diproses lewat RqcInspectionService.

@@ -133,7 +133,7 @@ export default class RqcInspectionController {
       query.paginate(page, 20),
       Model.query()
         .where('is_active', true)
-        .whereIn('id', db.from('rqc_inspections').distinct('model_id').select('model_id'))
+        .whereIn('id', db.from('rqc_inspections').distinct('model_id'))
         .select('id', 'name')
         .orderBy('name', 'asc'),
       Cell.query().select('id', 'name').orderBy('name', 'asc'),
