@@ -91,23 +91,23 @@ Dokumen ini menjadi panduan bertahap untuk memigrasikan **CTQ Audit Dashboard** 
 - [x] Porting `Admin/RqcImportController` (`RqcImportService`) dan `Admin/NotificationController` (`/admin/notifications/*`).
 
 ### Fase 7 — Modul TQC (Impor ERP, Data TQC, Kalender Produksi)
-- [ ] Porting `TqcImportService` & `TqcTemplateBuilder` (`exceljs` + `csv-parse`):
+- [x] Porting `TqcImportService` & `TqcTemplateBuilder` (`exceljs` + `csv-parse`):
   - Pemetaan header adaptif (layout ERP Defect Analysis + fallback 16 kolom).
   - Parsing tanggal bulan Indonesia, PO alfanumerik, normalisasi nama factory (`FactoryName`) & cell.
   - Pratinjau tanpa menulis, upsert idempoten, log baris gagal per unggahan.
-- [ ] Porting `TqcCalendarSyncService` (sinkronisasi dari artikel terpetakan, lindungi baris `manual`, cascade delete saat riwayat unggah dihapus).
-- [ ] Porting `Admin/TqcImportController`, `Admin/TqcInspectionController` (tabel datar 1 baris = 1 defect, tambah/ubah manual `origin = manual`, edit header), dan `Admin/TqcDailyCheckController`.
+- [x] Porting `TqcCalendarSyncService` (sinkronisasi dari artikel terpetakan, lindungi baris `manual`, cascade delete saat riwayat unggah dihapus).
+- [x] Porting `Admin/TqcImportController`, `Admin/TqcInspectionController` (tabel datar 1 baris = 1 defect, tambah/ubah manual `origin = manual`, edit header), dan `Admin/TqcDailyCheckController`.
 
 ### Fase 8 — Dashboard Auditor & Dashboard Admin (Agregasi PostgreSQL)
-- [ ] Porting `DashboardFilters`, `DashboardPeriods`, dan `ModelCellVisibility` ke sintaks PostgreSQL:
+- [x] Porting `DashboardFilters`, `DashboardPeriods`, dan `ModelCellVisibility` ke sintaks PostgreSQL:
   - `DATE_FORMAT(col, '%Y-%m-01')` → `TO_CHAR(col, 'YYYY-MM-01')`
   - `WEEKDAY(col)` → `(EXTRACT(ISODOW FROM col)::int - 1)`
   - `LIKE` → `ILIKE` untuk pencarian case-insensitive
   - Penyesuaian strict `GROUP BY` PostgreSQL.
-- [ ] Porting `AuditDashboardService`, `RqcDashboardService`, `TqcDashboardService`:
+- [x] Porting `AuditDashboardService`, `RqcDashboardService`, `TqcDashboardService`:
   - Aturan sampel RQC (`SUM(rqc_items.qty_check)` proses aktif), sampel TQC (`tqc_daily_checks`), pass rate `1 - defect/sampel`, Master 50:50, Gabungan, ambang harian 20% / mingguan 5%, Minggu Senin–Jumat, bucket **Week 1–5 per bulan**.
   - `findingRows()` untuk halaman `/dashboard/rqc/immediate-action`.
-- [ ] Porting `DashboardController` (auditor) dan `Admin/DashboardController` (widget harian, tren RQC/TQC, status cell hari ini, unggahan terbaru, aktivitas terakhir).
+- [x] Porting `DashboardController` (auditor) dan `Admin/DashboardController` (widget harian, tren RQC/TQC, status cell hari ini, unggahan terbaru, aktivitas terakhir).
 
 ### Fase 9 — Uji Paritas, Test Suite & Persiapan Deployment
 - [ ] **Uji Paritas Data (Wajib)**: jalankan Laravel dan AdonisJS pada **snapshot data produksi/demo yang sama**, lalu cocokkan angka:
