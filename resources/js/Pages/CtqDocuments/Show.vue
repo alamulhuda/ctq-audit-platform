@@ -302,8 +302,12 @@ const lightbox = ref(null);
                     >
                         <ArrowLeft class="size-4" />
                     </Link>
-                    <div class="flex size-8 items-center justify-center rounded-lg bg-[#0d1f33] text-xs font-extrabold tracking-tight text-white">
-                        PWI
+                    <div class="flex size-8 items-center justify-center rounded-lg bg-[#0d1f33] p-1">
+                        <img
+                            src="/images/ap-logo-white.png"
+                            alt="Parkland"
+                            class="size-full object-contain"
+                        />
                     </div>
                     <div class="text-sm font-extrabold tracking-wide text-[#0d1f33] sm:text-base">
                         PT. PARKLAND WORLD INDONESIA
