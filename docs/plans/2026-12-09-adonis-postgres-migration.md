@@ -75,20 +75,20 @@ Dokumen ini menjadi panduan bertahap untuk memigrasikan **CTQ Audit Dashboard** 
 - [x] Porting `UserController` (penugasan `model_user`, proteksi akun sendiri, blokir hapus jika punya riwayat RQC), `RoleController`, `SettingController`, dan `DashboardSettingController`.
 
 ### Fase 5 — Modul Dokumen CTQ & Portal QR Publik
-- [ ] Porting `Admin/CtqDocumentController` (CRUD dokumen, points, attachments, label groups, regenerate token 40 karakter).
-- [ ] Porting `CtqDocumentPortalController` (`/ctq-documents`, `/ctq-documents/:model`).
-- [ ] Porting `PublicCtqDocumentController` tanpa login (`/d/f/:token`, `/d/l/:token`, `/d/l/:token/zip`, `/d/m/:token`, `/d/m/:token/zip` menggunakan `archiver`).
+- [x] Porting `Admin/CtqDocumentController` (CRUD dokumen, points, attachments, label groups, regenerate token 40 karakter).
+- [x] Porting `CtqDocumentPortalController` (`/ctq-documents`, `/ctq-documents/:model`).
+- [x] Porting `PublicCtqDocumentController` tanpa login (`/d/f/:token`, `/d/l/:token`, `/d/l/:token/zip`, `/d/m/:token`, `/d/m/:token/zip` menggunakan `archiver`).
 
 ### Fase 6 — Modul RQC (Roving Mobile, Admin RQC, Impor RQC, Notifikasi)
-- [ ] Porting `RqcInspectionService` sebagai satu-satunya jalur tulis:
+- [x] Porting `RqcInspectionService` sebagai satu-satunya jalur tulis:
   - Sesi multi-area (`rqc_inspection_areas`), unique slot `(user_id, inspected_date, checking_time, cell_id)`.
   - Snapshot `qty_check` & tipe CTQ saat sesi dibuat.
   - Detail per defect di `rqc_item_defects` (action plan & root cause wajib saat qty > 0) + legacy mirror.
   - Validasi penugasan model roving (`model_user`) dan peringatan saat target > 2 sesi/cell/hari.
   - Koreksi sesi (bebas tambah/hapus area, minimal 1 area tersisa, tercatat di activity log).
-- [ ] Porting `RqcInputController` (`/rqc/*`: model picker, wizard 3 langkah, `/rqc/input/cek-sesi`, riwayat & koreksi).
-- [ ] Porting `Admin/RqcInspectionController` (daftar, input atas nama roving + `created_by`, koreksi, bulk destroy, ekspor XLSX dengan `exceljs`).
-- [ ] Porting `Admin/RqcImportController` (`RqcImportService`) dan `Admin/NotificationController` (`/admin/notifications/*`).
+- [x] Porting `RqcInputController` (`/rqc/*`: model picker, wizard 3 langkah, `/rqc/input/cek-sesi`, riwayat & koreksi).
+- [x] Porting `Admin/RqcInspectionController` (daftar, input atas nama roving + `created_by`, koreksi, bulk destroy, ekspor XLSX dengan `exceljs`).
+- [x] Porting `Admin/RqcImportController` (`RqcImportService`) dan `Admin/NotificationController` (`/admin/notifications/*`).
 
 ### Fase 7 — Modul TQC (Impor ERP, Data TQC, Kalender Produksi)
 - [ ] Porting `TqcImportService` & `TqcTemplateBuilder` (`exceljs` + `csv-parse`):
