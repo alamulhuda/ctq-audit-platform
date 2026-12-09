@@ -5,8 +5,11 @@ import DashboardWidgets from '#services/dashboard_widgets'
 
 export default class DashboardSetting extends BaseModel {
   static table = 'dashboard_settings'
+  static readonly WEEK_DAYS = [1, 2, 3, 4, 5]
+  static readonly FALLBACK_RANGE_DAYS = 30
+  static readonly CHART_POINT_WIDTH = 32
   static readonly CHART_POINT_WIDTH_MIN = 16
-  static readonly CHART_POINT_WIDTH_MAX = 96
+  static readonly CHART_POINT_WIDTH_MAX = 120
 
   static defaults() {
     return {

@@ -1,0 +1,540 @@
+import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
+import env from '#start/env'
+import Area from '#models/area'
+import Article from '#models/article'
+import Cell from '#models/cell'
+import CtqType from '#models/ctq_type'
+import Model from '#models/model'
+import ModelCell from '#models/model_cell'
+import ModelProcess from '#models/model_process'
+import ProcessDefect from '#models/process_defect'
+import PurchaseOrder from '#models/purchase_order'
+import RqcInspection from '#models/rqc_inspection'
+import RqcItem from '#models/rqc_item'
+import RqcItemDefect from '#models/rqc_item_defect'
+import TqcDailyCheck from '#models/tqc_daily_check'
+import TqcDefect from '#models/tqc_defect'
+import TqcImport from '#models/tqc_import'
+import TqcInspection from '#models/tqc_inspection'
+import User from '#models/user'
+import UspGroup from '#models/usp_group'
+import UspGroupTqcDefect from '#models/usp_group_tqc_defect'
+import AuditDashboardService from '#services/audit_dashboard_service'
+import DashboardFilters from '#services/dashboard_filters'
+import PasswordService from '#services/password_service'
+import TqcDashboardService from '#services/tqc_dashboard_service'
+
+const baseUrl = `http://${env.get('HOST')}:${env.get('PORT')}`
+
+class CookieJar {
+  private cookies = new Map<string, string>()
+
+  capture(res: Response) {
+    const rawList =
+      typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : []
+    for (const raw of rawList) {
+      const [pair] = raw.split(';')
+      const eqIdx = pair.indexOf('=')
+      if (eqIdx === -1) continue
+      const name = pair.slice(0, eqIdx).trim()
+      const value = pair.slice(eqIdx + 1).trim()
+      if (value === '' || value === 'deleted') {
+        this.cookies.delete(name)
+      } else {
+        this.cookies.set(name, value)
+      }
+    }
+  }
+
+  header(): string {
+    return [...this.cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; ')
+  }
+
+  xsrfToken(): string | null {
+    const raw = this.cookies.get('XSRF-TOKEN')
+    return raw ? decodeURIComponent(raw) : null
+  }
+}
+
+async function loginAs(identifier: string, password: string): Promise<CookieJar> {
+  const jar = new CookieJar()
+  const getLogin = await fetch(`${baseUrl}/login`)
+  jar.capture(getLogin)
+
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    accept: 'application/json',
+    cookie: jar.header(),
+  }
+  const xsrf = jar.xsrfToken()
+  if (xsrf) {
+    headers['x-xsrf-token'] = xsrf
+  }
+
+  const postLogin = await fetch(`${baseUrl}/login`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email: identifier, password }),
+    redirect: 'manual',
+  })
+  jar.capture(postLogin)
+
+  return jar
+}
+
+test.group('Fase 8 Dashboards PostgreSQL Aggregations & Routes', (group) => {
+  group.each.setup(async () => {
+    await db.beginGlobalTransaction()
+    return () => db.rollbackGlobalTransaction()
+  })
+
+  test('AuditDashboardService computes active-process sample, Mon-Fri Week 1-5, ModelCellVisibility, findingRows, USP & CTQ', async ({
+    assert,
+  }) => {
+    const roving = await User.create({
+      nik: 'ROV-F8-1',
+      name: 'Roving F8',
+      email: 'rov-f8@example.com',
+      password: 'x',
+      role: 'roving',
+      isActive: true,
+      canAccessDashboard: false,
+      canAccessDocuments: false,
+    })
+
+    const model = await Model.create({ name: 'MODEL F8 AUDIT', isActive: true })
+    const area1 = await Area.create({ name: 'Cutting F8' })
+    const cell1 = await Cell.create({ name: 'F1-81', factory: 'Factory 1' })
+    const cell2 = await Cell.create({ name: 'F1-82', factory: 'Factory 1' })
+    const ctqType = await CtqType.create({ name: 'Bonding F8' })
+    const po = await PurchaseOrder.create({ poNumber: 'PO-F8-01', modelId: model.id })
+
+    const activeProc = await ModelProcess.create({
+      modelId: model.id,
+      areaId: area1.id,
+      ctqTypeId: ctqType.id,
+      name: 'Skiving Active',
+      qtyCheckDefault: 20,
+      isUsp: true,
+      sortOrder: 1,
+      isActive: true,
+    })
+    const inactiveProc = await ModelProcess.create({
+      modelId: model.id,
+      areaId: area1.id,
+      ctqTypeId: ctqType.id,
+      name: 'Skiving Inactive',
+      qtyCheckDefault: 30,
+      isUsp: false,
+      sortOrder: 2,
+      isActive: false,
+    })
+
+    const defect1 = await ProcessDefect.create({
+      modelProcessId: activeProc.id,
+      name: 'Uneven Skive',
+      sortOrder: 1,
+      isActive: true,
+    })
+    const defect2 = await ProcessDefect.create({
+      modelProcessId: inactiveProc.id,
+      name: 'Old Defect',
+      sortOrder: 1,
+      isActive: true,
+    })
+
+    const uspGroup = await UspGroup.create({
+      modelId: model.id,
+      name: 'USP Group A',
+      sortOrder: 1,
+      isActive: true,
+    })
+    activeProc.uspGroupId = uspGroup.id
+    await activeProc.save()
+
+    // Jumat 2026-12-04 (weekday) di cell1 (MORNING)
+    const inspFri = await RqcInspection.create({
+      userId: roving.id,
+      createdBy: roving.id,
+      inspectedDate: DateTime.fromISO('2026-12-04'),
+      checkingTime: 'MORNING',
+      cellId: cell1.id,
+      modelId: model.id,
+      purchaseOrderId: po.id,
+    })
+    await inspFri.related('areas').sync([area1.id])
+
+    const itemActive = await RqcItem.create({
+      rqcInspectionId: inspFri.id,
+      modelProcessId: activeProc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 20,
+      qtyDefect: 2,
+      actionPlan: 'Item mirror action',
+      photo: 'rqc/mirror-photo.jpg',
+    })
+    // Item milik proses nonaktif: TIDAK boleh dihitung
+    const itemInactive = await RqcItem.create({
+      rqcInspectionId: inspFri.id,
+      modelProcessId: inactiveProc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 30,
+      qtyDefect: 5,
+    })
+    await RqcItemDefect.create({
+      rqcItemId: itemInactive.id,
+      processDefectId: defect2.id,
+      qty: 5,
+      rootCause: 'x',
+      actionPlan: 'y',
+    })
+
+    // Item defect dengan detail kosong (uji fallback mirror item-level)
+    await RqcItemDefect.create({
+      rqcItemId: itemActive.id,
+      processDefectId: defect1.id,
+      qty: 2,
+      rootCause: 'Operator baru',
+      actionPlan: null, // fallback ke 'Item mirror action'
+      photo: null, // fallback ke 'rqc/mirror-photo.jpg'
+    })
+
+    // Sabtu 2026-12-05 (weekend) di cell1 (AFTERNOON) -> masuk DAILY, diabaikan WEEKLY
+    const inspSat = await RqcInspection.create({
+      userId: roving.id,
+      createdBy: roving.id,
+      inspectedDate: DateTime.fromISO('2026-12-05'),
+      checkingTime: 'AFTERNOON',
+      cellId: cell1.id,
+      modelId: model.id,
+      purchaseOrderId: po.id,
+    })
+    await RqcItem.create({
+      rqcInspectionId: inspSat.id,
+      modelProcessId: activeProc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 20,
+      qtyDefect: 0,
+    })
+
+    // Senin 2026-12-07 (Week 1) di cell2 (AFTERNOON)
+    const inspMon = await RqcInspection.create({
+      userId: roving.id,
+      createdBy: roving.id,
+      inspectedDate: DateTime.fromISO('2026-12-07'),
+      checkingTime: 'AFTERNOON',
+      cellId: cell2.id,
+      modelId: model.id,
+      purchaseOrderId: po.id,
+    })
+    await RqcItem.create({
+      rqcInspectionId: inspMon.id,
+      modelProcessId: activeProc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 20,
+      qtyDefect: 0,
+    })
+
+    // DAILY: 3 sesi x 20 = 60 sample, 2 defect (proses nonaktif 30/5 diabaikan)
+    const dailyFilters = DashboardFilters.forDates(
+      DateTime.fromISO('2026-12-01'),
+      DateTime.fromISO('2026-12-10'),
+      'daily',
+      model.id
+    )
+    const dailySummary = await AuditDashboardService.summary(dailyFilters)
+    assert.equal(dailySummary.sessions, 3)
+    assert.equal(dailySummary.sample, 60)
+    assert.equal(dailySummary.defect, 2)
+    assert.approximately(dailySummary.defect_rate!, 2 / 60, 0.0001)
+
+    // WEEKLY: Sabtu 2026-12-05 diabaikan -> sisa Jumat + Senin = 40 sample, 2 defect
+    const weeklyFilters = dailyFilters.withPeriod('weekly')
+    const weeklySummary = await AuditDashboardService.summary(weeklyFilters)
+    assert.equal(weeklySummary.sessions, 2)
+    assert.equal(weeklySummary.sample, 40)
+    assert.equal(weeklySummary.defect, 2)
+
+    const weeklySeries = await AuditDashboardService.series(weeklyFilters, 'weekly')
+    // Range 1-10 Des memiliki Week 1 (1-7 Des, key 2026-12-01) dan Week 2 (8-14 Des, key 2026-12-08)
+    assert.isAtLeast(weeklySeries.length, 2)
+    assert.equal(weeklySeries[0].key, '2026-12-01')
+    assert.equal(weeklySeries[0].label, 'Week 1')
+    assert.equal(weeklySeries[0].sample, 40)
+
+    // Checking time breakdown
+    const checkingTimes = await AuditDashboardService.checkingTimeBreakdown(
+      dailyFilters,
+      model.id,
+      area1.id
+    )
+    const morning = checkingTimes.find((c) => c.value === 'MORNING')!
+    const afternoon = checkingTimes.find((c) => c.value === 'AFTERNOON')!
+    assert.equal(morning.label, 'Pagi')
+    assert.equal(morning.sample, 20)
+    assert.equal(morning.defect, 2)
+    assert.equal(afternoon.label, 'Sore')
+    assert.equal(afternoon.sample, 40)
+    assert.equal(afternoon.defect, 0)
+
+    // findingRows + legacy mirror fallback
+    const findings = await AuditDashboardService.findingRows(dailyFilters)
+    assert.lengthOf(findings, 1)
+    assert.equal(findings[0].defect, 'Uneven Skive')
+    assert.equal(findings[0].action_plan, 'Item mirror action')
+    assert.equal(findings[0].photo_url, '/storage/rqc/mirror-photo.jpg')
+
+    // USP summary & defect rates (dengan fallback NO DEFECT)
+    const uspDefects = await AuditDashboardService.uspDefectRates(dailyFilters, [activeProc.id])
+    assert.isTrue(uspDefects.some((d) => d.name === 'Uneven Skive' && d.qty === 2))
+    assert.isTrue(uspDefects.some((d) => d.name === 'NO DEFECT' && d.qty === 0))
+
+    // CTQ Type breakdown
+    const ctqBreakdown = await AuditDashboardService.ctqTypeBreakdown(dailyFilters, model.id)
+    assert.lengthOf(ctqBreakdown, 1)
+    assert.equal(ctqBreakdown[0].name, 'Bonding F8')
+    assert.equal(ctqBreakdown[0].sample, 60)
+
+    // ModelCellVisibility: hanya cell2 aktif -> cell1 disembunyikan (20 sample, 0 defect)
+    await ModelCell.create({ modelId: model.id, cellId: cell1.id, isActive: false })
+    await ModelCell.create({ modelId: model.id, cellId: cell2.id, isActive: true })
+
+    const visibleSummary = await AuditDashboardService.summary(dailyFilters)
+    assert.equal(visibleSummary.sessions, 1)
+    assert.equal(visibleSummary.sample, 20)
+    assert.equal(visibleSummary.defect, 0)
+
+    // Jika semua cell nonaktif -> 0 tanpa SQL error
+    await ModelCell.query().where('model_id', model.id).update({ is_active: false })
+    const emptySummary = await AuditDashboardService.summary(dailyFilters)
+    assert.equal(emptySummary.sample, 0)
+    assert.equal(emptySummary.defect, 0)
+    assert.isNull(emptySummary.pass_rate)
+  })
+
+  test('TqcDashboardService uses tqc_daily_checks denominator, Mon-Fri filter, and area/defect breakdowns', async ({
+    assert,
+  }) => {
+    const admin = await User.create({
+      nik: 'ADM-F8-TQC',
+      name: 'Admin TQC',
+      email: 'adm-tqc-f8@example.com',
+      password: 'x',
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const model = await Model.create({ name: 'MODEL TQC F8', isActive: true })
+    const cell = await Cell.create({ name: 'F1-83', factory: 'Factory 1' })
+    const article = await Article.create({ code: 'ART-F8', isActive: true })
+    await article.related('models').attach([model.id])
+    const po = await PurchaseOrder.create({
+      poNumber: 'PO-TQC-F8',
+      modelId: model.id,
+      articleId: article.id,
+    })
+
+    const imp = await TqcImport.create({
+      userId: admin.id,
+      fileName: 'tqc-f8.xlsx',
+      status: 'completed',
+      rowsRead: 2,
+      rowsImported: 2,
+      rowsCreated: 2,
+      rowsSkipped: 0,
+      rowsFailed: 0,
+      defectQty: 12,
+    })
+
+    // Kalender produksi Jumat 2026-12-04: 960, Sabtu 2026-12-05: 960
+    await TqcDailyCheck.create({
+      checkDate: DateTime.fromISO('2026-12-04'),
+      cellId: cell.id,
+      modelId: model.id,
+      targetPerHour: 120,
+      hours: 8,
+      qtyCheck: 960,
+      origin: 'file',
+    })
+    await TqcDailyCheck.create({
+      checkDate: DateTime.fromISO('2026-12-05'),
+      cellId: cell.id,
+      modelId: model.id,
+      targetPerHour: 120,
+      hours: 8,
+      qtyCheck: 960,
+      origin: 'file',
+    })
+
+    // Inspeksi TQC
+    const inspFri = await TqcInspection.create({
+      tqcImportId: imp.id,
+      inspectedDate: DateTime.fromISO('2026-12-04'),
+      timeStart: 'A007',
+      cellId: cell.id,
+      purchaseOrderId: po.id,
+      articleId: article.id,
+      category: 'Assembly',
+    })
+    await TqcDefect.create({
+      tqcInspectionId: inspFri.id,
+      defectName: 'Dirty',
+      defectCode: 'D01',
+      qty: 12,
+    })
+
+    const inspSat = await TqcInspection.create({
+      tqcImportId: imp.id,
+      inspectedDate: DateTime.fromISO('2026-12-05'),
+      timeStart: 'A008',
+      cellId: cell.id,
+      purchaseOrderId: po.id,
+      articleId: article.id,
+      category: 'Assembly',
+    })
+    await TqcDefect.create({
+      tqcInspectionId: inspSat.id,
+      defectName: 'Dirty',
+      defectCode: 'D01',
+      qty: 4,
+    })
+
+    const dailyFilters = DashboardFilters.forDates(
+      DateTime.fromISO('2026-12-01'),
+      DateTime.fromISO('2026-12-10'),
+      'daily',
+      model.id
+    )
+    const dailySummary = await TqcDashboardService.summary(dailyFilters)
+    assert.equal(dailySummary.sample, 1920) // 2 x 960 dari kalender
+    assert.equal(dailySummary.defect, 16)
+    assert.approximately(dailySummary.defect_rate!, 16 / 1920, 0.0001)
+
+    // Weekly excludes Sabtu 2026-12-05
+    const weeklySummary = await TqcDashboardService.summary(dailyFilters.withPeriod('weekly'))
+    assert.equal(weeklySummary.sample, 960)
+    assert.equal(weeklySummary.defect, 12)
+
+    const areas = await TqcDashboardService.areaBreakdown(dailyFilters)
+    assert.lengthOf(areas, 1)
+    assert.equal(areas[0].name, 'Assembly')
+    assert.equal(areas[0].defect, 16)
+
+    const mapped = await TqcDashboardService.summaryForDefects(dailyFilters, ['  dirty  '])
+    assert.equal(mapped.defect, 16)
+    assert.isTrue(mapped.mapped)
+  })
+
+  test('Dashboard HTTP routes enforce role access and render expected Inertia pages', async ({
+    assert,
+  }) => {
+    const hash = await PasswordService.hash('secret1234')
+    await User.create({
+      nik: 'ADM-HTTP-8',
+      name: 'Admin HTTP 8',
+      email: 'adm-http-8@example.com',
+      password: hash,
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+    await User.create({
+      nik: 'AUD-HTTP-8',
+      name: 'Auditor HTTP 8',
+      email: 'aud-http-8@example.com',
+      password: hash,
+      role: 'auditor',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+    await User.create({
+      nik: 'ROV-HTTP-8',
+      name: 'Roving HTTP 8',
+      email: 'rov-http-8@example.com',
+      password: hash,
+      role: 'roving',
+      isActive: true,
+      canAccessDashboard: false,
+      canAccessDocuments: false,
+    })
+
+    const model = await Model.create({ name: 'HTTP ROUTE MODEL', isActive: true })
+    const area = await Area.create({ name: 'Assembly HTTP' })
+    const ctqType = await CtqType.create({ name: 'Stitching HTTP' })
+    const proc = await ModelProcess.create({
+      modelId: model.id,
+      areaId: area.id,
+      ctqTypeId: ctqType.id,
+      name: 'Backseam HTTP',
+      qtyCheckDefault: 20,
+      isUsp: true,
+      sortOrder: 1,
+      isActive: true,
+    })
+    const uspGroup = await UspGroup.create({
+      modelId: model.id,
+      name: 'USP HTTP',
+      sortOrder: 1,
+      isActive: true,
+    })
+    proc.uspGroupId = uspGroup.id
+    await proc.save()
+    await UspGroupTqcDefect.create({
+      uspGroupId: uspGroup.id,
+      defectName: 'Open Stitch',
+      defectCode: 'OS',
+    })
+
+    // 1. Admin dapat mengakses semua halaman dashboard auditor + admin dashboard
+    const adminJar = await loginAs('ADM-HTTP-8', 'secret1234')
+    const adminPages: Array<[string, string]> = [
+      ['/', 'Dashboard/Home'],
+      [`/dashboard?model_id=${model.id}`, 'Dashboard'],
+      [`/dashboard/rqc?model_id=${model.id}`, 'Dashboard/Rqc'],
+      [`/dashboard/tqc?model_id=${model.id}`, 'Dashboard/Tqc'],
+      [`/dashboard/defect-ctq?model_id=${model.id}`, 'Dashboard/DefectCtq'],
+      [`/dashboard/rqc/immediate-action?model_id=${model.id}`, 'Dashboard/ImmediateAction'],
+      [`/dashboard/ctq/${ctqType.id}?model_id=${model.id}`, 'Dashboard/CtqType'],
+      ['/admin', 'Admin/Dashboard'],
+    ]
+
+    for (const [urlPath, component] of adminPages) {
+      const res = await fetch(`${baseUrl}${urlPath}`, {
+        headers: { cookie: adminJar.header() },
+        redirect: 'manual',
+      })
+      const body = await res.text()
+      assert.equal(res.status, 200, `Expected 200 on ${urlPath}, got ${res.status}`)
+      assert.include(body, component)
+    }
+
+    // 2. Auditor dapat mengakses /dashboard, ditolak 403 di /admin
+    const auditorJar = await loginAs('AUD-HTTP-8', 'secret1234')
+    const audDash = await fetch(`${baseUrl}/dashboard?model_id=${model.id}`, {
+      headers: { cookie: auditorJar.header() },
+      redirect: 'manual',
+    })
+    assert.equal(audDash.status, 200)
+
+    const audAdmin = await fetch(`${baseUrl}/admin`, {
+      headers: { cookie: auditorJar.header() },
+      redirect: 'manual',
+    })
+    assert.equal(audAdmin.status, 403)
+
+    // 3. Roving dialihkan ke /rqc saat mengakses /dashboard
+    const rovingJar = await loginAs('ROV-HTTP-8', 'secret1234')
+    const rovDash = await fetch(`${baseUrl}/dashboard`, {
+      headers: { cookie: rovingJar.header() },
+      redirect: 'manual',
+    })
+    assert.equal(rovDash.status, 302)
+    assert.include(rovDash.headers.get('location') ?? '', '/rqc')
+  })
+})
