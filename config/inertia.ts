@@ -1,26 +1,37 @@
 import { defineConfig } from '@adonisjs/inertia'
 import type { InferSharedProps } from '@adonisjs/inertia/types'
+import db from '@adonisjs/lucid/services/db'
 
 const inertiaConfig = defineConfig({
-  /**
-   * Path to the Edge view that will be used as the root view for Inertia responses
-   */
   rootView: 'inertia_layout',
 
-  /**
-   * Data that should be shared with all rendered pages
-   */
   sharedData: {
-    // user: (ctx) => ctx.inertia.always(() => ctx.auth.user),
+    auth: (ctx) => ({
+      user: ctx.auth?.user ? ctx.auth.user.toInertiaUser() : null,
+    }),
+    flash: (ctx) => ({
+      success: ctx.session?.flashMessages.get('success') ?? null,
+      warning: ctx.session?.flashMessages.get('warning') ?? null,
+      error: ctx.session?.flashMessages.get('error') ?? null,
+    }),
+    errors: (ctx) => ctx.session?.flashMessages.get('errors') ?? {},
+    unread_notifications_count: async (ctx) => {
+      const user = ctx.auth?.user
+      if (!user || !user.isAdmin()) return 0
+      const row = await db
+        .from('notifications')
+        .where('notifiable_id', user.id)
+        .whereNull('read_at')
+        .count('* as total')
+        .first()
+      return Number(row?.total ?? 0)
+    },
   },
 
-  /**
-   * Options for the server-side rendering
-   */
   ssr: {
     enabled: false,
-    entrypoint: 'inertia/app/ssr.ts'
-  }
+    entrypoint: 'inertia/app/ssr.ts',
+  },
 })
 
 export default inertiaConfig

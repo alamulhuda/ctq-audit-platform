@@ -47,5 +47,10 @@ router.use([
  */
 export const middleware = router.named({
   guest: () => import('#middleware/guest_middleware'),
-  auth: () => import('#middleware/auth_middleware')
+  auth: () => import('#middleware/auth_middleware'),
+  admin: () => import('#middleware/ensure_admin_middleware'),
+  roving: () => import('#middleware/ensure_roving_middleware'),
+  dashboardAccess: () => import('#middleware/ensure_dashboard_access_middleware'),
+  documentManager: () => import('#middleware/ensure_document_manager_middleware'),
+  documentViewer: () => import('#middleware/ensure_document_viewer_middleware'),
 })

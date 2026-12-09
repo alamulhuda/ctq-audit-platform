@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import { BaseModel, column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
 import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
+import db from '@adonisjs/lucid/services/db'
 import Model from '#models/model'
 import RqcInspection from '#models/rqc_inspection'
 import TqcImport from '#models/tqc_import'
@@ -81,18 +82,85 @@ export default class User extends BaseModel {
   }
 
   isDocumentManager(): boolean {
-    return this.role === 'admin' || this.role === 'document'
+    return this.role === 'document'
   }
 
-  canViewDashboard(): boolean {
-    if (this.role === 'admin') return true
-    if (this.role === 'auditor') return Boolean(this.canAccessDashboard)
+  canAccessPanel(): boolean {
+    return Boolean(this.isActive) && this.isAdmin()
+  }
+
+  hasDashboardAccess(): boolean {
+    if (!this.isActive) return false
+    if (this.isAdmin() || this.isDocumentManager()) return true
+    if (this.isAuditor()) return Boolean(this.canAccessDashboard ?? true)
     return false
   }
 
-  canViewDocuments(): boolean {
-    if (this.role === 'admin' || this.role === 'document') return true
-    if (this.role === 'auditor') return Boolean(this.canAccessDocuments)
+  hasDocumentAccess(): boolean {
+    if (!this.isActive) return false
+    if (this.isAdmin() || this.isDocumentManager()) return true
+    if (this.isAuditor()) return Boolean(this.canAccessDocuments ?? true)
     return false
+  }
+
+  canManageDocuments(): boolean {
+    return Boolean(this.isActive) && (this.isAdmin() || this.isDocumentManager())
+  }
+
+  homePath(): string {
+    if (this.isAuditor()) {
+      if (!this.hasDashboardAccess() && this.hasDocumentAccess()) {
+        return '/ctq-documents'
+      }
+      return '/dashboard'
+    }
+    switch (this.role) {
+      case 'roving':
+        return '/rqc'
+      case 'admin':
+        return '/dashboard'
+      case 'document':
+        return '/admin/ctq-documents'
+      default:
+        return '/dashboard'
+    }
+  }
+
+  async hasModel(modelId: number): Promise<boolean> {
+    const row = await db
+      .from('model_user')
+      .where('user_id', this.id)
+      .where('model_id', modelId)
+      .first()
+    return Boolean(row)
+  }
+
+  async restrictedModelIds(): Promise<number[] | null> {
+    if (!this.isAuditor()) {
+      return null
+    }
+    const rows = await db.from('model_user').where('user_id', this.id).select('model_id')
+    if (rows.length === 0) {
+      return null
+    }
+    return rows.map((r) => Number(r.model_id))
+  }
+
+  async canViewModel(modelId: number): Promise<boolean> {
+    const restricted = await this.restrictedModelIds()
+    return restricted === null || restricted.includes(modelId)
+  }
+
+  toInertiaUser() {
+    return {
+      id: this.id,
+      name: this.name,
+      email: this.email,
+      role: this.role,
+      is_admin: this.isAdmin(),
+      can_access_dashboard: this.hasDashboardAccess(),
+      can_access_documents: this.hasDocumentAccess(),
+      can_manage_documents: this.canManageDocuments(),
+    }
   }
 }
