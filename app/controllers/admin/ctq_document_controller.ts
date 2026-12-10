@@ -8,6 +8,7 @@ import Model from '#models/model'
 import ActivityLogService from '#services/activity_log_service'
 import { formatPaginator } from '#services/pagination_helper'
 import StorageService from '#services/storage_service'
+import { absoluteUrl } from '#services/url_helper'
 
 const storeDocValidator = vine.compile(
   vine.object({
@@ -129,7 +130,7 @@ export default class CtqDocumentController {
       attachments_count: attachmentCounts.get(doc.id) ?? 0,
       updated_by_name: doc.updater?.name ?? null,
       updated_at: doc.updatedAt ? doc.updatedAt.toFormat('dd LLL yyyy HH:mm') : null,
-      public_url: `/d/m/${doc.publicToken}`,
+      public_url: absoluteUrl(request, `/d/m/${doc.publicToken}`),
     }))
 
     return inertia.render('Admin/CtqDocuments/Index', {
@@ -180,7 +181,7 @@ export default class CtqDocumentController {
     return response.redirect(`/admin/ctq-documents/${doc.id}/edit`)
   }
 
-  async edit({ params, inertia }: HttpContext) {
+  async edit({ params, request, inertia }: HttpContext) {
     const doc = await CtqDocument.query()
       .where('id', params.ctqDocument)
       .preload('model', (m) => m.select('id', 'name', 'photo_path', 'is_active'))
@@ -204,8 +205,8 @@ export default class CtqDocumentController {
         audit_reference_id: doc.auditReferenceId ?? '',
         overall_status: doc.overallStatus,
         public_token: doc.publicToken,
-        public_url: `/d/m/${doc.publicToken}`,
-        zip_url: `/d/m/${doc.publicToken}/zip`,
+        public_url: absoluteUrl(request, `/d/m/${doc.publicToken}`),
+        zip_url: absoluteUrl(request, `/d/m/${doc.publicToken}/zip`),
         portal_url: `/ctq-documents/${doc.modelId}`,
         next_point_number: maxPoint + 1,
         points: doc.points.map((point) => ({
@@ -226,7 +227,7 @@ export default class CtqDocumentController {
             human_size: att.humanFileSize(),
             is_image: Boolean(att.isImage),
             preview_url: att.isImage ? StorageService.publicUrl(att.filePath) : null,
-            download_url: `/d/f/${att.publicToken}`,
+            download_url: absoluteUrl(request, `/d/f/${att.publicToken}`),
             public_token: att.publicToken,
           })),
         })),

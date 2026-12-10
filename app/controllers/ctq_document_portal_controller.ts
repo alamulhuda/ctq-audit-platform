@@ -4,6 +4,7 @@ import app from '@adonisjs/core/services/app'
 import CtqDocument from '#models/ctq_document'
 import Model from '#models/model'
 import StorageService from '#services/storage_service'
+import { absoluteUrl } from '#services/url_helper'
 
 function slugify(input: string): string {
   return input
@@ -35,7 +36,7 @@ async function resolveModelImageUrl(
 }
 
 export default class CtqDocumentPortalController {
-  async index({ auth, inertia }: HttpContext) {
+  async index({ auth, request, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
     const allowedModelIds = await user.restrictedModelIds()
 
@@ -72,8 +73,8 @@ export default class CtqDocumentPortalController {
           points_count: pointsCount,
           compliant_count: compliantCount,
           attachments_count: attachmentsCount,
-          public_url: `/d/m/${doc.publicToken}`,
-          zip_url: `/d/m/${doc.publicToken}/zip`,
+          public_url: absoluteUrl(request, `/d/m/${doc.publicToken}`),
+          zip_url: absoluteUrl(request, `/d/m/${doc.publicToken}/zip`),
           updated_at: doc.updatedAt ? doc.updatedAt.toFormat('dd LLL yyyy') : null,
         }
       })
@@ -82,7 +83,7 @@ export default class CtqDocumentPortalController {
     return inertia.render('CtqDocuments/Index', { documents })
   }
 
-  async show({ params, auth, response, inertia }: HttpContext) {
+  async show({ params, auth, request, response, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
     const model = await Model.findOrFail(params.model)
 
@@ -114,8 +115,8 @@ export default class CtqDocumentPortalController {
         development_season: doc.developmentSeason || '—',
         audit_reference_id: doc.auditReferenceId || '—',
         overall_status: doc.overallStatus,
-        public_url: `/d/m/${doc.publicToken}`,
-        zip_url: `/d/m/${doc.publicToken}/zip`,
+        public_url: absoluteUrl(request, `/d/m/${doc.publicToken}`),
+        zip_url: absoluteUrl(request, `/d/m/${doc.publicToken}/zip`),
         points: doc.points.map((point) => ({
           id: point.id,
           point_number: Number(point.pointNumber),
@@ -132,9 +133,9 @@ export default class CtqDocumentPortalController {
             human_size: att.humanFileSize(),
             is_image: Boolean(att.isImage),
             preview_url: att.isImage ? StorageService.publicUrl(att.filePath) : null,
-            download_url: `/d/f/${att.publicToken}`,
-            label_url: `/d/l/${att.publicToken}`,
-            label_zip_url: `/d/l/${att.publicToken}/zip`,
+            download_url: absoluteUrl(request, `/d/f/${att.publicToken}`),
+            label_url: absoluteUrl(request, `/d/l/${att.publicToken}`),
+            label_zip_url: absoluteUrl(request, `/d/l/${att.publicToken}/zip`),
           })),
         })),
       },

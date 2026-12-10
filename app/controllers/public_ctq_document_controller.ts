@@ -5,6 +5,7 @@ import type { Archiver } from 'archiver'
 import CtqDocument from '#models/ctq_document'
 import CtqDocumentAttachment from '#models/ctq_document_attachment'
 import StorageService from '#services/storage_service'
+import { absoluteUrl } from '#services/url_helper'
 
 async function buildZipBuffer(populate: (archive: Archiver) => void): Promise<Buffer> {
   const mod = (await import('archiver')) as unknown as {
@@ -67,7 +68,7 @@ export default class PublicCtqDocumentController {
     return response.attachment(resolved, downloadName)
   }
 
-  async showBundle({ params, inertia }: HttpContext) {
+  async showBundle({ params, request, inertia }: HttpContext) {
     const doc = await CtqDocument.query()
       .where('public_token', params.token)
       .preload('model', (m) => m.select('id', 'name'))
@@ -91,7 +92,7 @@ export default class PublicCtqDocumentController {
         audit_reference_id: doc.auditReferenceId || '—',
         overall_status: doc.overallStatus,
         total_files: totalFiles,
-        zip_url: `/d/m/${doc.publicToken}/zip`,
+        zip_url: absoluteUrl(request, `/d/m/${doc.publicToken}/zip`),
         points: doc.points.map((point) => ({
           id: point.id,
           point_number: Number(point.pointNumber),
@@ -108,8 +109,8 @@ export default class PublicCtqDocumentController {
             human_size: att.humanFileSize(),
             is_image: Boolean(att.isImage),
             preview_url: att.isImage ? StorageService.publicUrl(att.filePath) : null,
-            download_url: `/d/f/${att.publicToken}`,
-            label_zip_url: `/d/l/${att.publicToken}/zip`,
+            download_url: absoluteUrl(request, `/d/f/${att.publicToken}`),
+            label_zip_url: absoluteUrl(request, `/d/l/${att.publicToken}/zip`),
           })),
         })),
       },
@@ -164,7 +165,7 @@ export default class PublicCtqDocumentController {
     return response.send(zipBuffer)
   }
 
-  async showLabelBundle({ params, response, inertia }: HttpContext) {
+  async showLabelBundle({ params, request, response, inertia }: HttpContext) {
     const resolved = await this.resolveLabelGroup(params.token)
     if (!resolved) {
       return response.notFound('Dokumen tidak ditemukan.')
@@ -182,7 +183,7 @@ export default class PublicCtqDocumentController {
         audit_reference_id: doc.auditReferenceId || '—',
         overall_status: doc.overallStatus,
         total_files: attachments.length,
-        zip_url: `/d/l/${params.token}/zip`,
+        zip_url: absoluteUrl(request, `/d/l/${params.token}/zip`),
         points: [
           {
             id: point.id,
@@ -200,8 +201,8 @@ export default class PublicCtqDocumentController {
               human_size: att.humanFileSize(),
               is_image: Boolean(att.isImage),
               preview_url: att.isImage ? StorageService.publicUrl(att.filePath) : null,
-              download_url: `/d/f/${att.publicToken}`,
-              label_zip_url: `/d/l/${att.publicToken}/zip`,
+              download_url: absoluteUrl(request, `/d/f/${att.publicToken}`),
+              label_zip_url: absoluteUrl(request, `/d/l/${att.publicToken}/zip`),
             })),
           },
         ],

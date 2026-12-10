@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import QRCode from 'qrcode';
 import { Check, Copy, Download, QrCode, X } from 'lucide-vue-next';
 
@@ -10,6 +10,7 @@ const props = defineProps({
     url: { type: String, default: '' },
     directDownloadUrl: { type: String, default: '' },
     directLabel: { type: String, default: 'Unduh Langsung' },
+    teleportTo: { type: [String, Object], default: 'body' },
 });
 
 const emit = defineEmits(['update:open']);
@@ -17,13 +18,23 @@ const emit = defineEmits(['update:open']);
 const qrDataUrl = ref('');
 const copied = ref(false);
 
+const resolvedUrl = computed(() => {
+    if (!props.url) return '';
+    if (typeof window === 'undefined') return props.url;
+    try {
+        return new URL(props.url, window.location.origin).href;
+    } catch {
+        return props.url;
+    }
+});
+
 async function renderQr() {
-    if (!props.url) {
+    if (!resolvedUrl.value) {
         qrDataUrl.value = '';
         return;
     }
     try {
-        qrDataUrl.value = await QRCode.toDataURL(props.url, {
+        qrDataUrl.value = await QRCode.toDataURL(resolvedUrl.value, {
             width: 260,
             margin: 2,
             color: {
@@ -52,9 +63,9 @@ function close() {
 }
 
 async function copyLink() {
-    if (!props.url) return;
+    if (!resolvedUrl.value) return;
     try {
-        await navigator.clipboard.writeText(props.url);
+        await navigator.clipboard.writeText(resolvedUrl.value);
         copied.value = true;
         setTimeout(() => {
             copied.value = false;
@@ -66,10 +77,10 @@ async function copyLink() {
 </script>
 
 <template>
-    <Teleport to="body">
+    <Teleport :to="teleportTo">
         <div
             v-if="open"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
             @click.self="close"
         >
             <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200">
@@ -105,10 +116,10 @@ async function copyLink() {
                     </p>
 
                     <div class="mt-4 flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left">
-                        <span class="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-600">{{ url }}</span>
+                        <span class="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-600">{{ resolvedUrl }}</span>
                         <button
                             type="button"
-                            class="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-medium text-slate-700 shadow-xs ring-1 ring-slate-200 transition hover:bg-slate-100"
+                            class="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100"
                             @click="copyLink"
                         >
                             <Check v-if="copied" class="size-3.5 text-emerald-600" />
@@ -126,8 +137,8 @@ async function copyLink() {
                             Tutup
                         </button>
                         <a
-                            v-if="directDownloadUrl || url"
-                            :href="directDownloadUrl || url"
+                            v-if="directDownloadUrl || resolvedUrl"
+                            :href="directDownloadUrl || resolvedUrl"
                             target="_blank"
                             rel="noopener"
                             class="inline-flex items-center gap-1.5 rounded-lg bg-[#102a43] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#193d60]"
