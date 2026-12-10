@@ -742,15 +742,39 @@ const lightbox = ref(null);
                                         <div
                                             v-for="img in group.images"
                                             :key="img.id"
-                                            class="group relative flex h-full min-h-[180px] cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-sky-300"
-                                            :title="`Klik untuk perbesar — ${img.original_name}`"
-                                            @click="lightbox = img"
+                                            class="group relative flex h-full min-h-[200px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-sky-300"
                                         >
-                                            <img
-                                                :src="img.preview_url"
-                                                :alt="img.original_name"
-                                                class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
-                                            />
+                                            <div
+                                                class="flex min-h-0 flex-1 cursor-zoom-in items-center justify-center overflow-hidden p-1.5"
+                                                :title="`Klik untuk perbesar — ${img.original_name}`"
+                                                @click="lightbox = img"
+                                            >
+                                                <img
+                                                    :src="img.preview_url"
+                                                    :alt="img.original_name"
+                                                    class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
+                                                />
+                                            </div>
+                                            <div class="flex flex-none items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-1.5">
+                                                <div class="min-w-0">
+                                                    <p class="truncate text-xs font-semibold text-slate-800">
+                                                        {{ img.original_name }}
+                                                    </p>
+                                                    <p class="text-[10px] font-medium text-slate-500">
+                                                        {{ img.label }} &middot; {{ img.extension }} &middot; {{ img.human_size }}
+                                                    </p>
+                                                </div>
+                                                <a
+                                                    :href="img.download_url"
+                                                    target="_blank"
+                                                    rel="noopener"
+                                                    class="shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-white hover:text-[#164b77]"
+                                                    :title="`Unduh ${img.original_name}`"
+                                                    @click.stop
+                                                >
+                                                    <Download class="size-3.5" />
+                                                </a>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -937,16 +961,41 @@ const lightbox = ref(null);
                                     <div
                                         v-for="img in group.images"
                                         :key="img.id"
-                                        class="group relative flex cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-sky-300"
-                                        :class="isSingleSlideMode ? 'h-full min-h-[180px]' : 'aspect-[16/10]'"
-                                        :title="`Klik untuk perbesar — ${img.original_name}`"
-                                        @click="lightbox = img"
+                                        class="group relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-sky-300"
+                                        :class="isSingleSlideMode ? 'h-full min-h-[200px]' : ''"
                                     >
-                                        <img
-                                            :src="img.preview_url"
-                                            :alt="img.original_name"
-                                            class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
-                                        />
+                                        <div
+                                            class="flex cursor-zoom-in items-center justify-center overflow-hidden p-1.5"
+                                            :class="isSingleSlideMode ? 'min-h-0 flex-1' : 'aspect-[16/10]'"
+                                            :title="`Klik untuk perbesar — ${img.original_name}`"
+                                            @click="lightbox = img"
+                                        >
+                                            <img
+                                                :src="img.preview_url"
+                                                :alt="img.original_name"
+                                                class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
+                                            />
+                                        </div>
+                                        <div class="flex flex-none items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-1.5">
+                                            <div class="min-w-0">
+                                                <p class="truncate text-xs font-semibold text-slate-800">
+                                                    {{ img.original_name }}
+                                                </p>
+                                                <p class="text-[10px] font-medium text-slate-500">
+                                                    {{ img.label }} &middot; {{ img.extension }} &middot; {{ img.human_size }}
+                                                </p>
+                                            </div>
+                                            <a
+                                                :href="img.download_url"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-white hover:text-[#164b77]"
+                                                :title="`Unduh ${img.original_name}`"
+                                                @click.stop
+                                            >
+                                                <Download class="size-3.5" />
+                                            </a>
+                                        </div>
                                     </div>
                                 </div>
 

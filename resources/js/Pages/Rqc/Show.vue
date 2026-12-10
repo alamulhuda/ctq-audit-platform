@@ -117,7 +117,7 @@ function formatPercent(value) {
                 <p class="mt-2 text-sm font-medium text-slate-700">
                     {{ session.inspected_date }}
                     <span class="text-slate-300">·</span>
-                    {{ session.checking_time === 'MORNING' ? 'Pagi' : 'Sore' }}
+                    {{ session.checking_time === 'MORNING' ? 'Morning' : 'Afternoon' }}
                     <span v-if="session.article" class="text-slate-500">
                         <span class="text-slate-300">·</span>
                         {{ session.article }}

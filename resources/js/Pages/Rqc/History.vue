@@ -300,7 +300,7 @@ function passRateClass(value) {
                         <p class="mt-1.5 text-sm font-medium text-slate-700">
                             {{ session.inspected_date }}
                             <span class="text-slate-300">·</span>
-                            {{ session.checking_time === 'MORNING' ? 'Pagi' : 'Sore' }}
+                            {{ session.checking_time === 'MORNING' ? 'Morning' : 'Afternoon' }}
                             <span class="text-slate-300">·</span>
                             {{ session.cell }}
                             <span class="text-slate-300">·</span>

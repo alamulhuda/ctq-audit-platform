@@ -16,7 +16,7 @@ export default class DashboardWidgets {
       consistency: 'Consistency audit + pass rate',
       process_chart: 'Defect rate per proses',
       detail_defect: 'Detail defect',
-      qty_checking: 'Qty checking Pagi/Sore',
+      qty_checking: 'Qty checking Morning/Afternoon',
       immediate_action: 'Tombol Immediate Action',
     }
   }

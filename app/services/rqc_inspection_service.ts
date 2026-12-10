@@ -57,8 +57,8 @@ export default class RqcInspectionService {
 
   static checkingTimeOptions(): Record<string, string> {
     return {
-      MORNING: 'Pagi',
-      AFTERNOON: 'Sore',
+      MORNING: 'Morning',
+      AFTERNOON: 'Afternoon',
     }
   }
 
@@ -265,7 +265,7 @@ export default class RqcInspectionService {
     const areaIds = await this.resolveAreaIds(data.area_ids, Number(po.modelId), [], trx)
     const checkingTime = String(data.checking_time ?? '')
     if (!Object.prototype.hasOwnProperty.call(this.checkingTimeOptions(), checkingTime)) {
-      throw new RqcValidationError({ checking_time: 'Waktu pengecekan harus Pagi atau Sore.' })
+      throw new RqcValidationError({ checking_time: 'Waktu pengecekan harus Morning atau Afternoon.' })
     }
 
     const inspectedDate = DateTime.fromISO(
@@ -427,7 +427,7 @@ export default class RqcInspectionService {
     }
     const checkingTime = String(data.checking_time ?? '')
     if (!Object.prototype.hasOwnProperty.call(this.checkingTimeOptions(), checkingTime)) {
-      throw new RqcValidationError({ checking_time: 'Waktu pengecekan harus Pagi atau Sore.' })
+      throw new RqcValidationError({ checking_time: 'Waktu pengecekan harus Morning atau Afternoon.' })
     }
     const inspectedDate = DateTime.fromISO(
       data.inspected_date || DateTime.now().toISODate()!
@@ -469,7 +469,7 @@ export default class RqcInspectionService {
   ) {
     const checkingTime = String(data.checking_time ?? inspection.checkingTime)
     if (!Object.prototype.hasOwnProperty.call(this.checkingTimeOptions(), checkingTime)) {
-      throw new RqcValidationError({ checking_time: 'Waktu pengecekan harus Pagi atau Sore.' })
+      throw new RqcValidationError({ checking_time: 'Waktu pengecekan harus Morning atau Afternoon.' })
     }
     const cellId = Number(data.cell_id ?? inspection.cellId)
     const cell = await Cell.query({ client: trx }).where('id', cellId).first()

@@ -29,7 +29,7 @@ export function truncateLabel(value, max = 18) {
 }
 
 export function checkingTimeLabel(value) {
-    return value === 'AFTERNOON' ? 'Sore' : value === 'MORNING' ? 'Pagi' : value;
+    return value === 'AFTERNOON' ? 'Afternoon' : value === 'MORNING' ? 'Morning' : value;
 }
 
 export function periodLabel(period) {

@@ -335,7 +335,7 @@ function initials(name) {
                 <div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
                     <div>
                         <h3 class="text-base font-semibold tracking-tight text-foreground">Status Input RQC Hari Ini</h3>
-                        <p class="text-sm text-muted-foreground">Target 2 sesi per cell (Pagi &amp; Sore). Cell kosong tampil teratas.</p>
+                        <p class="text-sm text-muted-foreground">Target 2 sesi per cell (Morning &amp; Afternoon). Cell kosong tampil teratas.</p>
                     </div>
                     <Badge :variant="todayCells.without_input > 0 ? 'destructive' : 'success'">
                         {{ todayCells.without_input > 0 ? `${todayCells.without_input} belum input` : 'Semua terisi' }}

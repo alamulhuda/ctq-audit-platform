@@ -492,7 +492,7 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="shrink-0 text-right">
                         <p class="text-xs font-semibold text-slate-700">
-                            {{ form.checking_time === 'MORNING' ? 'Pagi' : 'Sore' }}
+                            {{ form.checking_time === 'MORNING' ? 'Morning' : 'Afternoon' }}
                         </p>
                         <p class="text-[11px] text-slate-500">
                             {{ formatDate(session.inspected_date) }}

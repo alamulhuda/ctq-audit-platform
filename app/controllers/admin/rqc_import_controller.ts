@@ -146,7 +146,7 @@ export default class RqcImportController {
       if (!hasSample && defect) {
         rows.push([
           date,
-          'Pagi',
+          'Morning',
           cell.name,
           model.name,
           firstProcess.area.name,
@@ -167,7 +167,7 @@ export default class RqcImportController {
       } else {
         rows.push([
           date,
-          'Pagi',
+          'Morning',
           cell.name,
           model.name,
           firstProcess.area.name,

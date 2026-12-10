@@ -272,10 +272,10 @@ test.group('Fase 8 Dashboards PostgreSQL Aggregations & Routes', (group) => {
     )
     const morning = checkingTimes.find((c) => c.value === 'MORNING')!
     const afternoon = checkingTimes.find((c) => c.value === 'AFTERNOON')!
-    assert.equal(morning.label, 'Pagi')
+    assert.equal(morning.label, 'Morning')
     assert.equal(morning.sample, 20)
     assert.equal(morning.defect, 2)
-    assert.equal(afternoon.label, 'Sore')
+    assert.equal(afternoon.label, 'Afternoon')
     assert.equal(afternoon.sample, 40)
     assert.equal(afternoon.defect, 0)
 

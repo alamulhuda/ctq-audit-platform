@@ -135,7 +135,9 @@ function parseDateValue(raw: unknown): string | null {
 function normalizeCheckingTime(raw: string): 'MORNING' | 'AFTERNOON' | null {
   const s = raw.trim().toLowerCase()
   if (s === 'pagi' || s === 'am' || s === 'morning' || s === '1') return 'MORNING'
-  if (s === 'sore' || s === 'pm' || s === 'afternoon' || s === '2') return 'AFTERNOON'
+  if (s === 'siang' || s === 'sore' || s === 'pm' || s === 'afternoon' || s === '2') {
+    return 'AFTERNOON'
+  }
   return null
 }
 
@@ -218,7 +220,7 @@ export default class RqcImportService {
     const guide = wb.addWorksheet('Petunjuk')
     guide.addRow(['Kolom', 'Keterangan'])
     guide.addRow(['Tanggal', 'Format YYYY-MM-DD (mis. 2026-12-09) atau DD/MM/YYYY'])
-    guide.addRow(['Waktu', 'Pagi atau Sore'])
+    guide.addRow(['Waktu', 'Morning atau Afternoon'])
     guide.addRow(['Roving (NIK/Nama)', 'NIK atau nama lengkap roving aktif yang ditugaskan pada model'])
     guide.addRow(['Qty Defect', 'Angka >= 0. Jika > 0, Action Plan wajib diisi (Root Cause opsional).'])
     guide.columns = [{ width: 22 }, { width: 65 }]
@@ -307,7 +309,7 @@ export default class RqcImportService {
         continue
       }
       if (!checkingTime) {
-        failures.push({ row: rowNum, reason: 'Waktu pengecekan harus Pagi atau Sore.' })
+        failures.push({ row: rowNum, reason: 'Waktu pengecekan harus Morning atau Afternoon.' })
         rowsFailed++
         continue
       }

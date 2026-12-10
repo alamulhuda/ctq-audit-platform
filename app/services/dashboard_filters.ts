@@ -110,8 +110,8 @@ export default class DashboardFilters {
 
   static checkingTimes(): Record<string, string> {
     return {
-      MORNING: 'Pagi',
-      AFTERNOON: 'Sore',
+      MORNING: 'Morning',
+      AFTERNOON: 'Afternoon',
     }
   }
 

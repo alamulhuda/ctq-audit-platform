@@ -75,7 +75,7 @@ test.group('Fase 2 PostgreSQL Schema & Lucid Models', (group) => {
       userId: user.id,
       createdBy: user.id,
       inspectedDate: DateTime.fromISO('2026-12-09'),
-      checkingTime: 'Pagi',
+      checkingTime: 'MORNING',
       cellId: cell.id,
       modelId: model.id,
       purchaseOrderId: po.id,
