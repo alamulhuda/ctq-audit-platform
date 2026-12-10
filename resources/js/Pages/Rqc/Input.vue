@@ -72,6 +72,12 @@ const poOptions = computed(() =>
     props.purchaseOrders.map((po) => {
         const parts = [`PO ${po.po_number}`];
 
+        if (po.article) {
+            parts.push(po.article_name ? `${po.article} (${po.article_name})` : po.article);
+        } else if (po.article_name) {
+            parts.push(po.article_name);
+        }
+
         if (Number(po.qty_order) > 0) {
             parts.push(`Qty: ${formatNumber(po.qty_order)} prs`);
         }
@@ -225,10 +231,7 @@ function defectDetailIncomplete(index, defectIndex) {
         return false;
     }
 
-    return (
-        !String(defect.action_plan ?? '').trim() ||
-        !String(defect.root_cause ?? '').trim()
-    );
+    return !String(defect.action_plan ?? '').trim();
 }
 
 function firstIncompleteDefect(index) {
@@ -947,7 +950,7 @@ async function nextStep() {
             const defectName =
                 processes.value[incomplete].defects[defectIndex]?.name ??
                 'defect';
-            clientError.value = `Lengkapi Action Plan dan Root Cause untuk defect ${defectName} pada proses ${processes.value[incomplete].name}.`;
+            clientError.value = `Lengkapi Action Plan untuk defect ${defectName} pada proses ${processes.value[incomplete].name}.`;
             scrollToProcess(incomplete);
 
             return;
@@ -998,7 +1001,7 @@ function submit() {
         const defectName =
             processes.value[incomplete].defects[defectIndex]?.name ??
             'defect';
-        clientError.value = `Lengkapi Action Plan dan Root Cause untuk defect ${defectName} pada proses ${processes.value[incomplete].name}.`;
+        clientError.value = `Lengkapi Action Plan untuk defect ${defectName} pada proses ${processes.value[incomplete].name}.`;
         scrollToProcess(incomplete);
 
         return;
@@ -1870,7 +1873,7 @@ onBeforeUnmount(() => {
                             v-if="detailIncomplete(index)"
                             class="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-700 ring-1 ring-amber-100"
                         >
-                            Action Plan dan Root Cause wajib diisi untuk setiap
+                            Action Plan wajib diisi untuk setiap
                             defect.
                         </p>
 

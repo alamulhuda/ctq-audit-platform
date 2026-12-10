@@ -59,7 +59,14 @@ const cellOptions = computed(() =>
 );
 
 const orderOptions = computed(() =>
-    props.options.orders.map((o) => ({ value: String(o.id), label: o.article ? `${o.po_number} · ${o.article}` : o.po_number })),
+    props.options.orders.map((o) => ({
+        value: String(o.id),
+        label: o.article
+            ? `${o.po_number} · ${o.article_name ? `${o.article} (${o.article_name})` : o.article}`
+            : o.article_name
+              ? `${o.po_number} · ${o.article_name}`
+              : o.po_number,
+    })),
 );
 
 function toggleArea(areaId) {
@@ -272,8 +279,8 @@ function submit() {
                                 class="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-2"
                             >
                                 <div class="space-y-1">
-                                    <Label required>Root Cause</Label>
-                                    <Input v-model="defectInputs[proc.id][d.id].root_cause" />
+                                    <Label>Root Cause (opsional)</Label>
+                                    <Input v-model="defectInputs[proc.id][d.id].root_cause" placeholder="Opsional" />
                                 </div>
                                 <div class="space-y-1">
                                     <Label required>Action Plan</Label>

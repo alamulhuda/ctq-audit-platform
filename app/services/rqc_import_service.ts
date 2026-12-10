@@ -220,7 +220,7 @@ export default class RqcImportService {
     guide.addRow(['Tanggal', 'Format YYYY-MM-DD (mis. 2026-12-09) atau DD/MM/YYYY'])
     guide.addRow(['Waktu', 'Pagi atau Sore'])
     guide.addRow(['Roving (NIK/Nama)', 'NIK atau nama lengkap roving aktif yang ditugaskan pada model'])
-    guide.addRow(['Qty Defect', 'Angka >= 0. Jika > 0, Root Cause dan Action Plan wajib diisi.'])
+    guide.addRow(['Qty Defect', 'Angka >= 0. Jika > 0, Action Plan wajib diisi (Root Cause opsional).'])
     guide.columns = [{ width: 22 }, { width: 65 }]
 
     const buf = await wb.xlsx.writeBuffer()
@@ -376,10 +376,10 @@ export default class RqcImportService {
           rowsFailed++
           continue
         }
-        if (!get(row, 'root_cause') || !get(row, 'action_plan')) {
+        if (!get(row, 'action_plan')) {
           failures.push({
             row: rowNum,
-            reason: `Root Cause & Action Plan wajib diisi saat Qty Defect > 0 (${defect.name}).`,
+            reason: `Action Plan wajib diisi saat Qty Defect > 0 (${defect.name}).`,
           })
           rowsFailed++
           continue

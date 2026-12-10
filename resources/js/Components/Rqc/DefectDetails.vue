@@ -239,9 +239,8 @@ function remove(field) {
                 >
                     Root Cause
                     <span class="font-medium normal-case text-slate-400">
-                        (penyebab)
+                        (opsional)
                     </span>
-                    <span class="text-red-500">*</span>
                 </label>
                 <input
                     v-model="defect.root_cause"

@@ -862,11 +862,6 @@ export default class RqcInspectionService {
         items: `Action plan defect ${defectName} wajib diisi.`,
       })
     }
-    if (!details.root_cause) {
-      throw new RqcValidationError({
-        items: `Root cause defect ${defectName} wajib diisi.`,
-      })
-    }
   }
 
   private static isUniqueViolation(err: unknown): boolean {

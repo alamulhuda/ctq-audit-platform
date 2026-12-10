@@ -104,7 +104,12 @@ const totalDefectRate = computed(
 
 const passRate = computed(() => Math.max(0, 1 - totalDefectRate.value));
 
-const errorList = computed(() => Object.values(form.errors));
+const clientError = ref('');
+
+const errorList = computed(() => [
+    ...(clientError.value ? [clientError.value] : []),
+    ...Object.values(form.errors),
+]);
 
 function itemTotal(item) {
     return item.defects.reduce(
@@ -276,6 +281,12 @@ function formatQty(value) {
 function poLabel(po) {
     const parts = [po.po_number];
 
+    if (po.article) {
+        parts.push(po.article_name ? `${po.article} (${po.article_name})` : po.article);
+    } else if (po.article_name) {
+        parts.push(po.article_name);
+    }
+
     if (Number(po.qty_order) > 0) {
         parts.push(`Qty: ${formatQty(po.qty_order)} prs`);
     }
@@ -296,13 +307,39 @@ function formatDate(value) {
 }
 
 function submit() {
-    // Upload file butuh multipart; PHP hanya mem-parse multipart pada POST,
-    // jadi kirim POST dengan method spoofing PUT.
+    clientError.value = '';
+
+    if (!form.area_ids.length) {
+        clientError.value = 'Pilih minimal satu area kerja sebelum menyimpan.';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+    }
+
+    for (const item of form.items) {
+        const total = itemTotal(item);
+        const qtyCheck = Number(item.qty_check) || 0;
+        if (total > qtyCheck) {
+            clientError.value = `Jumlah defect pada proses ${item.process_name} (${total}) melebihi qty check (${qtyCheck} pcs).`;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        for (const defect of item.defects) {
+            if (Number(defect.qty) > 0 && !String(defect.action_plan ?? '').trim()) {
+                clientError.value = `Action Plan wajib diisi untuk defect ${defect.name} pada proses ${item.process_name}.`;
+                return;
+            }
+        }
+    }
+
+    // Upload file butuh multipart; kirim POST dengan method spoofing PUT.
     form.transform((data) => ({ ...data, _method: 'put' })).post(
         route('rqc.history.update', props.session.id),
         {
             forceFormData: true,
             preserveScroll: true,
+            onError: () => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            },
         },
     );
 }
@@ -859,11 +896,17 @@ onBeforeUnmount(() => {
                             </button>
                             <button
                                 type="button"
-                                class="flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition"
+                                :disabled="item.defects.length === 0"
+                                class="flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45"
                                 :class="
                                     isDefect(index)
                                         ? 'bg-red-600 text-white shadow-sm'
                                         : 'text-slate-500'
+                                "
+                                :title="
+                                    item.defects.length === 0
+                                        ? 'Belum ada jenis defect pada setup CTQ proses ini'
+                                        : undefined
                                 "
                                 @click="setDefect(index)"
                             >
@@ -883,6 +926,13 @@ onBeforeUnmount(() => {
                                 Defect ({{ itemTotal(form.items[index]) }})
                             </button>
                         </div>
+
+                        <p
+                            v-if="item.defects.length === 0"
+                            class="mt-2 text-[11px] text-amber-700"
+                        >
+                            Belum ada jenis defect aktif pada setup CTQ proses ini. Tambahkan defect di panel Admin terlebih dahulu.
+                        </p>
 
                         <div v-if="isDefect(index)" class="mt-3 space-y-3">
                             <div>
@@ -982,6 +1032,14 @@ onBeforeUnmount(() => {
         <div
             class="fixed inset-x-0 bottom-[calc(73px+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 backdrop-blur"
         >
+            <div
+                v-if="errorList.length"
+                class="mx-auto w-full max-w-3xl px-4 pt-2.5"
+            >
+                <p class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 ring-1 ring-red-200">
+                    {{ errorList[0] }}
+                </p>
+            </div>
             <div class="mx-auto flex w-full max-w-3xl gap-3 px-4 py-3">
                 <Link
                     :href="route('rqc.history.show', session.id)"
