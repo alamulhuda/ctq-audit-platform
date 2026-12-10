@@ -7,10 +7,14 @@ import Model from '#models/model'
 import ModelProcess from '#models/model_process'
 import ProcessDefect from '#models/process_defect'
 import Setting from '#models/setting'
+import User from '#models/user'
+import UspGroup from '#models/usp_group'
 import ArticleCode from '#services/article_code'
 import DashboardWidgets from '#services/dashboard_widgets'
 import FactoryName from '#services/factory_name'
 import ModelSetupService from '#services/model_setup_service'
+import PasswordService from '#services/password_service'
+import { extractInertiaPage, loginWith, sendReq } from '../support/http_helper.js'
 
 test.group('Fase 4 Master Data, Setup CTQ & Settings Services', (group) => {
   group.each.setup(async () => {
@@ -88,5 +92,112 @@ test.group('Fase 4 Master Data, Setup CTQ & Settings Services', (group) => {
 
     await Setting.set('rqc_target_sessions', 2)
     assert.equal(await Setting.getValue('rqc_target_sessions', 0), 2)
+  })
+
+  test('UspGroupController syncs process_ids safely across create, update, cross-model guard, and delete', async ({
+    assert,
+  }) => {
+    const hash = await PasswordService.hash('secret1234')
+    await User.create({
+      nik: 'ADM-USP-4',
+      name: 'Admin USP',
+      email: 'adm-usp4@example.com',
+      password: hash,
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const modelA = await Model.create({ name: 'USP MODEL A', isActive: true })
+    const modelB = await Model.create({ name: 'USP MODEL B', isActive: true })
+    const area = await Area.create({ name: 'Assembly USP' })
+    const ctq = await CtqType.create({ name: 'Bonding USP' })
+
+    const procA1 = await ModelProcess.create({
+      modelId: modelA.id,
+      areaId: area.id,
+      ctqTypeId: ctq.id,
+      name: 'Process A1',
+      qtyCheckDefault: 20,
+      isUsp: false,
+      sortOrder: 1,
+      isActive: true,
+    })
+    const procA2 = await ModelProcess.create({
+      modelId: modelA.id,
+      areaId: area.id,
+      ctqTypeId: ctq.id,
+      name: 'Process A2',
+      qtyCheckDefault: 20,
+      isUsp: false,
+      sortOrder: 2,
+      isActive: true,
+    })
+    const procB1 = await ModelProcess.create({
+      modelId: modelB.id,
+      areaId: area.id,
+      ctqTypeId: ctq.id,
+      name: 'Process B1',
+      qtyCheckDefault: 20,
+      isUsp: false,
+      sortOrder: 1,
+      isActive: true,
+    })
+
+    const { jar } = await loginWith('ADM-USP-4', 'secret1234')
+
+    // 1. Create USP Group dengan procA1 + coba sisipkan procB1 (model lain -> harus diabaikan!)
+    const storeRes = await sendReq(jar, 'POST', '/admin/usp-groups', {
+      model_id: modelA.id,
+      name: 'Shoes Weight USP',
+      sort_order: 1,
+      is_active: true,
+      process_ids: [procA1.id, procB1.id],
+      tqc_defects: [{ defect_name: 'Overweight', defect_code: 'OW1' }],
+    })
+    assert.equal(storeRes.status, 302)
+
+    const group = await UspGroup.query().where('name', 'Shoes Weight USP').firstOrFail()
+    await procA1.refresh()
+    await procB1.refresh()
+    assert.equal(Number(procA1.uspGroupId), Number(group.id))
+    assert.isTrue(Boolean(procA1.isUsp))
+    assert.isNull(procB1.uspGroupId)
+    assert.isFalse(Boolean(procB1.isUsp))
+
+    // 2. GET /admin/usp-groups mengirim props processes + process_ids
+    const idxRes = await sendReq(jar, 'GET', '/admin/usp-groups')
+    assert.equal(idxRes.status, 200)
+    const page = extractInertiaPage(await idxRes.text())
+    assert.isArray(page.props.processes)
+    const renderedGroup = page.props.groups.data.find((g: { id: number }) => g.id === group.id)
+    assert.deepEqual(renderedGroup.process_ids, [Number(procA1.id)])
+
+    // 3. Update: lepas procA1, pasang procA2
+    const updRes = await sendReq(jar, 'PUT', `/admin/usp-groups/${group.id}`, {
+      model_id: modelA.id,
+      name: 'Shoes Weight USP',
+      sort_order: 1,
+      is_active: true,
+      process_ids: [procA2.id],
+      tqc_defects: [],
+    })
+    assert.equal(updRes.status, 302)
+
+    await procA1.refresh()
+    await procA2.refresh()
+    assert.isNull(procA1.uspGroupId)
+    assert.isFalse(Boolean(procA1.isUsp))
+    assert.equal(Number(procA2.uspGroupId), Number(group.id))
+    assert.isTrue(Boolean(procA2.isUsp))
+
+    // 4. Delete grup USP -> procA2 dilepas (usp_group_id = null, is_usp = false)
+    const delRes = await sendReq(jar, 'DELETE', `/admin/usp-groups/${group.id}`)
+    assert.equal(delRes.status, 302)
+
+    await procA2.refresh()
+    assert.isNull(procA2.uspGroupId)
+    assert.isFalse(Boolean(procA2.isUsp))
   })
 })

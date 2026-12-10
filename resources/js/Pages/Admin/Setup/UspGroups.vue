@@ -18,6 +18,7 @@ import Switch from '@/Components/ui/Switch.vue';
 const props = defineProps({
     groups: { type: Object, required: true },
     models: { type: Array, required: true },
+    processes: { type: Array, default: () => [] },
     tqcDefectSuggestions: { type: Array, required: true },
     filters: { type: Object, required: true },
 });
@@ -68,16 +69,49 @@ const form = useForm({
     name: '',
     sort_order: 0,
     is_active: true,
+    process_ids: [],
     tqc_defects: [],
 });
 
 const defectDraft = ref('');
+
+const availableProcesses = computed(() => {
+    const mid = Number(form.model_id);
+    if (!mid) return [];
+    return props.processes.filter((p) => Number(p.model_id) === mid);
+});
+
+watch(
+    () => form.model_id,
+    (nextModelId) => {
+        const mid = Number(nextModelId);
+        if (!mid) {
+            form.process_ids = [];
+            return;
+        }
+        const allowed = new Set(
+            props.processes.filter((p) => Number(p.model_id) === mid).map((p) => Number(p.id)),
+        );
+        form.process_ids = form.process_ids.filter((id) => allowed.has(Number(id)));
+    },
+);
+
+function toggleProcess(processId) {
+    const id = Number(processId);
+    const idx = form.process_ids.indexOf(id);
+    if (idx === -1) {
+        form.process_ids.push(id);
+    } else {
+        form.process_ids.splice(idx, 1);
+    }
+}
 
 function openCreate() {
     editing.value = null;
     form.reset();
     form.clearErrors();
     form.is_active = true;
+    form.process_ids = [];
     form.tqc_defects = [];
     defectDraft.value = '';
     sheetOpen.value = true;
@@ -90,6 +124,7 @@ function openEdit(row) {
     form.name = row.name;
     form.sort_order = row.sort_order ?? 0;
     form.is_active = Boolean(row.is_active);
+    form.process_ids = (row.process_ids ?? []).map((id) => Number(id));
     form.tqc_defects = (row.tqc_defects ?? []).map((d) => ({ ...d }));
     defectDraft.value = '';
     sheetOpen.value = true;
@@ -196,7 +231,13 @@ function confirmDelete() {
             </template>
 
             <template #cell-processes_count="{ row }">
-                <Badge :variant="row.processes_count > 0 ? 'default' : 'secondary'" class="tabular-nums">{{ row.processes_count }} proses</Badge>
+                <Badge
+                    :variant="row.processes_count > 0 ? 'default' : 'secondary'"
+                    class="tabular-nums"
+                    :title="row.process_names?.length ? row.process_names.join(', ') : undefined"
+                >
+                    {{ row.processes_count }} proses
+                </Badge>
             </template>
 
             <template #cell-tqc_defects="{ row }">
@@ -258,6 +299,58 @@ function confirmDelete() {
                         <div class="text-xs text-muted-foreground">Tampilkan sebagai tab pada halaman Defect CTQ.</div>
                     </div>
                     <Switch v-model="form.is_active" />
+                </div>
+
+                <div class="space-y-2 rounded-lg border border-border p-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-semibold text-foreground">Proses RQC</div>
+                            <div class="text-xs text-muted-foreground">Pilih proses aktif model ini yang masuk ke grup USP.</div>
+                        </div>
+                        <Badge v-if="form.model_id" variant="secondary" class="shrink-0 tabular-nums">
+                            {{ form.process_ids.length }} dipilih
+                        </Badge>
+                    </div>
+
+                    <p v-if="!form.model_id" class="text-xs text-muted-foreground">
+                        Pilih model terlebih dahulu untuk menampilkan daftar proses.
+                    </p>
+                    <p v-else-if="availableProcesses.length === 0" class="text-xs text-muted-foreground">
+                        Model ini belum memiliki proses CTQ aktif.
+                    </p>
+                    <div v-else class="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                        <label
+                            v-for="proc in availableProcesses"
+                            :key="proc.id"
+                            class="flex cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs transition"
+                            :class="
+                                form.process_ids.includes(proc.id)
+                                    ? 'border-primary/40 bg-primary/5'
+                                    : 'border-border bg-background hover:bg-muted/30'
+                            "
+                        >
+                            <span class="flex min-w-0 items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    class="size-3.5 rounded border-input text-primary focus:ring-primary"
+                                    :checked="form.process_ids.includes(proc.id)"
+                                    @change="toggleProcess(proc.id)"
+                                />
+                                <span class="truncate font-medium text-foreground">{{ proc.name }}</span>
+                            </span>
+                            <span class="flex shrink-0 items-center gap-1.5">
+                                <Badge variant="secondary" class="text-[10px]">{{ proc.area_name }}</Badge>
+                                <Badge
+                                    v-if="proc.usp_group_id && (!editing || Number(proc.usp_group_id) !== Number(editing.id))"
+                                    variant="warning"
+                                    class="text-[10px]"
+                                    :title="`Saat ini di grup ${proc.usp_group_name}`"
+                                >
+                                    {{ proc.usp_group_name }}
+                                </Badge>
+                            </span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="space-y-2 rounded-lg border border-border p-3.5">

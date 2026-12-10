@@ -15,6 +15,7 @@ const uspGroupValidator = vine.compile(
     name: vine.string().trim().minLength(1).maxLength(150),
     sort_order: vine.number().min(0).optional(),
     is_active: vine.boolean().optional(),
+    process_ids: vine.array(vine.number().positive()).optional(),
     tqc_defects: vine
       .array(
         vine.object({
@@ -34,6 +35,7 @@ export default class UspGroupController {
 
     const query = UspGroup.query()
       .preload('model', (q) => q.select('id', 'name'))
+      .preload('processes', (q) => q.select('id', 'usp_group_id', 'name').orderBy('sort_order', 'asc').orderBy('name', 'asc'))
       .preload('tqcDefects', (q) => q.select('id', 'usp_group_id', 'defect_name', 'defect_code'))
       .withCount('processes')
       .orderBy('model_id', 'asc')
@@ -56,6 +58,8 @@ export default class UspGroupController {
       sort_order: Number(g.sortOrder),
       is_active: Boolean(g.isActive),
       processes_count: Number(g.$extras.processes_count ?? 0),
+      process_ids: g.processes.map((p) => Number(p.id)),
+      process_names: g.processes.map((p) => p.name),
       tqc_defects: g.tqcDefects.map((d) => ({
         defect_name: d.defectName,
         defect_code: d.defectCode,
@@ -70,13 +74,27 @@ export default class UspGroupController {
       .orderBy('defect_name', 'asc')
       .limit(200)
 
-    const models = await Model.query()
-      .select('id', 'name', 'is_active')
-      .orderBy('name', 'asc')
+    const [models, allProcesses] = await Promise.all([
+      Model.query().select('id', 'name', 'is_active').orderBy('name', 'asc'),
+      ModelProcess.query()
+        .where('is_active', true)
+        .preload('area', (a) => a.select('id', 'name'))
+        .preload('uspGroup', (u) => u.select('id', 'name'))
+        .orderBy('sort_order', 'asc')
+        .orderBy('name', 'asc'),
+    ])
 
     return inertia.render('Admin/Setup/UspGroups', {
       groups,
       models: models.map((m) => ({ id: m.id, name: m.name, is_active: Boolean(m.isActive) })),
+      processes: allProcesses.map((p) => ({
+        id: Number(p.id),
+        model_id: Number(p.modelId),
+        area_name: p.area?.name ?? 'Area',
+        name: p.name,
+        usp_group_id: p.uspGroupId ? Number(p.uspGroupId) : null,
+        usp_group_name: p.uspGroup?.name ?? null,
+      })),
       tqcDefectSuggestions: suggestionRows.map((d) => ({
         defect_name: String(d.defect_name),
         defect_code: d.defect_code ? String(d.defect_code) : null,
@@ -87,10 +105,14 @@ export default class UspGroupController {
 
   async store({ request, response, session, auth }: HttpContext) {
     const raw = request.all()
+    const hasProcessIds = Object.prototype.hasOwnProperty.call(raw, 'process_ids')
     const data = await uspGroupValidator.validate({
       ...raw,
       model_id: Number(raw.model_id),
       sort_order: raw.sort_order !== undefined && raw.sort_order !== '' ? Number(raw.sort_order) : 0,
+      process_ids: Array.isArray(raw.process_ids)
+        ? [...new Set(raw.process_ids.map((id: unknown) => Number(id)).filter((n: number) => n > 0))]
+        : undefined,
     })
 
     const group = await db.transaction(async (trx) => {
@@ -104,6 +126,9 @@ export default class UspGroupController {
         { client: trx }
       )
       await this.syncTqcDefects(created.id, data.tqc_defects ?? [], trx)
+      if (hasProcessIds) {
+        await this.syncProcesses(created.id, data.model_id, data.process_ids ?? [], trx)
+      }
       return created
     })
 
@@ -123,10 +148,15 @@ export default class UspGroupController {
   async update({ params, request, response, session, auth }: HttpContext) {
     const group = await UspGroup.findOrFail(params.uspGroup)
     const raw = request.all()
+    const hasProcessIds = Object.prototype.hasOwnProperty.call(raw, 'process_ids')
+    const prevModelId = Number(group.modelId)
     const data = await uspGroupValidator.validate({
       ...raw,
       model_id: Number(raw.model_id),
       sort_order: raw.sort_order !== undefined && raw.sort_order !== '' ? Number(raw.sort_order) : 0,
+      process_ids: Array.isArray(raw.process_ids)
+        ? [...new Set(raw.process_ids.map((id: unknown) => Number(id)).filter((n: number) => n > 0))]
+        : undefined,
     })
 
     await db.transaction(async (trx) => {
@@ -139,6 +169,14 @@ export default class UspGroupController {
       })
       await group.save()
       await this.syncTqcDefects(group.id, data.tqc_defects ?? [], trx)
+      if (hasProcessIds) {
+        await this.syncProcesses(group.id, data.model_id, data.process_ids ?? [], trx)
+      } else if (prevModelId !== data.model_id) {
+        await ModelProcess.query({ client: trx })
+          .where('usp_group_id', group.id)
+          .whereNot('model_id', data.model_id)
+          .update({ usp_group_id: null, is_usp: false })
+      }
     })
 
     await ActivityLogService.log({
@@ -162,7 +200,7 @@ export default class UspGroupController {
     await db.transaction(async (trx) => {
       await ModelProcess.query({ client: trx })
         .where('usp_group_id', group.id)
-        .update({ usp_group_id: null })
+        .update({ usp_group_id: null, is_usp: false })
       await UspGroupTqcDefect.query({ client: trx }).where('usp_group_id', group.id).delete()
       group.useTransaction(trx)
       await group.delete()
@@ -203,6 +241,36 @@ export default class UspGroupController {
         },
         { client: trx }
       )
+    }
+  }
+
+  private async syncProcesses(
+    uspGroupId: number,
+    modelId: number,
+    processIds: number[],
+    trx: TransactionClientContract
+  ) {
+    const validIds =
+      processIds.length > 0
+        ? (
+            await ModelProcess.query({ client: trx })
+              .where('model_id', modelId)
+              .whereIn('id', processIds)
+              .select('id')
+          ).map((p) => Number(p.id))
+        : []
+
+    const detachQuery = ModelProcess.query({ client: trx }).where('usp_group_id', uspGroupId)
+    if (validIds.length > 0) {
+      detachQuery.whereNotIn('id', validIds)
+    }
+    await detachQuery.update({ usp_group_id: null, is_usp: false })
+
+    if (validIds.length > 0) {
+      await ModelProcess.query({ client: trx })
+        .where('model_id', modelId)
+        .whereIn('id', validIds)
+        .update({ usp_group_id: uspGroupId, is_usp: true })
     }
   }
 }
