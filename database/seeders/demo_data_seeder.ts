@@ -188,7 +188,7 @@ export default class DemoDataSeeder extends BaseSeeder {
       }
     )
 
-    await ModelProcess.firstOrCreate(
+    const procShelltoe = await ModelProcess.firstOrCreate(
       { modelId: model2.id, areaId: assembly.id, name: 'Shelltoe Bonding' },
       {
         modelId: model2.id,
@@ -199,6 +199,15 @@ export default class DemoDataSeeder extends BaseSeeder {
         sortOrder: 1,
         isActive: true,
       }
+    )
+
+    await ProcessDefect.firstOrCreate(
+      { modelProcessId: procShelltoe.id, name: 'Open Shelltoe' },
+      { modelProcessId: procShelltoe.id, name: 'Open Shelltoe', sortOrder: 1, isActive: true }
+    )
+    await ProcessDefect.firstOrCreate(
+      { modelProcessId: procShelltoe.id, name: 'Glue Stain' },
+      { modelProcessId: procShelltoe.id, name: 'Glue Stain', sortOrder: 2, isActive: true }
     )
 
     const defCut = await ProcessDefect.firstOrCreate(

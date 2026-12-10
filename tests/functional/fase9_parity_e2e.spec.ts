@@ -12,13 +12,15 @@ import ModelProcess from '#models/model_process'
 import ProcessDefect from '#models/process_defect'
 import PurchaseOrder from '#models/purchase_order'
 import RqcInspection from '#models/rqc_inspection'
+import RqcItemDefect from '#models/rqc_item_defect'
 import TqcDailyCheck from '#models/tqc_daily_check'
 import TqcDefect from '#models/tqc_defect'
 import User from '#models/user'
 import AuditDashboardService from '#services/audit_dashboard_service'
 import PasswordService from '#services/password_service'
 import RqcImportService from '#services/rqc_import_service'
-import { extractInertiaPage, loginWith, sendReq } from '../support/http_helper.js'
+import StorageService from '#services/storage_service'
+import { baseUrl, extractInertiaPage, loginWith, sendReq } from '../support/http_helper.js'
 
 test.group('Fase 9 End-to-End Workflows & Mathematical Parity', (group) => {
   group.each.setup(async () => {
@@ -420,5 +422,143 @@ test.group('Fase 9 End-to-End Workflows & Mathematical Parity', (group) => {
 
     const forbiddenRes = await sendReq(audJar, 'GET', `/dashboard?model_id=${modelB.id}`)
     assert.equal(forbiddenRes.status, 403)
+  })
+
+  test('RQC multipart FormData persists defect photo & action plan photo on create and update (_method=put)', async ({
+    assert,
+  }) => {
+    const hash = await PasswordService.hash('secret1234')
+    const roving = await User.create({
+      nik: 'ROV-PHOTO-9',
+      name: 'Roving Photo',
+      email: 'rov-photo9@example.com',
+      password: hash,
+      role: 'roving',
+      isActive: true,
+      canAccessDashboard: false,
+      canAccessDocuments: false,
+    })
+
+    const model = await Model.create({ name: 'PHOTO TEST MODEL 9', isActive: true })
+    await roving.related('assignedModels').attach([model.id])
+    const area = await Area.create({ name: 'Cutting Photo 9' })
+    const cell = await Cell.create({ name: 'F1-PH9', factory: 'Factory 1' })
+    const ctq = await CtqType.create({ name: 'Visual Photo 9' })
+    const po = await PurchaseOrder.create({ poNumber: 'PO-PHOTO-9', modelId: model.id })
+    const proc = await ModelProcess.create({
+      modelId: model.id,
+      areaId: area.id,
+      ctqTypeId: ctq.id,
+      name: 'Skiving Photo 9',
+      qtyCheckDefault: 20,
+      isUsp: false,
+      sortOrder: 1,
+      isActive: true,
+    })
+    const def = await ProcessDefect.create({
+      modelProcessId: proc.id,
+      name: 'Scratch Photo 9',
+      sortOrder: 1,
+      isActive: true,
+    })
+
+    const rovJar = (await loginWith('ROV-PHOTO-9', 'secret1234')).jar
+
+    // Minimal valid 1x1 PNG binary
+    const pngBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    )
+
+    const createForm = new FormData()
+    createForm.append('inspected_date', '2026-12-09')
+    createForm.append('checking_time', 'MORNING')
+    createForm.append('cell_id', String(cell.id))
+    createForm.append('purchase_order_id', String(po.id))
+    createForm.append('area_ids[0]', String(area.id))
+    createForm.append('items[0][model_process_id]', String(proc.id))
+    createForm.append('items[0][defects][0][process_defect_id]', String(def.id))
+    createForm.append('items[0][defects][0][qty]', '2')
+    createForm.append('items[0][defects][0][root_cause]', 'Material tergores')
+    createForm.append('items[0][defects][0][action_plan]', 'Ganti material')
+    createForm.append(
+      'items[0][defects][0][photo]',
+      new Blob([pngBytes], { type: 'image/png' }),
+      'defect.png'
+    )
+    createForm.append(
+      'items[0][defects][0][photo_action_plan]',
+      new Blob([pngBytes], { type: 'image/png' }),
+      'action.png'
+    )
+
+    const createHeaders: Record<string, string> = { cookie: rovJar.header() }
+    const xsrf = rovJar.xsrfToken()
+    if (xsrf) createHeaders['x-xsrf-token'] = xsrf
+
+    const createRes = await fetch(`${baseUrl}/rqc/input/${model.id}`, {
+      method: 'POST',
+      headers: createHeaders,
+      body: createForm,
+      redirect: 'manual',
+    })
+    rovJar.capture(createRes)
+    assert.equal(createRes.status, 302)
+    assert.equal(createRes.headers.get('location'), '/rqc/riwayat')
+
+    const insp = await RqcInspection.query()
+      .where('user_id', roving.id)
+      .preload('items', (q) => q.preload('defects'))
+      .firstOrFail()
+
+    const savedDefect = insp.items[0].defects[0]
+    assert.isNotNull(savedDefect.photo)
+    assert.isNotNull(savedDefect.photoActionPlan)
+    assert.include(savedDefect.photo!, 'rqc/defect-photos/')
+    assert.include(savedDefect.photoActionPlan!, 'rqc/action-plan-photos/')
+
+    const photoPath = savedDefect.photo!
+    const actionPhotoPath = savedDefect.photoActionPlan!
+
+    try {
+      // Pastikan file dapat diakses lewat /storage/*
+      const servedDefect = await fetch(`${baseUrl}${StorageService.publicUrl(photoPath)}`)
+      assert.equal(servedDefect.status, 200)
+      const servedAction = await fetch(`${baseUrl}${StorageService.publicUrl(actionPhotoPath)}`)
+      assert.equal(servedAction.status, 200)
+
+      // Edit via POST /rqc/riwayat/:id dengan _method=put: pertahankan photo, hapus photo_action_plan
+      const editForm = new FormData()
+      editForm.append('_method', 'put')
+      editForm.append('checking_time', 'MORNING')
+      editForm.append('cell_id', String(cell.id))
+      editForm.append('purchase_order_id', String(po.id))
+      editForm.append('area_ids[0]', String(area.id))
+      editForm.append('items[0][model_process_id]', String(proc.id))
+      editForm.append('items[0][defects][0][process_defect_id]', String(def.id))
+      editForm.append('items[0][defects][0][qty]', '2')
+      editForm.append('items[0][defects][0][root_cause]', 'Material tergores')
+      editForm.append('items[0][defects][0][action_plan]', 'Ganti material')
+      editForm.append('items[0][defects][0][photo_action_plan_removed]', '1')
+
+      const editHeaders: Record<string, string> = { cookie: rovJar.header() }
+      const xsrf2 = rovJar.xsrfToken()
+      if (xsrf2) editHeaders['x-xsrf-token'] = xsrf2
+
+      const editRes = await fetch(`${baseUrl}/rqc/riwayat/${insp.id}`, {
+        method: 'POST',
+        headers: editHeaders,
+        body: editForm,
+        redirect: 'manual',
+      })
+      assert.equal(editRes.status, 302)
+
+      const refreshedDefect = await RqcItemDefect.findOrFail(savedDefect.id)
+      assert.equal(refreshedDefect.photo, photoPath)
+      assert.isNull(refreshedDefect.photoActionPlan)
+    } finally {
+      await StorageService.deleteIfExists(photoPath)
+      await StorageService.deleteIfExists(actionPhotoPath)
+    }
   })
 })
