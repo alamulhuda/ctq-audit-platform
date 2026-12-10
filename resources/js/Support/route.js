@@ -37,7 +37,7 @@ export const ROUTES = {
 
     // Portal dokumen CTQ & QR publik
     'ctq-documents.index': '/ctq-documents',
-    'ctq-documents.show': '/ctq-documents/:model',
+    'ctq-documents.show': '/ctq-documents/:ctqDocument',
     'public.ctq-documents.file': '/d/f/:token',
     'public.ctq-documents.label': '/d/l/:token',
     'public.ctq-documents.label-zip': '/d/l/:token/zip',

@@ -96,11 +96,7 @@ export default class CtqDocumentController {
 
     const [paginator, availableModels] = await Promise.all([
       query.paginate(page, 15),
-      Model.query()
-        .where('is_active', true)
-        .whereDoesntHave('ctqDocument', () => {})
-        .select('id', 'name')
-        .orderBy('name', 'asc'),
+      Model.query().where('is_active', true).select('id', 'name').orderBy('name', 'asc'),
     ])
 
     const docIds = paginator.all().map((d) => d.id)
@@ -147,12 +143,6 @@ export default class CtqDocumentController {
       model_id: Number(raw.model_id),
       articles: Array.isArray(raw.articles) ? raw.articles : [],
     })
-
-    const dup = await CtqDocument.query().where('model_id', data.model_id).first()
-    if (dup) {
-      session.flashErrors({ model_id: 'Model ini sudah memiliki CTQ Document.' })
-      return response.redirect().back()
-    }
 
     const doc = await CtqDocument.create({
       modelId: data.model_id,
@@ -207,7 +197,7 @@ export default class CtqDocumentController {
         public_token: doc.publicToken,
         public_url: absoluteUrl(request, `/d/m/${doc.publicToken}`),
         zip_url: absoluteUrl(request, `/d/m/${doc.publicToken}/zip`),
-        portal_url: `/ctq-documents/${doc.modelId}`,
+        portal_url: `/ctq-documents/${doc.id}`,
         next_point_number: maxPoint + 1,
         points: doc.points.map((point) => ({
           id: point.id,

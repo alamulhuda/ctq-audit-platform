@@ -151,7 +151,7 @@ function statusBadgeClass(status) {
                     />
                 </div>
                 <div class="text-xs font-medium text-slate-500">
-                    Menampilkan <span class="font-semibold text-slate-800">{{ filteredDocuments.length }}</span> model
+                    Menampilkan <span class="font-semibold text-slate-800">{{ filteredDocuments.length }}</span> dokumen
                 </div>
             </div>
 
@@ -185,7 +185,7 @@ function statusBadgeClass(status) {
                 <Link
                     v-for="doc in filteredDocuments"
                     :key="doc.id"
-                    :href="`/ctq-documents/${doc.model_id}`"
+                    :href="`/ctq-documents/${doc.id}`"
                     class="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80 transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:ring-[#164b77]/40"
                 >
                     <!-- Foto Sepatu -->

@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, hasMany, hasOne, manyToMany } from '@adonisjs/lucid/orm'
-import type { HasMany, HasOne, ManyToMany } from '@adonisjs/lucid/types/relations'
+import { BaseModel, column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
+import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import Article from '#models/article'
 import Cell from '#models/cell'
 import CtqDocument from '#models/ctq_document'
@@ -51,8 +51,8 @@ export default class Model extends BaseModel {
   @hasMany(() => ModelCell, { foreignKey: 'modelId' })
   declare modelCells: HasMany<typeof ModelCell>
 
-  @hasOne(() => CtqDocument, { foreignKey: 'modelId' })
-  declare ctqDocument: HasOne<typeof CtqDocument>
+  @hasMany(() => CtqDocument, { foreignKey: 'modelId' })
+  declare ctqDocuments: HasMany<typeof CtqDocument>
 
   @manyToMany(() => Cell, {
     pivotTable: 'model_cell',

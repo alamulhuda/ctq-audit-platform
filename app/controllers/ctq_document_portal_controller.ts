@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import CtqDocument from '#models/ctq_document'
-import Model from '#models/model'
 import StorageService from '#services/storage_service'
 import { absoluteUrl } from '#services/url_helper'
 
@@ -85,14 +84,10 @@ export default class CtqDocumentPortalController {
 
   async show({ params, auth, request, response, inertia }: HttpContext) {
     const user = auth.getUserOrFail()
-    const model = await Model.findOrFail(params.model)
-
-    if (!(await user.canViewModel(model.id))) {
-      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
-    }
 
     const doc = await CtqDocument.query()
-      .where('model_id', model.id)
+      .where('id', params.ctqDocument)
+      .preload('model', (m) => m.select('id', 'name', 'photo_path', 'updated_at'))
       .preload('points', (p) =>
         p
           .orderBy('sort_order', 'asc')
@@ -101,17 +96,23 @@ export default class CtqDocumentPortalController {
       )
       .firstOrFail()
 
+    if (!(await user.canViewModel(Number(doc.modelId)))) {
+      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+    }
+
+    const model = doc.model
+    const modelName = model ? model.name.trim() : '—'
     const articles = Array.isArray(doc.articles) ? doc.articles : []
-    const version = model.updatedAt ? Math.floor(model.updatedAt.toSeconds()) : null
+    const version = model?.updatedAt ? Math.floor(model.updatedAt.toSeconds()) : null
 
     return inertia.render('CtqDocuments/Show', {
       document: {
         id: doc.id,
-        model_id: model.id,
-        model_name: model.name.trim(),
+        model_id: Number(doc.modelId),
+        model_name: modelName,
         articles,
         article_label: articles.length > 0 ? articles.join(', ') : '—',
-        image_url: await resolveModelImageUrl(model.name, model.photoPath, version),
+        image_url: model ? await resolveModelImageUrl(model.name, model.photoPath, version) : null,
         development_season: doc.developmentSeason || '—',
         audit_reference_id: doc.auditReferenceId || '—',
         overall_status: doc.overallStatus,

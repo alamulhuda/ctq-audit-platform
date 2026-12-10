@@ -233,7 +233,9 @@ router
 router
   .group(() => {
     router.get('/', [CtqDocumentPortalController, 'index'])
-    router.get('/:model', [CtqDocumentPortalController, 'show']).where('model', router.matchers.number())
+    router
+      .get('/:ctqDocument', [CtqDocumentPortalController, 'show'])
+      .where('ctqDocument', router.matchers.number())
   })
   .prefix('/ctq-documents')
   .use([middleware.auth(), middleware.documentViewer()])

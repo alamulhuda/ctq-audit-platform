@@ -85,4 +85,37 @@ test.group('Fase 5 CTQ Documents & Public QR Endpoints', (group) => {
     const missingRes = await fetch(`${baseUrl}/d/m/invalid-token-does-not-exist`)
     assert.equal(missingRes.status, 404)
   })
+
+  test('One model can own multiple CTQ documents with distinct seasons and public tokens', async ({
+    assert,
+  }) => {
+    const model = await Model.create({ name: 'MULTI DOC MODEL', isActive: true })
+    const doc1 = await CtqDocument.create({
+      modelId: model.id,
+      articles: ['ART-01'],
+      developmentSeason: 'SS26',
+      auditReferenceId: 'AUD-MULTI-01',
+      overallStatus: 'PASSED',
+      publicToken: CtqDocument.generateToken(),
+    })
+    const doc2 = await CtqDocument.create({
+      modelId: model.id,
+      articles: ['ART-02'],
+      developmentSeason: 'FW26',
+      auditReferenceId: 'AUD-MULTI-02',
+      overallStatus: 'DRAFT',
+      publicToken: CtqDocument.generateToken(),
+    })
+
+    await model.load('ctqDocuments')
+    assert.lengthOf(model.ctqDocuments, 2)
+    assert.notEqual(doc1.publicToken, doc2.publicToken)
+
+    const res1 = await fetch(`${baseUrl}/d/m/${doc1.publicToken}`)
+    const res2 = await fetch(`${baseUrl}/d/m/${doc2.publicToken}`)
+    assert.equal(res1.status, 200)
+    assert.equal(res2.status, 200)
+    assert.include(await res1.text(), 'AUD-MULTI-01')
+    assert.include(await res2.text(), 'AUD-MULTI-02')
+  })
 })

@@ -123,7 +123,7 @@ function rowMenuItems() {
 
 function handleRowMenu(row, item) {
     if (item.key === 'edit') router.visit(`/admin/ctq-documents/${row.id}/edit`);
-    else if (item.key === 'portal') window.open(`/ctq-documents/${row.model_id}`, '_blank');
+    else if (item.key === 'portal') window.open(`/ctq-documents/${row.id}`, '_blank');
     else if (item.key === 'delete') {
         deleteTarget.value = row;
         deleteOpen.value = true;
