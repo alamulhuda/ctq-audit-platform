@@ -1,6 +1,5 @@
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
-import type { MultipartFile } from '@adonisjs/core/bodyparser'
 import db from '@adonisjs/lucid/services/db'
 import Area from '#models/area'
 import Cell from '#models/cell'
@@ -12,63 +11,10 @@ import User from '#models/user'
 import ActivityLogService from '#services/activity_log_service'
 import { formatPaginator } from '#services/pagination_helper'
 import RqcExportBuilder from '#services/rqc_export_builder'
-import RqcInspectionService, {
-  RqcValidationError,
-  type RqcItemPayload,
-} from '#services/rqc_inspection_service'
+import RqcInspectionService, { RqcValidationError } from '#services/rqc_inspection_service'
+import { processRqcDefectPhotos } from '#services/rqc_photo_processor'
 import RqcSetup from '#services/rqc_setup'
 import StorageService from '#services/storage_service'
-
-function isUploadFile(val: unknown): val is MultipartFile {
-  return Boolean(val && typeof val === 'object' && 'move' in val && 'clientName' in val)
-}
-
-async function prepareDefectPhotos(rawItems: unknown, isUpdate: boolean): Promise<RqcItemPayload[]> {
-  if (!Array.isArray(rawItems)) return []
-  const dirs = {
-    photo: 'rqc/defect-photos',
-    photo_action_plan: 'rqc/action-plan-photos',
-  } as const
-
-  const out: RqcItemPayload[] = []
-  for (const item of rawItems) {
-    if (!item || typeof item !== 'object') continue
-    const defectsIn = Array.isArray((item as { defects?: unknown }).defects)
-      ? ((item as { defects: Record<string, unknown>[] }).defects)
-      : []
-
-    const defectsOut = []
-    for (const d of defectsIn) {
-      if (!d || typeof d !== 'object') continue
-      const next: Record<string, unknown> = { ...d }
-      for (const [key, dir] of Object.entries(dirs)) {
-        const val = d[key]
-        const removed =
-          d[`${key}_removed`] === true ||
-          d[`${key}_removed`] === 'true' ||
-          d[`${key}_removed`] === '1' ||
-          d[`${key}_removed`] === 1
-        if (isUploadFile(val) && val.isValid) {
-          next[key] = await StorageService.storeUpload(val, dir)
-        } else if (removed) {
-          next[key] = null
-        } else if (isUpdate) {
-          delete next[key]
-        } else {
-          next[key] = null
-        }
-        delete next[`${key}_removed`]
-      }
-      defectsOut.push(next)
-    }
-
-    out.push({
-      model_process_id: Number((item as { model_process_id?: unknown }).model_process_id),
-      defects: defectsOut as unknown as RqcItemPayload['defects'],
-    })
-  }
-  return out
-}
 
 export default class RqcInspectionController {
   private extractFilters(request: HttpContext['request']) {
@@ -313,7 +259,8 @@ export default class RqcInspectionController {
       ),
       PurchaseOrder.query()
         .where('model_id', model.id)
-        .select('id', 'po_number', 'article', 'qty_order')
+        .preload('articleRecord', (a) => a.select('id', 'code', 'name'))
+        .select('id', 'po_number', 'article', 'article_id', 'qty_order')
         .orderBy('id', 'desc')
         .limit(200),
     ])
@@ -322,7 +269,8 @@ export default class RqcInspectionController {
       orders: orders.map((po) => ({
         id: po.id,
         po_number: po.poNumber,
-        article: po.article,
+        article: po.articleRecord?.code ?? po.article,
+        article_name: po.articleRecord?.name ?? null,
         qty_order: po.qtyOrder,
       })),
       areas: areas.map((a) => ({ id: a.id, name: a.name })),
@@ -342,9 +290,9 @@ export default class RqcInspectionController {
   async store({ request, auth, response, session }: HttpContext) {
     const actor = auth.getUserOrFail()
     const raw = request.all()
-    const items = await prepareDefectPhotos(raw.items, false)
 
     try {
+      const items = await processRqcDefectPhotos(request, raw.items, false)
       const inspection = await RqcInspectionService.create(
         {
           user_id: Number(raw.user_id),
@@ -403,7 +351,8 @@ export default class RqcInspectionController {
       Cell.query().select('id', 'name', 'factory').orderBy('name', 'asc'),
       PurchaseOrder.query()
         .where('model_id', modelId)
-        .select('id', 'po_number', 'article')
+        .preload('articleRecord', (a) => a.select('id', 'code', 'name'))
+        .select('id', 'po_number', 'article', 'article_id')
         .orderBy('id', 'desc')
         .limit(200),
     ])
@@ -461,7 +410,8 @@ export default class RqcInspectionController {
         orders: orders.map((po) => ({
           id: po.id,
           po_number: po.poNumber,
-          article: po.article,
+          article: po.articleRecord?.code ?? po.article,
+          article_name: po.articleRecord?.name ?? null,
         })),
         areas: areas.map((a) => ({ id: a.id, name: a.name })),
         processes: allProcesses,
@@ -474,9 +424,9 @@ export default class RqcInspectionController {
     const actor = auth.getUserOrFail()
     const r = await RqcInspection.findOrFail(params.rqcInspection)
     const raw = request.all()
-    const items = await prepareDefectPhotos(raw.items, true)
 
     try {
+      const items = await processRqcDefectPhotos(request, raw.items, true)
       await RqcInspectionService.update(
         r,
         {
