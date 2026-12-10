@@ -81,6 +81,9 @@ router
     router.get('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'show'])
     router.get('/rqc-inspections/:rqcInspection/edit', [AdminRqcInspectionController, 'edit'])
     router.put('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'update'])
+    router
+      .post('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'update'])
+      .where('rqcInspection', router.matchers.number())
     router.delete('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'destroy'])
 
     router.get('/rqc-import', [AdminRqcImportController, 'index'])
@@ -119,6 +122,9 @@ router
     router.post('/models/bulk-status', [AdminModelController, 'bulkStatus'])
     router.get('/models/:model', [AdminModelController, 'edit'])
     router.put('/models/:model', [AdminModelController, 'update'])
+    router
+      .post('/models/:model', [AdminModelController, 'update'])
+      .where('model', router.matchers.number())
     router.delete('/models/:model', [AdminModelController, 'destroy'])
     router.post('/models/:model/duplicate', [AdminModelController, 'duplicate'])
     router.post('/models/:model/toggle-area', [AdminModelController, 'toggleAreaProcesses'])
@@ -246,6 +252,9 @@ router
       .where('inspection', router.matchers.number())
     router
       .put('/riwayat/:inspection', [RqcInputController, 'update'])
+      .where('inspection', router.matchers.number())
+    router
+      .post('/riwayat/:inspection', [RqcInputController, 'update'])
       .where('inspection', router.matchers.number())
 
     router.get('/input/cek-sesi', [RqcInputController, 'checkSession'])
