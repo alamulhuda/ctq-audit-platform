@@ -8,6 +8,7 @@ import {
     Download,
     FileSpreadsheet,
     FileText,
+    Maximize2,
     Minimize2,
     Paperclip,
     Presentation,
@@ -26,7 +27,9 @@ const props = defineProps({
 // User tetap bisa klik "All Assessments" untuk melihat semua point sekaligus.
 const activeTab = ref(props.document.points[0]?.id ?? 'all');
 const search = ref('');
+const shellRef = ref(null);
 const isPresenting = ref(false);
+const isFullscreen = ref(false);
 const slideTransition = ref('slide-next');
 
 const isSingleSlideMode = computed(
@@ -74,35 +77,99 @@ function goNextPoint() {
     }
 }
 
-async function enterPresentation() {
+function getFullscreenElement() {
+    return (
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement ||
+        null
+    );
+}
+
+async function requestBrowserFullscreen() {
+    const el = shellRef.value || document.documentElement;
+    if (!el || getFullscreenElement()) {
+        isFullscreen.value = Boolean(getFullscreenElement());
+        return true;
+    }
+
+    try {
+        if (el.requestFullscreen) {
+            try {
+                await el.requestFullscreen({ navigationUI: 'hide' });
+            } catch {
+                await el.requestFullscreen();
+            }
+            isFullscreen.value = Boolean(getFullscreenElement());
+            return true;
+        }
+        const vendorReq =
+            el.webkitRequestFullscreen ||
+            el.mozRequestFullScreen ||
+            el.msRequestFullscreen;
+        if (vendorReq) {
+            await vendorReq.call(el);
+            isFullscreen.value = Boolean(getFullscreenElement());
+            return true;
+        }
+    } catch {
+        // Browser menolak atau tidak mendukung fullscreen API
+    }
+    isFullscreen.value = Boolean(getFullscreenElement());
+    return false;
+}
+
+async function exitBrowserFullscreen() {
+    if (!getFullscreenElement()) {
+        isFullscreen.value = false;
+        return;
+    }
+    try {
+        if (document.exitFullscreen) {
+            await document.exitFullscreen();
+        } else {
+            const vendorExit =
+                document.webkitExitFullscreen ||
+                document.mozCancelFullScreen ||
+                document.msExitFullscreen;
+            if (vendorExit) {
+                await vendorExit.call(document);
+            }
+        }
+    } catch {
+        // ignore
+    }
+    isFullscreen.value = Boolean(getFullscreenElement());
+}
+
+function enterPresentation() {
     if (props.document.points.length === 0) return;
+
+    // Panggil requestFullscreen SEBELUM Vue mengubah state & meng-unmount tombol klik,
+    // agar user gesture tetap valid di semua browser (Chrome/Safari/Firefox).
+    void requestBrowserFullscreen();
+
     search.value = '';
     if (activeTab.value === 'all') {
         activeTab.value = props.document.points[0].id;
     }
     isPresenting.value = true;
-    try {
-        if (!document.fullscreenElement && document.documentElement?.requestFullscreen) {
-            await document.documentElement.requestFullscreen();
-        }
-    } catch {
-        // Tetap jalan dalam mode presentasi meski fullscreen diblokir browser
-    }
 }
 
 async function exitPresentation() {
     isPresenting.value = false;
-    try {
-        if (document.fullscreenElement && document.exitFullscreen) {
-            await document.exitFullscreen();
-        }
-    } catch {
-        // ignore
-    }
+    await exitBrowserFullscreen();
 }
 
 function handleFullscreenChange() {
-    if (!document.fullscreenElement && isPresenting.value) {
+    isFullscreen.value = Boolean(getFullscreenElement());
+    if (!isFullscreen.value && isPresenting.value) {
+        if (lightbox.value || qrModal.open) {
+            lightbox.value = null;
+            qrModal.open = false;
+            return;
+        }
         isPresenting.value = false;
     }
 }
@@ -135,14 +202,14 @@ function handleKeydown(event) {
 onMounted(() => {
     window.addEventListener('keydown', handleKeydown);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 });
 
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleKeydown);
     document.removeEventListener('fullscreenchange', handleFullscreenChange);
-    if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-    }
+    document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    void exitBrowserFullscreen();
 });
 
 const filteredPoints = computed(() => {
@@ -282,13 +349,14 @@ const lightbox = ref(null);
     <Head :title="`CTQ Document — ${document.model_name}`" />
 
     <div
-        class="ctq-doc-shell relative flex flex-col bg-[#f4f7fb] text-slate-900"
+        ref="shellRef"
+        class="ctq-doc-shell flex flex-col bg-[#f4f7fb] text-slate-900"
         :class="
             isPresenting
-                ? 'h-screen overflow-hidden'
+                ? 'fixed inset-0 z-40 h-full w-full overflow-hidden'
                 : isSingleSlideMode
-                  ? 'min-h-screen lg:h-screen lg:overflow-hidden'
-                  : 'min-h-screen'
+                  ? 'relative min-h-screen lg:h-screen lg:overflow-hidden'
+                  : 'relative min-h-screen'
         "
     >
         <!-- Top Brand Bar (disembunyikan saat Mode Presentasi) -->
@@ -318,7 +386,7 @@ const lightbox = ref(null);
                     <button
                         v-if="document.points.length > 0"
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:border-[#164b77]/40 hover:bg-slate-50 hover:text-[#164b77]"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-[#164b77]/40 hover:bg-slate-50 hover:text-[#164b77]"
                         @click="enterPresentation"
                     >
                         <Presentation class="size-3.5 text-[#164b77]" />
@@ -327,7 +395,7 @@ const lightbox = ref(null);
 
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#0d1f33] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#173657]"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#0d1f33] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#173657]"
                         @click="openGlobalQr"
                     >
                         <QrCode class="size-3.5" />
@@ -399,6 +467,16 @@ const lightbox = ref(null);
                         Point {{ activePointIndex + 1 }} / {{ document.points.length }}
                     </span>
                     <button
+                        v-if="!isFullscreen"
+                        type="button"
+                        class="inline-flex items-center gap-1 rounded-md bg-sky-500/20 px-2.5 py-1 text-[11px] font-semibold text-sky-100 ring-1 ring-sky-300/30 transition hover:bg-sky-500/35"
+                        title="Aktifkan Layar Penuh Browser"
+                        @click="requestBrowserFullscreen"
+                    >
+                        <Maximize2 class="size-3.5" />
+                        <span>Layar Penuh</span>
+                    </button>
+                    <button
                         type="button"
                         class="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20"
                         @click="openGlobalQr"
@@ -430,7 +508,7 @@ const lightbox = ref(null);
                         class="max-w-[230px] shrink-0 truncate rounded-lg px-3 py-1.5 text-xs font-semibold transition"
                         :class="
                             activeTab === point.id && !search
-                                ? 'bg-[#102a43] text-white shadow-xs'
+                                ? 'bg-[#102a43] text-white shadow-sm'
                                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                         "
                         @click="selectPoint(point.id)"
@@ -443,7 +521,7 @@ const lightbox = ref(null);
                         class="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
                         :class="
                             activeTab === 'all' && !search
-                                ? 'bg-[#102a43] text-white shadow-xs'
+                                ? 'bg-[#102a43] text-white shadow-sm'
                                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                         "
                         @click="
@@ -497,7 +575,7 @@ const lightbox = ref(null);
             class="relative w-full flex-1"
             :class="
                 isPresenting
-                    ? 'flex min-h-0 flex-col overflow-hidden px-4 pt-9 pb-4 sm:px-6'
+                    ? 'flex min-h-0 flex-col overflow-hidden px-4 py-3 sm:px-6'
                     : isSingleSlideMode
                       ? 'flex min-h-0 flex-col px-4 py-3 sm:px-6 lg:overflow-hidden'
                       : 'space-y-5 px-4 py-5 sm:px-6'
@@ -507,7 +585,7 @@ const lightbox = ref(null);
             <button
                 v-if="isPresenting && document.points.length > 1 && activePointIndex > 0"
                 type="button"
-                class="fixed left-3 top-1/2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#0d1f33]/75 text-white opacity-35 shadow-lg backdrop-blur-xs transition hover:scale-105 hover:bg-[#0d1f33] hover:opacity-100"
+                class="fixed left-3 top-1/2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#0d1f33]/75 text-white opacity-40 shadow-lg backdrop-blur-sm transition hover:scale-105 hover:bg-[#0d1f33] hover:opacity-100"
                 title="Slide sebelumnya (←)"
                 @click="goPrevPoint"
             >
@@ -516,7 +594,7 @@ const lightbox = ref(null);
             <button
                 v-if="isPresenting && document.points.length > 1 && activePointIndex < document.points.length - 1"
                 type="button"
-                class="fixed right-3 top-1/2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#0d1f33]/75 text-white opacity-35 shadow-lg backdrop-blur-xs transition hover:scale-105 hover:bg-[#0d1f33] hover:opacity-100"
+                class="fixed right-3 top-1/2 z-30 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#0d1f33]/75 text-white opacity-40 shadow-lg backdrop-blur-sm transition hover:scale-105 hover:bg-[#0d1f33] hover:opacity-100"
                 title="Slide berikutnya (→)"
                 @click="goNextPoint"
             >
@@ -584,7 +662,7 @@ const lightbox = ref(null);
                     </div>
 
                     <!-- Point Body -->
-                    <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4">
+                    <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
                         <div class="flex flex-none flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#164b77]">
                                 <span class="size-2 rounded-full bg-sky-500" />
@@ -655,16 +733,16 @@ const lightbox = ref(null);
                                     </div>
                                 </div>
 
-                                <div class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
+                                <div class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3">
                                     <div
                                         v-if="group.images.length > 0"
-                                        class="grid min-h-0 flex-1 auto-rows-fr gap-2.5"
+                                        class="grid min-h-[180px] flex-1 auto-rows-fr gap-2.5"
                                         :class="group.images.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'"
                                     >
                                         <div
                                             v-for="img in group.images"
                                             :key="img.id"
-                                            class="group relative flex h-full min-h-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-sky-300"
+                                            class="group relative flex h-full min-h-[180px] cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-sky-300"
                                             :title="`Klik untuk perbesar — ${img.original_name}`"
                                             @click="lightbox = img"
                                         >
@@ -687,7 +765,7 @@ const lightbox = ref(null);
                                             :href="docFile.download_url"
                                             target="_blank"
                                             rel="noopener"
-                                            class="group flex items-center justify-between gap-2.5 rounded-xl border bg-white px-3 py-2.5 shadow-2xs transition hover:bg-slate-50/70"
+                                            class="group flex items-center justify-between gap-2.5 rounded-xl border bg-white px-3 py-2.5 shadow-sm transition hover:bg-slate-50/70"
                                             :class="extAccentClass(docFile.extension)"
                                             :title="`Unduh ${docFile.original_name}`"
                                         >
@@ -763,7 +841,7 @@ const lightbox = ref(null);
                 <!-- Point Body (scales cleanly inside remaining viewport height) -->
                 <div
                     class="flex flex-col gap-3 p-4"
-                    :class="isSingleSlideMode ? 'min-h-0 flex-1 overflow-hidden' : 'p-5 sm:p-6'"
+                    :class="isSingleSlideMode ? 'min-h-0 flex-1 overflow-y-auto' : 'p-5 sm:p-6'"
                 >
                     <!-- Section Subheader -->
                     <div class="flex flex-none flex-wrap items-center justify-between gap-2">
@@ -845,7 +923,7 @@ const lightbox = ref(null);
                             <!-- Group Content -->
                             <div
                                 class="flex flex-col gap-2.5 p-3"
-                                :class="isSingleSlideMode ? 'min-h-0 flex-1 overflow-hidden' : ''"
+                                :class="isSingleSlideMode ? 'min-h-0 flex-1 overflow-y-auto' : ''"
                             >
                                 <!-- Images in this Label (full-bleed clean preview, click for Lightbox) -->
                                 <div
@@ -853,14 +931,14 @@ const lightbox = ref(null);
                                     class="grid gap-2.5"
                                     :class="[
                                         group.images.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1',
-                                        isSingleSlideMode ? 'min-h-0 flex-1 auto-rows-fr' : '',
+                                        isSingleSlideMode ? 'min-h-[180px] flex-1 auto-rows-fr' : '',
                                     ]"
                                 >
                                     <div
                                         v-for="img in group.images"
                                         :key="img.id"
                                         class="group relative flex cursor-zoom-in items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-sky-300"
-                                        :class="isSingleSlideMode ? 'h-full min-h-0' : 'aspect-[16/10]'"
+                                        :class="isSingleSlideMode ? 'h-full min-h-[180px]' : 'aspect-[16/10]'"
                                         :title="`Klik untuk perbesar — ${img.original_name}`"
                                         @click="lightbox = img"
                                     >
@@ -957,10 +1035,11 @@ const lightbox = ref(null);
             :url="qrModal.url"
             :direct-download-url="qrModal.directDownloadUrl"
             :direct-label="qrModal.directLabel"
+            :teleport-to="isFullscreen && shellRef ? shellRef : 'body'"
         />
 
         <!-- Image Lightbox -->
-        <Teleport to="body">
+        <Teleport :to="isFullscreen && shellRef ? shellRef : 'body'">
             <div
                 v-if="lightbox"
                 class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4"
@@ -1026,6 +1105,19 @@ const lightbox = ref(null);
 .slide-prev-leave-to {
     opacity: 0;
     transform: translateX(24px);
+}
+
+.ctq-doc-shell:fullscreen,
+.ctq-doc-shell:-webkit-full-screen {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    background-color: #f4f7fb;
+}
+
+.ctq-doc-shell::backdrop {
+    background-color: #0d1f33;
 }
 
 @media print {
