@@ -48,7 +48,7 @@ test.group('Fase 3 Foundation Services & Auth Helpers', (group) => {
     })
     const inactive = new User().fill({ role: 'admin', isActive: false })
 
-    assert.equal(admin.homePath(), '/dashboard')
+    assert.equal(admin.homePath(), '/')
     assert.isTrue(admin.canAccessPanel())
     assert.isTrue(admin.canManageDocuments())
 
@@ -61,7 +61,7 @@ test.group('Fase 3 Foundation Services & Auth Helpers', (group) => {
     assert.isTrue(docMgr.hasDashboardAccess())
     assert.isFalse(docMgr.canAccessPanel())
 
-    assert.equal(auditorDash.homePath(), '/dashboard')
+    assert.equal(auditorDash.homePath(), '/')
     assert.equal(auditorDocOnly.homePath(), '/ctq-documents')
     assert.isFalse(auditorDocOnly.hasDashboardAccess())
     assert.isTrue(auditorDocOnly.hasDocumentAccess())

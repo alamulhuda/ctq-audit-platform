@@ -45,10 +45,10 @@ test.group('Fase 9 Auth, Role Access, Profile & Notifications', (group) => {
       canAccessDocuments: true,
     })
 
-    // 1. Login via NIK -> redirect ke /dashboard
+    // 1. Login via NIK -> redirect ke / (pilihan model)
     const byNik = await loginWith('NIK-AUTH-91', 'secret1234')
     assert.equal(byNik.res.status, 302)
-    assert.equal(byNik.res.headers.get('location'), '/dashboard')
+    assert.equal(byNik.res.headers.get('location'), '/')
 
     // 2. Logout membersihkan sesi
     const logoutRes = await sendReq(byNik.jar, 'POST', '/logout')
@@ -61,17 +61,17 @@ test.group('Fase 9 Auth, Role Access, Profile & Notifications', (group) => {
     // 3. Login via email
     const byEmail = await loginWith('auditor91@example.com', 'secret1234')
     assert.equal(byEmail.res.status, 302)
-    assert.equal(byEmail.res.headers.get('location'), '/dashboard')
+    assert.equal(byEmail.res.headers.get('location'), '/')
 
-    // 4. Password salah -> gagal login
+    // 4. Password salah -> gagal login (tidak terautentikasi)
     const wrongPass = await loginWith('NIK-AUTH-91', 'salah-banget')
     assert.equal(wrongPass.res.status, 302)
-    assert.notEqual(wrongPass.res.headers.get('location'), '/dashboard')
+    assert.equal((await sendReq(wrongPass.jar, 'GET', '/dashboard')).status, 401)
 
-    // 5. Akun nonaktif -> ditolak login
+    // 5. Akun nonaktif -> ditolak login (tidak terautentikasi)
     const inactiveRes = await loginWith('NIK-INACT-92', 'secret1234')
     assert.equal(inactiveRes.res.status, 302)
-    assert.notEqual(inactiveRes.res.headers.get('location'), '/dashboard')
+    assert.equal((await sendReq(inactiveRes.jar, 'GET', '/dashboard')).status, 401)
   })
 
   test('profile & password update work for authenticated user', async ({ assert }) => {
@@ -182,7 +182,7 @@ test.group('Fase 9 Auth, Role Access, Profile & Notifications', (group) => {
     assert.equal((await sendReq(aud, 'GET', '/admin/ctq-documents')).status, 403)
     const audRqc = await sendReq(aud, 'GET', '/rqc')
     assert.equal(audRqc.status, 302)
-    assert.equal(audRqc.headers.get('location'), '/dashboard')
+    assert.equal(audRqc.headers.get('location'), '/')
 
     // Roving
     const rov = (await loginWith('ROV-RBAC-9', 'secret1234')).jar

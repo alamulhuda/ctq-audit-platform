@@ -112,17 +112,17 @@ export default class User extends BaseModel {
       if (!this.hasDashboardAccess() && this.hasDocumentAccess()) {
         return '/ctq-documents'
       }
-      return '/dashboard'
+      return '/'
     }
     switch (this.role) {
       case 'roving':
         return '/rqc'
       case 'admin':
-        return '/dashboard'
+        return '/'
       case 'document':
         return '/admin/ctq-documents'
       default:
-        return '/dashboard'
+        return '/'
     }
   }
 
