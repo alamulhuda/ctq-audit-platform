@@ -137,11 +137,11 @@ export default class UserController {
       User.query().where('email', data.email).first(),
     ])
     if (dupNik) {
-      session.flash('errors', { nik: 'NIK sudah digunakan oleh akun lain.' })
+      session.flashErrors({ nik: 'NIK sudah digunakan oleh akun lain.' })
       return response.redirect().back()
     }
     if (dupEmail) {
-      session.flash('errors', { email: 'Email sudah digunakan oleh akun lain.' })
+      session.flashErrors({ email: 'Email sudah digunakan oleh akun lain.' })
       return response.redirect().back()
     }
 
@@ -199,11 +199,11 @@ export default class UserController {
       User.query().where('email', data.email).whereNot('id', user.id).first(),
     ])
     if (dupNik) {
-      session.flash('errors', { nik: 'NIK sudah digunakan oleh akun lain.' })
+      session.flashErrors({ nik: 'NIK sudah digunakan oleh akun lain.' })
       return response.redirect().back()
     }
     if (dupEmail) {
-      session.flash('errors', { email: 'Email sudah digunakan oleh akun lain.' })
+      session.flashErrors({ email: 'Email sudah digunakan oleh akun lain.' })
       return response.redirect().back()
     }
 

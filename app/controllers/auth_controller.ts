@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import vine from '@vinejs/vine'
+import vine, { errors as vineErrors, SimpleMessagesProvider } from '@vinejs/vine'
 import User from '#models/user'
 import PasswordService from '#services/password_service'
 
@@ -10,6 +10,13 @@ const loginValidator = vine.compile(
     remember: vine.boolean().optional(),
   })
 )
+
+const loginMessages = new SimpleMessagesProvider({
+  'email.required': 'NIK/email wajib diisi.',
+  'email.minLength': 'NIK/email wajib diisi.',
+  'password.required': 'Kata sandi wajib diisi.',
+  'password.minLength': 'Kata sandi wajib diisi.',
+})
 
 const updatePasswordValidator = vine.compile(
   vine.object({
@@ -63,13 +70,25 @@ export default class AuthController {
   }
 
   async login({ request, response, auth, session }: HttpContext) {
-    const payload = await request.validateUsing(loginValidator)
+    let payload: { email: string; password: string; remember?: boolean }
+    try {
+      payload = await request.validateUsing(loginValidator, {
+        messagesProvider: loginMessages,
+      })
+    } catch (error) {
+      if (error instanceof vineErrors.E_VALIDATION_ERROR) {
+        session.flashValidationErrors(error)
+        return response.redirect().back()
+      }
+      throw error
+    }
+
     const identifier = payload.email.trim()
     const throttleKey = `${identifier.toLowerCase()}|${request.ip()}`
 
     const waitSeconds = checkRateLimit(throttleKey)
     if (waitSeconds !== null) {
-      session.flash('errors', {
+      session.flashErrors({
         email: `Terlalu banyak percobaan masuk. Coba lagi dalam ${waitSeconds} detik.`,
       })
       return response.redirect().back()
@@ -86,8 +105,8 @@ export default class AuthController {
 
     if (!user || !user.isActive || !validPassword) {
       recordFailure(throttleKey)
-      session.flash('errors', {
-        email: 'NIK/email atau kata sandi tidak valid, atau akun tidak aktif.',
+      session.flashErrors({
+        email: 'NIK/email atau kata sandi salah, atau akun tidak aktif.',
       })
       return response.redirect().back()
     }
@@ -109,7 +128,7 @@ export default class AuthController {
 
     const validCurrent = await PasswordService.verify(payload.current_password, user.password)
     if (!validCurrent) {
-      session.flash('errors', {
+      session.flashErrors({
         current_password: 'Kata sandi saat ini tidak sesuai.',
       })
       return response.redirect().back()
@@ -138,7 +157,7 @@ export default class AuthController {
       .whereNot('id', user.id)
       .first()
     if (duplicate) {
-      session.flash('errors', { email: 'Email sudah digunakan oleh akun lain.' })
+      session.flashErrors({ email: 'Email sudah digunakan oleh akun lain.' })
       return response.redirect().back()
     }
 
@@ -158,7 +177,7 @@ export default class AuthController {
     const password = String(request.input('password', ''))
     const valid = await PasswordService.verify(password, user.password)
     if (!valid) {
-      session.flash('errors', { password: 'Kata sandi tidak sesuai.' })
+      session.flashErrors({ password: 'Kata sandi tidak sesuai.' })
       return response.redirect().back()
     }
 

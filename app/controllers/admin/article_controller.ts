@@ -90,7 +90,7 @@ export default class ArticleController {
 
     const dup = await Article.query().where('code', payload.code).first()
     if (dup) {
-      session.flash('errors', { code: 'Kode artikel sudah terdaftar.' })
+      session.flashErrors({ code: 'Kode artikel sudah terdaftar.' })
       return response.redirect().back()
     }
 
@@ -131,7 +131,7 @@ export default class ArticleController {
       .whereNot('id', article.id)
       .first()
     if (dup) {
-      session.flash('errors', { code: 'Kode artikel sudah terdaftar.' })
+      session.flashErrors({ code: 'Kode artikel sudah terdaftar.' })
       return response.redirect().back()
     }
 

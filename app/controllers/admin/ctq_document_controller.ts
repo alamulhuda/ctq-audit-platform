@@ -150,7 +150,7 @@ export default class CtqDocumentController {
 
     const dup = await CtqDocument.query().where('model_id', data.model_id).first()
     if (dup) {
-      session.flash('errors', { model_id: 'Model ini sudah memiliki CTQ Document.' })
+      session.flashErrors({ model_id: 'Model ini sudah memiliki CTQ Document.' })
       return response.redirect().back()
     }
 
@@ -395,13 +395,13 @@ export default class CtqDocumentController {
       if (single) uploadedFiles = [single]
     }
     if (uploadedFiles.length === 0) {
-      session.flash('errors', { files: 'Pilih minimal satu file untuk diunggah.' })
+      session.flashErrors({ files: 'Pilih minimal satu file untuk diunggah.' })
       return response.redirect().back()
     }
 
     for (const f of uploadedFiles) {
       if (!f.isValid) {
-        session.flash('errors', { files: f.errors[0]?.message ?? 'File tidak valid.' })
+        session.flashErrors({ files: f.errors[0]?.message ?? 'File tidak valid.' })
         return response.redirect().back()
       }
     }

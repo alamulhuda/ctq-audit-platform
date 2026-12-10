@@ -227,7 +227,7 @@ export default class RqcInputController {
       return response.redirect('/rqc/riwayat')
     } catch (err) {
       if (err instanceof RqcValidationError) {
-        session.flash('errors', err.messages)
+        session.flashErrors(err.messages)
         return response.redirect().back()
       }
       throw err
@@ -580,7 +580,7 @@ export default class RqcInputController {
       return response.redirect(`/rqc/riwayat/${insp.id}`)
     } catch (err) {
       if (err instanceof RqcValidationError) {
-        session.flash('errors', err.messages)
+        session.flashErrors(err.messages)
         return response.redirect().back()
       }
       throw err

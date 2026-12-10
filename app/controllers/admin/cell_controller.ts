@@ -58,7 +58,7 @@ export default class CellController {
 
     const dup = await Cell.query().where('name', data.name).where('factory', factory).first()
     if (dup) {
-      session.flash('errors', { name: 'Nama cell pada factory tersebut sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama cell pada factory tersebut sudah terdaftar.' })
       return response.redirect().back()
     }
 
@@ -88,7 +88,7 @@ export default class CellController {
       .whereNot('id', cell.id)
       .first()
     if (dup) {
-      session.flash('errors', { name: 'Nama cell pada factory tersebut sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama cell pada factory tersebut sudah terdaftar.' })
       return response.redirect().back()
     }
 

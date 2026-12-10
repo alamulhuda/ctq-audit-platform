@@ -82,7 +82,7 @@ export default class PurchaseOrderController {
 
     const dup = await PurchaseOrder.query().where('po_number', data.po_number).first()
     if (dup) {
-      session.flash('errors', { po_number: 'Nomor PO sudah terdaftar.' })
+      session.flashErrors({ po_number: 'Nomor PO sudah terdaftar.' })
       return response.redirect().back()
     }
 
@@ -126,7 +126,7 @@ export default class PurchaseOrderController {
       .whereNot('id', po.id)
       .first()
     if (dup) {
-      session.flash('errors', { po_number: 'Nomor PO sudah terdaftar.' })
+      session.flashErrors({ po_number: 'Nomor PO sudah terdaftar.' })
       return response.redirect().back()
     }
 

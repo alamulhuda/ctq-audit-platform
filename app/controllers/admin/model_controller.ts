@@ -97,7 +97,7 @@ export default class ModelController {
     const data = await request.validateUsing(storeModelValidator)
     const dup = await Model.query().where('name', data.name).first()
     if (dup) {
-      session.flash('errors', { name: 'Nama model sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama model sudah terdaftar.' })
       return response.redirect().back()
     }
 
@@ -108,7 +108,7 @@ export default class ModelController {
     })
     if (photo) {
       if (!photo.isValid) {
-        session.flash('errors', { photo: photo.errors[0]?.message ?? 'Foto tidak valid.' })
+        session.flashErrors({ photo: photo.errors[0]?.message ?? 'Foto tidak valid.' })
         return response.redirect().back()
       }
       photoPath = await StorageService.storeUpload(photo, 'model-images')
@@ -242,7 +242,7 @@ export default class ModelController {
 
     const dup = await Model.query().where('name', data.name).whereNot('id', model.id).first()
     if (dup) {
-      session.flash('errors', { name: 'Nama model sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama model sudah terdaftar.' })
       return response.redirect().back()
     }
 
@@ -258,7 +258,7 @@ export default class ModelController {
     })
     if (photo) {
       if (!photo.isValid) {
-        session.flash('errors', { photo: photo.errors[0]?.message ?? 'Foto tidak valid.' })
+        session.flashErrors({ photo: photo.errors[0]?.message ?? 'Foto tidak valid.' })
         return response.redirect().back()
       }
       if (nextPhotoPath) {

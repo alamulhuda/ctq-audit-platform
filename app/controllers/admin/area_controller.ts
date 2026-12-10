@@ -39,7 +39,7 @@ export default class AreaController {
     const { name } = await request.validateUsing(areaValidator)
     const dup = await Area.query().where('name', name).first()
     if (dup) {
-      session.flash('errors', { name: 'Nama area sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama area sudah terdaftar.' })
       return response.redirect().back()
     }
 
@@ -63,7 +63,7 @@ export default class AreaController {
     const { name } = await request.validateUsing(areaValidator)
     const dup = await Area.query().where('name', name).whereNot('id', area.id).first()
     if (dup) {
-      session.flash('errors', { name: 'Nama area sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama area sudah terdaftar.' })
       return response.redirect().back()
     }
 

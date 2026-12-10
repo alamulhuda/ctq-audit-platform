@@ -39,7 +39,7 @@ export default class CtqTypeController {
     const { name } = await request.validateUsing(ctqTypeValidator)
     const dup = await CtqType.query().where('name', name).first()
     if (dup) {
-      session.flash('errors', { name: 'Nama tipe CTQ sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama tipe CTQ sudah terdaftar.' })
       return response.redirect().back()
     }
 
@@ -62,7 +62,7 @@ export default class CtqTypeController {
     const { name } = await request.validateUsing(ctqTypeValidator)
     const dup = await CtqType.query().where('name', name).whereNot('id', type.id).first()
     if (dup) {
-      session.flash('errors', { name: 'Nama tipe CTQ sudah terdaftar.' })
+      session.flashErrors({ name: 'Nama tipe CTQ sudah terdaftar.' })
       return response.redirect().back()
     }
 
