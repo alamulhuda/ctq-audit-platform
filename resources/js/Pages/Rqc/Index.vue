@@ -1,4 +1,5 @@
 <script setup>
+import PwaInstallBanner from '@/Components/Rqc/PwaInstallBanner.vue';
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
@@ -180,6 +181,8 @@ function badgeClass(model) {
                 </svg>
                 {{ success }}
             </div>
+
+            <PwaInstallBanner />
 
             <section
                 class="overflow-hidden rounded-3xl bg-gradient-to-br from-white via-white to-emerald-50/70 p-4 shadow-sm ring-1 ring-slate-200/60"

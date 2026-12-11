@@ -5,9 +5,11 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from '@adonisjs/inertia/helpers';
 import { createApp, h } from 'vue';
 import { RoutePlugin, route } from './Support/route';
+import { initPwaSupport } from './Support/usePwaInstall';
 
 if (typeof window !== 'undefined') {
     window.route = route;
+    initPwaSupport();
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'CTQ Audit Dashboard';

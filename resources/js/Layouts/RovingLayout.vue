@@ -61,7 +61,7 @@ onBeforeUnmount(() => {
 <template>
     <div class="flex min-h-screen flex-col bg-[#f5f7fb]">
         <header
-            class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 backdrop-blur"
+            class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur"
         >
             <div
                 class="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3"

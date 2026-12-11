@@ -32,7 +32,6 @@ const TEMPLATE_HEADER = [
   'Area',
   'PO',
   'Article',
-  'Qty Order',
   'Roving (NIK/Nama)',
   'Catatan',
   'Proses',
@@ -52,7 +51,6 @@ const HEADER_ALIASES: Record<string, string[]> = {
   area: ['area'],
   po_number: ['po', 'po_number', 'po number', 'no po'],
   article: ['article', 'artikel'],
-  qty_order: ['qty order', 'qty_order', 'order qty'],
   roving: ['roving (nik/nama)', 'roving', 'nik', 'inspector'],
   note: ['catatan', 'note', 'notes'],
   process: ['proses', 'process'],
@@ -188,7 +186,7 @@ function mapColumns(header: string[]): Record<string, number> {
     }
   }
 
-  // Fallback urutan 17 kolom template jika header tidak cocok
+  // Fallback urutan 16 kolom template jika header tidak cocok
   const defaultOrder = Object.keys(HEADER_ALIASES)
   if (Object.keys(mapping).length < 6 && header.length >= 11) {
     defaultOrder.forEach((field, idx) => {
@@ -210,20 +208,70 @@ export default class RqcImportService {
     hr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0057B8' } }
     hr.height = 24
 
-    if (exampleRows && exampleRows.length > 0) {
-      for (const r of exampleRows) sheet.addRow(r)
-    }
+    const rowsToWrite =
+      exampleRows && exampleRows.length > 0
+        ? exampleRows
+        : [
+            [
+              DateTime.now().toISODate()!,
+              'Morning',
+              'F1-01',
+              'MODEL-CONTOH',
+              'Cutting',
+              'PO-CONTOH-001',
+              'ART-001',
+              'ROV001',
+              'Contoh catatan sesi',
+              'Cutting Upper',
+              'Ragged Edge',
+              '1',
+              'Pisau potong tumpul',
+              'Ganti mata pisau potong',
+              '5 menit',
+              'Cek ketajaman pisau tiap awal shift',
+            ],
+            [
+              DateTime.now().toISODate()!,
+              'Morning',
+              'F1-01',
+              'MODEL-CONTOH',
+              'Cutting',
+              'PO-CONTOH-001',
+              'ART-001',
+              'ROV001',
+              '',
+              'Skiving',
+              '',
+              '0',
+              '',
+              '',
+              '',
+              '',
+            ],
+          ]
+
+    for (const r of rowsToWrite) sheet.addRow(r)
     sheet.columns.forEach((col) => {
       col.width = 18
     })
 
     const guide = wb.addWorksheet('Petunjuk')
     guide.addRow(['Kolom', 'Keterangan'])
-    guide.addRow(['Tanggal', 'Format YYYY-MM-DD (mis. 2026-12-09) atau DD/MM/YYYY'])
-    guide.addRow(['Waktu', 'Morning atau Afternoon'])
-    guide.addRow(['Roving (NIK/Nama)', 'NIK atau nama lengkap roving aktif yang ditugaskan pada model'])
-    guide.addRow(['Qty Defect', 'Angka >= 0. Jika > 0, Action Plan wajib diisi (Root Cause opsional).'])
-    guide.columns = [{ width: 22 }, { width: 65 }]
+    guide.addRow(['Tanggal', 'Wajib. Format YYYY-MM-DD (mis. 2026-12-11) atau DD/MM/YYYY.'])
+    guide.addRow(['Waktu', 'Wajib. Isi Morning / Pagi atau Afternoon / Sore.'])
+    guide.addRow(['Cell', 'Wajib. Nama cell sesuai master (mis. F1-01).'])
+    guide.addRow(['Model', 'Wajib. Nama model aktif sesuai master setup CTQ.'])
+    guide.addRow(['Area', 'Wajib. Nama area aktif milik model (mis. Cutting, Sewing, Assembly).'])
+    guide.addRow(['PO', 'Wajib. Nomor PO alfanumerik; PO baru otomatis dibuat saat impor.'])
+    guide.addRow(['Article', 'Opsional. Kode artikel (mis. ART-001).'])
+    guide.addRow(['Roving (NIK/Nama)', 'Wajib. NIK atau nama lengkap roving aktif yang ditugaskan pada model.'])
+    guide.addRow(['Catatan', 'Opsional. Catatan umum sesi inspeksi.'])
+    guide.addRow(['Proses', 'Wajib. Nama proses aktif pada area & model tersebut.'])
+    guide.addRow(['Defect', 'Wajib jika Qty Defect > 0. Harus sesuai defect pada proses tersebut.'])
+    guide.addRow(['Qty Defect', 'Wajib. Angka >= 0 (isi 0 jika proses bersih tanpa defect).'])
+    guide.addRow(['Action Plan', 'Wajib jika Qty Defect > 0. Rencana aksi perbaikan.'])
+    guide.addRow(['Root Cause / Stop Line / Corrective', 'Opsional. Akar masalah, durasi stop line, dan tindakan korektif.'])
+    guide.columns = [{ width: 32 }, { width: 70 }]
 
     const buf = await wb.xlsx.writeBuffer()
     return Buffer.from(buf)
@@ -278,7 +326,6 @@ export default class RqcImportService {
       po_number: string
       po_is_new: boolean
       article: string | null
-      qty_order: number | null
       note: string | null
       area_ids: Set<number>
       area_names: Set<string>
@@ -405,7 +452,6 @@ export default class RqcImportService {
           po_number: poNumber,
           po_is_new: !existingPo,
           article: ArticleCode.normalize(get(row, 'article')),
-          qty_order: get(row, 'qty_order') ? Number.parseInt(get(row, 'qty_order'), 10) || null : null,
           note: get(row, 'note') || null,
           area_ids: new Set<number>(),
           area_names: new Set<string>(),
@@ -453,7 +499,6 @@ export default class RqcImportService {
       po_number: string
       po_is_new: boolean
       article: string | null
-      qty_order: number | null
       note: string | null
       area_ids: number[]
       area_names: string[]
@@ -602,7 +647,7 @@ export default class RqcImportService {
             modelId: s.model_id,
             articleId,
             article: s.article,
-            qtyOrder: s.qty_order,
+            qtyOrder: null,
           })
           createdPo = true
         }

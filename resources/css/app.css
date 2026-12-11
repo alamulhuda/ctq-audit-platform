@@ -142,3 +142,9 @@
     transform-origin: top center;
     animation: bell-ring 3.2s ease-in-out infinite;
 }
+
+@media (display-mode: standalone) {
+    body {
+        overscroll-behavior-y: contain;
+    }
+}

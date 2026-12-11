@@ -106,6 +106,11 @@ export default class RqcImportController {
     const roving = await User.query()
       .where('role', 'roving')
       .where('is_active', true)
+      .whereHas('assignedModels', (m) =>
+        m
+          .where('models.is_active', true)
+          .whereHas('processes', (p) => p.where('is_active', true))
+      )
       .preload('assignedModels', (m) =>
         m
           .where('models.is_active', true)
@@ -151,10 +156,9 @@ export default class RqcImportController {
           model.name,
           firstProcess.area.name,
           'PO-CONTOH-001',
-          '',
-          '500',
+          'ART-001',
           rovingCode,
-          '',
+          'Contoh catatan sesi',
           proc.name,
           defect.name,
           '1',
@@ -172,8 +176,7 @@ export default class RqcImportController {
           model.name,
           firstProcess.area.name,
           'PO-CONTOH-001',
-          '',
-          '500',
+          'ART-001',
           rovingCode,
           '',
           proc.name,
