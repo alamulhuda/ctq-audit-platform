@@ -167,31 +167,12 @@ export default class RqcInputController {
     })
   }
 
-  async checkSession({ request, auth, response }: HttpContext) {
-    const user = auth.getUserOrFail()
-    const inspectedDate = String(request.input('inspected_date', '')).trim()
-    const checkingTime = String(request.input('checking_time', '')).trim()
-    const cellId = Number(request.input('cell_id', 0))
-
-    if (!inspectedDate || !checkingTime || !cellId) {
-      return response.json({ exists: false, inspection_id: null, areas: [], message: null })
-    }
-
-    const inspection = await RqcInspection.query()
-      .where('user_id', user.id)
-      .whereRaw('inspected_date = ?', [inspectedDate])
-      .where('checking_time', checkingTime)
-      .where('cell_id', cellId)
-      .preload('areas', (q) => q.select('id', 'name'))
-      .first()
-
+  async checkSession({ response }: HttpContext) {
     return response.json({
-      exists: inspection !== null,
-      inspection_id: inspection?.id ?? null,
-      areas: inspection ? inspection.areas.map((a) => ({ id: a.id, name: a.name })) : [],
-      message: inspection
-        ? 'Sesi ini sudah diinput untuk tanggal, waktu, dan cell yang sama. Buka sesi tersebut untuk menambah area.'
-        : null,
+      exists: false,
+      inspection_id: null,
+      areas: [],
+      message: null,
     })
   }
 

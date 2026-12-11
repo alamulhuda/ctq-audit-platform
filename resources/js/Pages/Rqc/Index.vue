@@ -324,40 +324,6 @@ function badgeClass(model) {
                     </div>
                 </div>
 
-                <div class="mt-4 border-t border-slate-200/70 pt-3">
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                        <span class="flex items-center gap-1.5 font-medium text-slate-600">
-                            <svg
-                                class="h-4 w-4 text-blue-700"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.8"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"
-                                />
-                            </svg>
-                            Progres input hari ini:
-                            {{ sessionCount }}/{{ targetSessions }} sesi
-                        </span>
-                        <span class="font-bold text-blue-700">
-                            {{ targetProgress }}%
-                        </span>
-                    </div>
-                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
-                        <div
-                            class="h-full rounded-full bg-blue-700 transition-all"
-                            :style="{ width: `${targetProgress}%` }"
-                        />
-                    </div>
-                    <p class="mt-1.5 text-[10px] text-slate-500">
-                        Target cell: 2 sesi per hari. Sampel tiap sesi mengikuti
-                        jumlah qty check seluruh proses dari area yang dipilih.
-                    </p>
-                </div>
             </section>
 
             <div class="relative">

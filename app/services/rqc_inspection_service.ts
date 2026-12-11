@@ -276,19 +276,6 @@ export default class RqcInspectionService {
     }
 
     const cellId = Number(data.cell_id ?? 0)
-    const dup = await trx
-      .from('rqc_inspections')
-      .where('user_id', inspector.id)
-      .where('inspected_date', inspectedDate)
-      .where('checking_time', checkingTime)
-      .where('cell_id', cellId)
-      .first()
-
-    if (dup) {
-      throw new RqcValidationError({
-        inspected_date: `Sesi ini sudah diinput untuk ${inspector.name} pada tanggal, waktu, dan cell yang sama.`,
-      })
-    }
 
     const processes = await RqcSetup.processes(Number(po.modelId), areaIds)
     if (processes.length === 0) {
@@ -437,19 +424,6 @@ export default class RqcInspectionService {
     }
 
     const cellId = Number(data.cell_id ?? 0)
-    const dup = await trx
-      .from('rqc_inspections')
-      .whereNot('id', inspection.id)
-      .where('user_id', inspector.id)
-      .where('inspected_date', inspectedDate)
-      .where('checking_time', checkingTime)
-      .where('cell_id', cellId)
-      .first()
-    if (dup) {
-      throw new RqcValidationError({
-        inspected_date: `Sesi ini sudah diinput untuk ${inspector.name} pada tanggal, waktu, dan cell yang sama.`,
-      })
-    }
 
     inspection.merge({
       userId: inspector.id,
@@ -483,21 +457,6 @@ export default class RqcInspectionService {
     }
     if (Number(po.modelId) !== Number(inspection.modelId)) {
       throw new RqcValidationError({ purchase_order_id: 'PO tidak sesuai dengan model sesi ini.' })
-    }
-
-    const dateStr = inspection.inspectedDate.toISODate()!
-    const dup = await trx
-      .from('rqc_inspections')
-      .whereNot('id', inspection.id)
-      .where('user_id', inspection.userId)
-      .where('inspected_date', dateStr)
-      .where('checking_time', checkingTime)
-      .where('cell_id', cellId)
-      .first()
-    if (dup) {
-      throw new RqcValidationError({
-        checking_time: 'Sesi lain dengan tanggal, waktu, dan cell yang sama sudah ada.',
-      })
     }
 
     inspection.merge({

@@ -178,26 +178,24 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
     const notifs = await Notification.query().where('notifiable_id', admin.id)
     assert.isAtLeast(notifs.length, 1)
 
-    // 4. Slot duplikat ditolak
-    await assert.rejects(
-      () =>
-        RqcInspectionService.create(
-          {
-            inspected_date: '2026-12-09',
-            checking_time: 'MORNING',
-            cell_id: cell.id,
-            model_id: model.id,
-            purchase_order_id: po.id,
-            area_ids: [area1.id],
-            items: [],
-          },
-          roving
-        ),
-      /sudah diinput/
+    // 4. Roving yang sama boleh input lebih dari 2 sesi di tanggal, waktu, dan cell yang sama (tanpa pembatas unik)
+    const inspSameSlot = await RqcInspectionService.create(
+      {
+        inspected_date: '2026-12-09',
+        checking_time: 'MORNING',
+        cell_id: cell.id,
+        model_id: model.id,
+        purchase_order_id: po.id,
+        area_ids: [area1.id],
+        items: [],
+      },
+      roving
     )
+    assert.isNotNull(inspSameSlot.id)
+    assert.isNull(await RqcInspectionService.overflowWarning(inspSameSlot))
 
-    // 5. Sesi ke-2 (Sore) aman, sesi ke-3 (roving2 Pagi) tetap tersimpan + overflowWarning
-    const insp2 = await RqcInspectionService.create(
+    // 5. Sesi ke-3 oleh roving yang sama tetap tersimpan + overflowWarning
+    const insp3 = await RqcInspectionService.create(
       {
         inspected_date: '2026-12-09',
         checking_time: 'AFTERNOON',
@@ -209,23 +207,25 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
       },
       roving
     )
-    assert.isNull(await RqcInspectionService.overflowWarning(insp2))
+    const warning = await RqcInspectionService.overflowWarning(insp3)
+    assert.isNotNull(warning)
+    assert.include(warning!, '3 sesi')
 
-    const insp3 = await RqcInspectionService.create(
+    // Sesi ke-4 oleh admin atas nama roving yang sama juga tetap tersimpan
+    const insp4 = await RqcInspectionService.create(
       {
+        user_id: roving.id,
         inspected_date: '2026-12-09',
-        checking_time: 'MORNING',
+        checking_time: 'AFTERNOON',
         cell_id: cell.id,
         model_id: model.id,
         purchase_order_id: po.id,
         area_ids: [area1.id],
         items: [],
       },
-      roving2
+      admin
     )
-    const warning = await RqcInspectionService.overflowWarning(insp3)
-    assert.isNotNull(warning)
-    assert.include(warning!, '3 sesi')
+    assert.isNotNull(insp4.id)
 
     // 6. Koreksi roving: hapus area2 -> item area2 ikut terhapus, sampel jadi 20
     const updated = await RqcInspectionService.update(
