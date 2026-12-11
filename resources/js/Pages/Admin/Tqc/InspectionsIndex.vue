@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { MoreHorizontal, Pencil, Plus, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-vue-next';
+import { Calendar, ChevronsDownUp, ChevronsUpDown, MoreHorizontal, Pencil, Plus, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import PageHeader from '@/Components/Admin/PageHeader.vue';
 import DataTable from '@/Components/Admin/DataTable.vue';
@@ -155,9 +155,11 @@ function submitEditDefect() {
     });
 }
 
-// Ubah header pemeriksaan
+// Ubah header pemeriksaan (dipicu dari header grup tanggal)
+const tableRef = ref(null);
 const headerDialogOpen = ref(false);
 const editingHeaderId = ref(null);
+const groupHeaderRows = ref([]);
 const headerForm = useForm({
     inspected_date: '',
     time_start: '',
@@ -167,7 +169,15 @@ const headerForm = useForm({
     category: '',
 });
 
-function openEditHeader(row) {
+const headerInspectionOptions = computed(() =>
+    groupHeaderRows.value.map((row) => ({
+        value: String(row.inspection_id),
+        label: `${row.hour_label || row.time_start || '—'} · ${row.cell_name || '—'} · ${row.po_number || '—'} (Seq ${row.seq ?? 1})`,
+    })),
+);
+
+function populateHeaderForm(row) {
+    if (!row) return;
     editingHeaderId.value = row.inspection_id;
     headerForm.clearErrors();
     headerForm.inspected_date = row.inspected_date ?? '';
@@ -176,7 +186,34 @@ function openEditHeader(row) {
     headerForm.purchase_order_id = row.purchase_order_id ? String(row.purchase_order_id) : '';
     headerForm.seq = row.seq ?? 1;
     headerForm.category = row.category ?? '';
+}
+
+function openEditHeaderForGroup(groupRows) {
+    const uniqueByInspection = [];
+    const seen = new Set();
+    for (const r of groupRows) {
+        if (!r.inspection_id || seen.has(r.inspection_id)) continue;
+        seen.add(r.inspection_id);
+        uniqueByInspection.push(r);
+    }
+    if (!uniqueByInspection.length) return;
+    groupHeaderRows.value = uniqueByInspection;
+    populateHeaderForm(uniqueByInspection[0]);
     headerDialogOpen.value = true;
+}
+
+function handleSelectHeaderInspection(val) {
+    const found = groupHeaderRows.value.find((r) => String(r.inspection_id) === String(val));
+    if (found) populateHeaderForm(found);
+}
+
+function toggleAllGroups() {
+    if (!tableRef.value) return;
+    if (tableRef.value.allGroupsCollapsed) {
+        tableRef.value.expandAllGroups();
+    } else {
+        tableRef.value.collapseAllGroups();
+    }
 }
 
 function submitEditHeader() {
@@ -189,23 +226,58 @@ function submitEditHeader() {
     });
 }
 
-// Hapus defect
+// Hapus defect (single & bulk)
+const selectedIds = ref([]);
+const deleteMode = ref('single');
 const deleteTarget = ref(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 
+watch(
+    () => props.defects.data,
+    () => {
+        selectedIds.value = [];
+    },
+);
+
 function handleRowMenu(row, item) {
     if (item.key === 'defect') openEditDefect(row);
-    else if (item.key === 'header') openEditHeader(row);
     else if (item.key === 'delete') {
+        deleteMode.value = 'single';
         deleteTarget.value = row;
         deleteOpen.value = true;
     }
 }
 
+function askBulkDelete() {
+    if (!selectedIds.value.length) return;
+    deleteMode.value = 'bulk';
+    deleteTarget.value = null;
+    deleteOpen.value = true;
+}
+
 function confirmDelete() {
-    if (!deleteTarget.value) return;
     deleting.value = true;
+    if (deleteMode.value === 'bulk') {
+        router.post(
+            '/admin/tqc-defects/bulk-destroy',
+            { ids: selectedIds.value },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    deleting.value = false;
+                    deleteOpen.value = false;
+                    selectedIds.value = [];
+                },
+            },
+        );
+        return;
+    }
+
+    if (!deleteTarget.value) {
+        deleting.value = false;
+        return;
+    }
     router.delete(`/admin/tqc-defects/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
@@ -214,6 +286,10 @@ function confirmDelete() {
             deleteTarget.value = null;
         },
     });
+}
+
+function groupQtyTotal(groupRows) {
+    return groupRows.reduce((sum, row) => sum + Number(row.qty || 0), 0);
 }
 </script>
 
@@ -226,6 +302,15 @@ function confirmDelete() {
             description="Satu baris = satu defect. Koreksi defect atau header tercatat di activity log tanpa menimpa file sumber."
         >
             <template #actions>
+                <Button
+                    v-if="selectedIds.length > 0"
+                    variant="destructive"
+                    size="sm"
+                    @click="askBulkDelete"
+                >
+                    <Trash2 class="size-4" />
+                    Hapus Terpilih ({{ selectedIds.length }})
+                </Button>
                 <Button size="sm" @click="createOpen = true">
                     <Plus class="size-4" />
                     Tambah Defect Manual
@@ -234,6 +319,10 @@ function confirmDelete() {
         </PageHeader>
 
         <DataTable
+            ref="tableRef"
+            v-model:selected-ids="selectedIds"
+            selectable
+            group-by="inspected_date"
             :columns="columns"
             :rows="defects.data"
             :pagination="defects"
@@ -242,6 +331,25 @@ function confirmDelete() {
             empty-text="Belum ada data defect TQC."
             @sort="handleSort"
         >
+            <template #group-header="{ rows: groupRows }">
+                <Calendar class="size-3.5 text-primary" />
+                <span class="text-sm font-semibold text-foreground">
+                    {{ groupRows[0]?.inspected_date_label || 'Tanpa Tanggal' }}
+                </span>
+                <Badge variant="outline">{{ groupRows.length }} baris defect</Badge>
+                <Badge variant="destructive">Total Qty {{ groupQtyTotal(groupRows) }}</Badge>
+            </template>
+            <template #group-actions="{ rows: groupRows }">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    class="h-7 px-2.5 text-xs"
+                    @click.stop="openEditHeaderForGroup(groupRows)"
+                >
+                    <SlidersHorizontal class="size-3.5" />
+                    Ubah Header
+                </Button>
+            </template>
             <template #toolbar>
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="relative w-full sm:w-52">
@@ -260,6 +368,17 @@ function confirmDelete() {
                     <div class="min-w-[140px] flex-1">
                         <Select v-model="filterForm.category" :options="categoryOptions" placeholder="Semua kategori" @change="applyFilters" />
                     </div>
+                    <Button
+                        v-if="defects.data.length > 0"
+                        variant="outline"
+                        size="sm"
+                        class="h-9 shrink-0"
+                        @click="toggleAllGroups"
+                    >
+                        <ChevronsUpDown v-if="tableRef?.allGroupsCollapsed" class="size-4" />
+                        <ChevronsDownUp v-else class="size-4" />
+                        {{ tableRef?.allGroupsCollapsed ? 'Buka Semua' : 'Tutup Semua' }}
+                    </Button>
                     <Button variant="outline" size="icon" class="shrink-0" title="Reset filter" @click="resetFilters">
                         <RotateCcw class="size-4" />
                     </Button>
@@ -300,7 +419,6 @@ function confirmDelete() {
                 <DropdownMenu
                     :items="[
                         { key: 'defect', label: 'Ubah defect', icon: Pencil },
-                        { key: 'header', label: 'Ubah header', icon: SlidersHorizontal },
                         { separator: true },
                         { key: 'delete', label: 'Hapus defect', icon: Trash2, destructive: true },
                     ]"
@@ -394,6 +512,14 @@ function confirmDelete() {
         <!-- Dialog Ubah Header -->
         <Dialog v-model:open="headerDialogOpen" title="Ubah Header Pemeriksaan TQC">
             <form id="tqc-edit-header" class="space-y-4" @submit.prevent="submitEditHeader">
+                <div v-if="headerInspectionOptions.length > 1" class="space-y-1.5">
+                    <Label required>Pilih Pemeriksaan pada Tanggal Ini</Label>
+                    <Select
+                        :model-value="String(editingHeaderId ?? '')"
+                        :options="headerInspectionOptions"
+                        @update:model-value="handleSelectHeaderInspection"
+                    />
+                </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1.5">
                         <Label required>Tanggal</Label>
@@ -431,8 +557,14 @@ function confirmDelete() {
 
         <ConfirmDialog
             v-model:open="deleteOpen"
-            title="Hapus baris defect TQC?"
-            :description="deleteTarget ? `Defect ${deleteTarget.defect_name} (qty ${deleteTarget.qty}) akan dihapus.` : ''"
+            :title="deleteMode === 'bulk' ? `Hapus ${selectedIds.length} baris defect TQC?` : 'Hapus baris defect TQC?'"
+            :description="
+                deleteMode === 'bulk'
+                    ? `${selectedIds.length} baris defect TQC yang dipilih akan dihapus permanen. Pemeriksaan tanpa defect tersisa ikut dibersihkan.`
+                    : deleteTarget
+                      ? `Defect ${deleteTarget.defect_name} (qty ${deleteTarget.qty}) akan dihapus.`
+                      : ''
+            "
             confirm-label="Ya, hapus"
             :processing="deleting"
             @confirm="confirmDelete"

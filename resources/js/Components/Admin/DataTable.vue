@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import Card from '@/Components/ui/Card.vue';
 import Checkbox from '@/Components/ui/Checkbox.vue';
 import Skeleton from '@/Components/ui/Skeleton.vue';
@@ -17,6 +17,7 @@ const props = defineProps({
     selectable: { type: Boolean, default: false },
     selectedIds: { type: Array, default: () => [] },
     rowKey: { type: String, default: 'id' },
+    groupBy: { type: String, default: '' },
     loading: { type: Boolean, default: false },
     skeletonRows: { type: Number, default: 5 },
 });
@@ -59,6 +60,110 @@ const pageLinks = computed(() => {
 });
 
 const emit = defineEmits(['sort', 'update:selectedIds']);
+
+const defaultCollapsed = ref(false);
+const groupOverrides = ref({});
+
+function groupStorageKey() {
+    if (typeof window === 'undefined' || !props.groupBy) return null;
+    return `datatable:collapsed:${window.location.pathname}:${props.groupBy}`;
+}
+
+onMounted(() => {
+    const storageKey = groupStorageKey();
+    if (!storageKey) return;
+    try {
+        defaultCollapsed.value = window.sessionStorage.getItem(storageKey) === '1';
+    } catch {
+        defaultCollapsed.value = false;
+    }
+});
+
+const groupedRows = computed(() => {
+    if (!props.groupBy) return [];
+    const groups = [];
+    const map = new Map();
+    for (const row of props.rows) {
+        const key = String(row[props.groupBy] ?? '—');
+        let group = map.get(key);
+        if (!group) {
+            group = { key, rows: [] };
+            map.set(key, group);
+            groups.push(group);
+        }
+        group.rows.push(row);
+    }
+    return groups;
+});
+
+function isGroupCollapsed(key) {
+    if (Object.prototype.hasOwnProperty.call(groupOverrides.value, key)) {
+        return Boolean(groupOverrides.value[key]);
+    }
+    return defaultCollapsed.value;
+}
+
+function toggleGroupCollapse(key) {
+    groupOverrides.value = {
+        ...groupOverrides.value,
+        [key]: !isGroupCollapsed(key),
+    };
+}
+
+const allGroupsCollapsed = computed(() => {
+    if (!groupedRows.value.length) return defaultCollapsed.value;
+    return groupedRows.value.every((g) => isGroupCollapsed(g.key));
+});
+
+function persistDefaultCollapsed(value) {
+    const storageKey = groupStorageKey();
+    if (!storageKey) return;
+    try {
+        window.sessionStorage.setItem(storageKey, value ? '1' : '0');
+    } catch {
+        // Abaikan jika sessionStorage diblokir.
+    }
+}
+
+function collapseAllGroups() {
+    defaultCollapsed.value = true;
+    groupOverrides.value = {};
+    persistDefaultCollapsed(true);
+}
+
+function expandAllGroups() {
+    defaultCollapsed.value = false;
+    groupOverrides.value = {};
+    persistDefaultCollapsed(false);
+}
+
+defineExpose({
+    collapseAllGroups,
+    expandAllGroups,
+    allGroupsCollapsed,
+});
+
+function groupCheckState(groupRows) {
+    if (!groupRows.length) return false;
+    const count = groupRows.filter((row) => props.selectedIds.includes(row[props.rowKey])).length;
+    if (count === 0) return false;
+    if (count === groupRows.length) return true;
+    return 'indeterminate';
+}
+
+function toggleGroupSelection(groupRows, val) {
+    const ids = groupRows.map((row) => row[props.rowKey]);
+    if (val === true) {
+        const next = new Set([...props.selectedIds, ...ids]);
+        emit('update:selectedIds', [...next]);
+    } else {
+        const removeSet = new Set(ids);
+        emit(
+            'update:selectedIds',
+            props.selectedIds.filter((item) => !removeSet.has(item)),
+        );
+    }
+}
 
 const headerCheckState = computed(() => {
     if (!props.rows.length) return false;
@@ -158,6 +263,96 @@ function handleSort(column) {
                         </tr>
                     </template>
                     <template v-else>
+                    <template v-if="groupBy && rows.length">
+                        <template v-for="group in groupedRows" :key="group.key">
+                            <tr class="bg-muted/50 hover:bg-muted/70">
+                                <td v-if="selectable" class="px-4 py-2">
+                                    <Checkbox
+                                        :model-value="groupCheckState(group.rows)"
+                                        :aria-label="`Pilih semua pada ${group.key}`"
+                                        @update:model-value="(val) => toggleGroupSelection(group.rows, val)"
+                                    />
+                                </td>
+                                <td :colspan="columns.length" class="px-4 py-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <button
+                                            type="button"
+                                            class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                            @click="toggleGroupCollapse(group.key)"
+                                        >
+                                            <ChevronRight
+                                                v-if="isGroupCollapsed(group.key)"
+                                                class="size-4 shrink-0 text-muted-foreground"
+                                            />
+                                            <ChevronDown
+                                                v-else
+                                                class="size-4 shrink-0 text-muted-foreground"
+                                            />
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <slot
+                                                    name="group-header"
+                                                    :group-key="group.key"
+                                                    :rows="group.rows"
+                                                    :collapsed="isGroupCollapsed(group.key)"
+                                                    :toggle="() => toggleGroupCollapse(group.key)"
+                                                >
+                                                    <span class="font-semibold text-foreground">{{ group.key }}</span>
+                                                    <span class="text-xs text-muted-foreground">{{ group.rows.length }} baris</span>
+                                                </slot>
+                                            </div>
+                                        </button>
+                                        <div v-if="$slots['group-actions']" class="flex shrink-0 items-center gap-1.5">
+                                            <slot
+                                                name="group-actions"
+                                                :group-key="group.key"
+                                                :rows="group.rows"
+                                                :collapsed="isGroupCollapsed(group.key)"
+                                                :toggle="() => toggleGroupCollapse(group.key)"
+                                            />
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <template v-if="!isGroupCollapsed(group.key)">
+                                <tr
+                                    v-for="row in group.rows"
+                                    :key="row[rowKey]"
+                                    :class="
+                                        cn(
+                                            'transition-colors',
+                                            selectable && selectedIds.includes(row[rowKey])
+                                                ? 'bg-blue-50/70 hover:bg-blue-50 dark:bg-blue-950/35 dark:hover:bg-blue-950/45'
+                                                : 'hover:bg-muted/30',
+                                        )
+                                    "
+                                >
+                                    <td v-if="selectable" class="px-4 py-2.5">
+                                        <Checkbox
+                                            :model-value="selectedIds.includes(row[rowKey])"
+                                            @update:model-value="() => toggleRow(row[rowKey])"
+                                        />
+                                    </td>
+                                    <td
+                                        v-for="col in columns"
+                                        :key="col.key"
+                                        :class="
+                                            cn(
+                                                'px-4 py-2.5 align-middle text-foreground',
+                                                col.align === 'right' && 'text-right tabular-nums',
+                                                col.align === 'center' && 'text-center',
+                                                col.nowrap && 'whitespace-nowrap',
+                                            )
+                                        "
+                                    >
+                                        <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]">
+                                            {{ row[col.key] ?? '—' }}
+                                        </slot>
+                                    </td>
+                                </tr>
+                            </template>
+                        </template>
+                    </template>
+                    <template v-else>
                     <tr
                         v-for="row in rows"
                         :key="row[rowKey]"
@@ -193,6 +388,7 @@ function handleSort(column) {
                             </slot>
                         </td>
                     </tr>
+                    </template>
                     <tr v-if="!rows.length">
                         <td :colspan="columns.length + (selectable ? 1 : 0)" class="px-4 py-10 text-center text-sm text-muted-foreground">
                             {{ emptyText }}
@@ -216,6 +412,7 @@ function handleSort(column) {
                 <Link
                     v-if="pagination.prev_page_url"
                     :href="pagination.prev_page_url"
+                    preserve-state
                     preserve-scroll
                     class="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-accent"
                 >
@@ -238,6 +435,7 @@ function handleSort(column) {
                         <Link
                             v-else
                             :href="link.url"
+                            preserve-state
                             preserve-scroll
                             :class="
                                 cn(
@@ -260,6 +458,7 @@ function handleSort(column) {
                 <Link
                     v-if="pagination.next_page_url"
                     :href="pagination.next_page_url"
+                    preserve-state
                     preserve-scroll
                     class="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-foreground hover:bg-accent"
                 >

@@ -111,6 +111,7 @@ router
       'updateHeader',
     ])
     router.delete('/tqc-defects/:tqcDefect', [AdminTqcInspectionController, 'destroyDefect'])
+    router.post('/tqc-defects/bulk-destroy', [AdminTqcInspectionController, 'bulkDestroyDefects'])
 
     router.get('/tqc-daily-checks', [AdminTqcDailyCheckController, 'index'])
     router.post('/tqc-daily-checks/sync', [AdminTqcDailyCheckController, 'sync'])

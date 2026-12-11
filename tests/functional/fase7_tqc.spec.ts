@@ -154,6 +154,43 @@ test.group('Fase 7 TQC Import, Calendar Sync & Domain Rules', (group) => {
       assert.equal(Number(imp.rowsImported), 2)
       assert.equal(Number(imp.rowsCreated), 1)
       assert.equal(Number(imp.defectQty), 3)
+
+      // Duplikat header (tanggal/jam/cell/PO/article/seq sama) dan defect sama diperbolehkan
+      const firstInsp = await TqcInspection.query().orderBy('id', 'asc').firstOrFail()
+      const dupInsp = await TqcInspection.create({
+        tqcImportId: null,
+        inspectedDate: firstInsp.inspectedDate,
+        timeStart: firstInsp.timeStart,
+        cellId: firstInsp.cellId,
+        purchaseOrderId: firstInsp.purchaseOrderId,
+        articleId: firstInsp.articleId,
+        seq: firstInsp.seq,
+        category: firstInsp.category,
+      })
+      assert.isNotNull(dupInsp.id)
+
+      const dupDefect1 = await TqcDefect.create({
+        tqcInspectionId: dupInsp.id,
+        defectName: 'Over cementing',
+        qty: 1,
+        origin: TqcDefect.ORIGIN_MANUAL,
+      })
+      const dupDefect2 = await TqcDefect.create({
+        tqcInspectionId: dupInsp.id,
+        defectName: 'Over cementing',
+        qty: 2,
+        origin: TqcDefect.ORIGIN_MANUAL,
+      })
+      assert.notEqual(dupDefect1.id, dupDefect2.id)
+
+      // Kalender produksi TQC tetap mendeteksi hanya 1 hari untuk tanggal/cell/model tersebut
+      const article = await Article.findByOrFail('code', 'KZ9659')
+      const model = await Model.findByOrFail('name', 'GALAXY 8 STARWARS')
+      await article.related('models').sync([model.id])
+      const calSync = await TqcCalendarSyncService.sync()
+      assert.equal(calSync.created, 1)
+      const calRows = await TqcDailyCheck.query()
+      assert.lengthOf(calRows, 1)
     } finally {
       await fs.unlink(tmpCsv).catch(() => {})
     }

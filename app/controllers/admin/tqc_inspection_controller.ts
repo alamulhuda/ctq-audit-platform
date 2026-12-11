@@ -139,7 +139,7 @@ export default class TqcInspectionController {
     query.orderBy('id', 'desc')
 
     const [paginator, cells, models, orders, categoryRows] = await Promise.all([
-      query.paginate(page, 25),
+      query.paginate(page, 50),
       Cell.query().select('id', 'name', 'factory').orderBy('name', 'asc'),
       Model.query().select('id', 'name').orderBy('name', 'asc'),
       PurchaseOrder.query()
@@ -381,6 +381,59 @@ export default class TqcInspectionController {
     })
 
     session.flash('success', 'Baris defect TQC dihapus.')
+    return response.redirect().back()
+  }
+
+  async bulkDestroyDefects({ request, auth, response, session }: HttpContext) {
+    const rawIds = request.input('ids', [])
+    const ids = Array.isArray(rawIds)
+      ? [...new Set(rawIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))]
+      : []
+
+    if (ids.length === 0) {
+      session.flash('error', 'Pilih minimal satu baris defect TQC untuk dihapus.')
+      return response.redirect().back()
+    }
+
+    const targets = await TqcDefect.query().whereIn('id', ids).select('id', 'tqc_inspection_id')
+    if (targets.length === 0) {
+      session.flash('error', 'Baris defect TQC yang dipilih tidak ditemukan.')
+      return response.redirect().back()
+    }
+
+    const targetIds = targets.map((d) => Number(d.id))
+    const affectedInspectionIds = [...new Set(targets.map((d) => Number(d.tqcInspectionId)))]
+
+    await db.transaction(async (trx) => {
+      await TqcDefect.query({ client: trx }).whereIn('id', targetIds).delete()
+
+      if (affectedInspectionIds.length > 0) {
+        const remainingRows = await trx
+          .from('tqc_defects')
+          .whereIn('tqc_inspection_id', affectedInspectionIds)
+          .groupBy('tqc_inspection_id')
+          .select('tqc_inspection_id')
+
+        const stillHasDefects = new Set(remainingRows.map((r) => Number(r.tqc_inspection_id)))
+        const emptyInspectionIds = affectedInspectionIds.filter((id) => !stillHasDefects.has(id))
+
+        if (emptyInspectionIds.length > 0) {
+          await TqcInspection.query({ client: trx }).whereIn('id', emptyInspectionIds).delete()
+        }
+      }
+    })
+
+    await ActivityLogService.log({
+      logName: 'tqc',
+      description: `${targetIds.length} baris defect TQC dihapus massal`,
+      event: 'deleted',
+      subjectType: 'App\\Models\\TqcDefect',
+      subjectId: targetIds[0],
+      causerId: auth.user?.id ?? null,
+      properties: { ids: targetIds, count: targetIds.length },
+    })
+
+    session.flash('success', `${targetIds.length} baris defect TQC berhasil dihapus.`)
     return response.redirect().back()
   }
 }
