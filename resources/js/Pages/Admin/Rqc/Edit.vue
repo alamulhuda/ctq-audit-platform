@@ -7,6 +7,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
+import DatePicker from '@/Components/ui/DatePicker.vue';
 import Input from '@/Components/ui/Input.vue';
 import Label from '@/Components/ui/Label.vue';
 import Select from '@/Components/ui/Select.vue';
@@ -179,7 +180,7 @@ function submit() {
 
                     <div class="space-y-1.5">
                         <Label for-id="edit-date" required>Tanggal</Label>
-                        <Input id="edit-date" v-model="form.inspected_date" type="date" />
+                        <DatePicker id="edit-date" v-model="form.inspected_date" />
                         <p v-if="form.errors.inspected_date" class="text-xs text-destructive">{{ form.errors.inspected_date }}</p>
                     </div>
 

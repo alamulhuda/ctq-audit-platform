@@ -48,8 +48,10 @@ const visibleRows = computed(() =>
 
 const hasData = computed(() => visibleRows.value.length > 0);
 
+const effectivePointWidth = computed(() => Math.max(Number(props.pointWidth) || 76, 40));
+
 const chartWidth = computed(
-    () => visibleRows.value.length * props.pointWidth,
+    () => visibleRows.value.length * effectivePointWidth.value,
 );
 
 const isSelected = (row) => Boolean(props.selectedDate) && row.start === props.selectedDate;
@@ -95,12 +97,10 @@ const option = computed(() => {
 
     return {
         grid: {
-            left: 46,
+            left: 50,
             right: 52,
-            top: 30,
-            bottom: rows.length > 15 ? 58 : 34,
-            outerBoundsMode: 'same',
-            outerBoundsContain: 'axisLabel',
+            top: 40,
+            bottom: 52,
         },
         tooltip: {
             ...chartTooltip(),
@@ -139,16 +139,19 @@ const option = computed(() => {
             axisLine: { lineStyle: { color: '#cbd5e1' } },
             axisLabel: {
                 color: '#475569',
-                fontSize: 11,
-                interval: 'auto',
-                rotate: rows.length > 15 ? 45 : 0,
+                fontSize: 10.5,
+                lineHeight: 13,
+                margin: 8,
+                interval: 0,
+                rotate: 0,
             },
         },
         yAxis: [
             {
                 type: 'value',
                 name: 'PASS RATE',
-                nameTextStyle: { color: '#475569', fontSize: 11, align: 'left' },
+                nameGap: 18,
+                nameTextStyle: { color: '#475569', fontSize: 11, fontWeight: 600, align: 'left' },
                 min: 0,
                 max: 100,
                 axisLabel: {
@@ -160,8 +163,9 @@ const option = computed(() => {
             },
             {
                 type: 'value',
-                name: 'AVG DEFECT R..',
-                nameTextStyle: { color: '#475569', fontSize: 11, align: 'right' },
+                name: 'DEFECT RATE',
+                nameGap: 18,
+                nameTextStyle: { color: '#475569', fontSize: 11, fontWeight: 600, align: 'right' },
                 min: 0,
                 max: rightMax,
                 axisLabel: {
@@ -180,14 +184,16 @@ const option = computed(() => {
                 data: passRate,
                 connectNulls: false,
                 symbol: 'circle',
-                symbolSize: 4,
+                symbolSize: 5,
                 lineStyle: { width: 2, color: '#2563eb' },
                 itemStyle: { color: '#2563eb' },
                 label: {
-                    show: rows.length <= 20,
+                    show: true,
                     position: 'top',
+                    distance: 6,
                     color: '#1d4ed8',
-                    fontSize: 11,
+                    fontSize: 10,
+                    fontWeight: 600,
                     formatter: (params) =>
                         params.value === null
                             ? ''
@@ -199,18 +205,21 @@ const option = computed(() => {
                 type: 'bar',
                 yAxisIndex: 1,
                 data: rqcRate,
-                barMaxWidth: 10,
+                barMaxWidth: 12,
+                barGap: '45%',
                 itemStyle: {
                     color: '#f59e0b',
                     borderRadius: [3, 3, 0, 0],
                 },
                 label: {
-                    show: rows.length <= 20,
+                    show: true,
                     position: 'top',
+                    distance: 4,
                     color: '#b45309',
-                    fontSize: 11,
+                    fontSize: 9.5,
+                    fontWeight: 600,
                     formatter: (params) =>
-                        params.value === null
+                        params.value === null || Number(params.value) <= 0
                             ? ''
                             : `${Number(params.value).toFixed(2)}%`,
                 },
@@ -220,18 +229,21 @@ const option = computed(() => {
                 type: 'bar',
                 yAxisIndex: 1,
                 data: tqcRate,
-                barMaxWidth: 10,
+                barMaxWidth: 12,
+                barGap: '45%',
                 itemStyle: {
                     color: '#b91c1c',
                     borderRadius: [3, 3, 0, 0],
                 },
                 label: {
-                    show: rows.length <= 20,
+                    show: true,
                     position: 'top',
+                    distance: 4,
                     color: '#991b1b',
-                    fontSize: 11,
+                    fontSize: 9.5,
+                    fontWeight: 600,
                     formatter: (params) =>
-                        params.value === null
+                        params.value === null || Number(params.value) <= 0
                             ? ''
                             : `${Number(params.value).toFixed(2)}%`,
                 },
@@ -244,7 +256,7 @@ const option = computed(() => {
                         fontSize: 11,
                         fontWeight: 700,
                         formatter: `DAILY DEFECT LIMIT >${thresholdPercent}%`,
-                        position: 'insideEndTop',
+                        position: 'insideStartTop',
                     },
                     data: [{ yAxis: thresholdPercent }],
                 },

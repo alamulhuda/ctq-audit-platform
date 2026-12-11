@@ -38,7 +38,9 @@ const rows = computed(() =>
 
 const hasData = computed(() => rows.value.length > 0);
 
-const chartWidth = computed(() => rows.value.length * props.pointWidth);
+const chartWidth = computed(
+    () => rows.value.length * Math.max(Number(props.pointWidth) || 76, 40),
+);
 
 const isSelected = (row) => Boolean(props.selectedDate) && row.start === props.selectedDate;
 
@@ -57,10 +59,8 @@ const option = computed(() => {
         grid: {
             left: 46,
             right: 20,
-            top: 28,
-            bottom: data.length > 15 ? 56 : 34,
-            outerBoundsMode: 'same',
-            outerBoundsContain: 'axisLabel',
+            top: 34,
+            bottom: 50,
         },
         tooltip: {
             ...chartTooltip(),
@@ -89,9 +89,11 @@ const option = computed(() => {
             axisLine: { lineStyle: { color: '#cbd5e1' } },
             axisLabel: {
                 color: '#475569',
-                fontSize: 11,
-                interval: 'auto',
-                rotate: data.length > 15 ? 45 : 0,
+                fontSize: 10.5,
+                lineHeight: 13,
+                margin: 8,
+                interval: 0,
+                rotate: 0,
             },
         },
         yAxis: {

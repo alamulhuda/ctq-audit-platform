@@ -1,4 +1,5 @@
 <script setup>
+import DatePicker from '@/Components/ui/DatePicker.vue';
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -30,10 +31,13 @@ function filterHref(period) {
         : route('rqc.history', { period });
 }
 
-function applyDate(event) {
-    const value = event.target.value;
-
+function applyDate(value) {
     if (!value) {
+        router.get(
+            route('rqc.history'),
+            {},
+            { preserveScroll: true, preserveState: true, replace: true },
+        );
         return;
     }
 
@@ -161,36 +165,18 @@ function passRateClass(value) {
                         </Link>
                     </span>
 
-                    <label
-                        class="relative flex h-9 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-slate-600 ring-1 ring-slate-200 active:bg-slate-50"
+                    <DatePicker
+                        :model-value="filters.date ?? ''"
+                        icon-only
+                        clearable
+                        aria-label="Pilih tanggal riwayat"
                         :class="
                             activePeriod === 'date'
-                                ? 'bg-[#e6eefb] text-[#1d4f8f] ring-[#d6e3f6]'
-                                : ''
+                                ? 'h-9 w-10 shrink-0 rounded-full bg-[#e6eefb] text-[#1d4f8f] ring-1 ring-[#d6e3f6]'
+                                : 'h-9 w-10 shrink-0 rounded-full bg-white text-slate-600 ring-1 ring-slate-200 active:bg-slate-50'
                         "
-                        aria-label="Pilih tanggal"
-                    >
-                        <input
-                            type="date"
-                            class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                            :value="filters.date ?? ''"
-                            aria-label="Pilih tanggal riwayat"
-                            @change="applyDate"
-                        />
-                        <svg
-                            class="h-5 w-5"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke-width="1.7"
-                            stroke="currentColor"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"
-                            />
-                        </svg>
-                    </label>
+                        @change="applyDate"
+                    />
                 </div>
             </div>
 

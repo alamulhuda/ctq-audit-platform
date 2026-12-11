@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { Save } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
@@ -7,6 +8,7 @@ import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
 import Input from '@/Components/ui/Input.vue';
 import Label from '@/Components/ui/Label.vue';
+import Select from '@/Components/ui/Select.vue';
 import Switch from '@/Components/ui/Switch.vue';
 
 const props = defineProps({
@@ -18,12 +20,26 @@ const props = defineProps({
 const form = useForm({
     daily_defect_threshold: props.setting.daily_defect_threshold,
     weekly_defect_threshold: props.setting.weekly_defect_threshold,
-    chart_point_width: props.setting.chart_point_width,
+    chart_point_width: String(props.setting.chart_point_width),
     top_defect_limit: props.setting.top_defect_limit,
     findings_limit: props.setting.findings_limit,
     panel_row_limit: props.setting.panel_row_limit,
     summary_widgets: [...props.setting.summary_widgets],
     rqc_widgets: [...props.setting.rqc_widgets],
+});
+
+const chartPointWidthOptions = computed(() => {
+    const presets = [
+        { value: '56', label: 'Rapat (56 px)' },
+        { value: '76', label: 'Standar (76 px)' },
+        { value: '96', label: 'Lega (96 px)' },
+        { value: '120', label: 'Sangat Lega (120 px)' },
+    ];
+    const current = String(form.chart_point_width);
+    if (current && !presets.some((item) => item.value === current)) {
+        return [{ value: current, label: `Saat ini (${current} px)` }, ...presets];
+    }
+    return presets;
 });
 
 function hasWidget(group, key) {
@@ -88,13 +104,12 @@ function submit() {
                         </div>
 
                         <div class="space-y-1.5">
-                            <Label for-id="chart_point_width" required>Lebar titik chart (px)</Label>
-                            <Input
+                            <Label for-id="chart_point_width" required>Lebar titik chart</Label>
+                            <Select
                                 id="chart_point_width"
                                 v-model="form.chart_point_width"
-                                type="number"
-                                :min="limits.chart_point_width_min"
-                                :max="limits.chart_point_width_max"
+                                :options="chartPointWidthOptions"
+                                placeholder="Pilih kepadatan chart"
                             />
                             <p v-if="form.errors.chart_point_width" class="text-xs text-destructive">{{ form.errors.chart_point_width }}</p>
                         </div>

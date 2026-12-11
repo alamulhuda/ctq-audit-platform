@@ -8,6 +8,7 @@ import DataTable from '@/Components/Admin/DataTable.vue';
 import ConfirmDialog from '@/Components/Admin/ConfirmDialog.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Button from '@/Components/ui/Button.vue';
+import DatePicker from '@/Components/ui/DatePicker.vue';
 import DateRangePicker from '@/Components/ui/DateRangePicker.vue';
 import Dialog from '@/Components/ui/Dialog.vue';
 import DropdownMenu from '@/Components/ui/DropdownMenu.vue';
@@ -318,7 +319,7 @@ function confirmDelete() {
                 <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1.5">
                         <Label for-id="tc-date" required>Tanggal</Label>
-                        <Input id="tc-date" v-model="createForm.inspected_date" type="date" />
+                        <DatePicker id="tc-date" v-model="createForm.inspected_date" />
                     </div>
                     <div class="space-y-1.5">
                         <Label for-id="tc-time" required>Jam / Kode ERP</Label>
@@ -396,7 +397,7 @@ function confirmDelete() {
                 <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1.5">
                         <Label required>Tanggal</Label>
-                        <Input v-model="headerForm.inspected_date" type="date" />
+                        <DatePicker v-model="headerForm.inspected_date" />
                     </div>
                     <div class="space-y-1.5">
                         <Label required>Jam / Kode ERP</Label>

@@ -1,5 +1,6 @@
 <script setup>
 import DefectDetails from '@/Components/Rqc/DefectDetails.vue';
+import DatePicker from '@/Components/ui/DatePicker.vue';
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { compressImage } from '@/Support/compressImage';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
@@ -1254,34 +1255,13 @@ onBeforeUnmount(() => {
                                 Hari Ini
                             </button>
                         </div>
-                        <div class="relative mt-2">
-                            <input
+                        <div class="mt-2">
+                            <DatePicker
                                 id="rqc-date"
-                                ref="dateInput"
                                 v-model="form.inspected_date"
-                                type="date"
-                                class="h-12 w-full rounded-xl border-slate-200 bg-white pl-3 pr-11 text-base font-medium text-slate-900 focus:border-brand-500 focus:ring-brand-500 [&::-webkit-calendar-picker-indicator]:hidden"
+                                placeholder="Pilih tanggal inspeksi"
+                                class="h-12 w-full rounded-xl border-slate-200 bg-white px-3 text-base font-medium text-slate-900"
                             />
-                            <button
-                                type="button"
-                                class="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 active:bg-slate-100"
-                                aria-label="Buka kalender"
-                                @click="openDatePicker"
-                            >
-                                <svg
-                                    class="h-5 w-5"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="1.7"
-                                    stroke="currentColor"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"
-                                    />
-                                </svg>
-                            </button>
                         </div>
                         <p
                             v-if="form.inspected_date && form.inspected_date !== today"

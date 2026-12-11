@@ -142,7 +142,7 @@ const labelText = computed(() => {
             <PopoverContent
                 align="start"
                 :side-offset="6"
-                class="z-50 w-auto rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+                class="z-[60] w-auto rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
             >
                 <!-- Quick presets -->
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-1.5 border-b border-border pb-2.5">

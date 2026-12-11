@@ -1,4 +1,5 @@
 <script setup>
+import DatePicker from '@/Components/ui/DatePicker.vue';
 import {
     countDays,
     formatDateRange,
@@ -118,6 +119,9 @@ function applyCheckingTime(event) {
 }
 
 function closeOnOutside(event) {
+    if (event.target?.closest?.('[data-reka-popper-content-wrapper]')) {
+        return;
+    }
     if (rangeRef.value && !rangeRef.value.contains(event.target)) {
         open.value = false;
     }
@@ -188,22 +192,24 @@ onBeforeUnmount(() => document.removeEventListener('click', closeOnOutside));
                     </button>
                 </div>
                 <div class="mt-3 grid grid-cols-2 gap-2">
-                    <label class="text-xs font-medium text-slate-600">
-                        Dari
-                        <input
+                    <div class="space-y-1">
+                        <span class="block text-xs font-medium text-slate-600">Dari</span>
+                        <DatePicker
                             v-model="from"
-                            type="date"
-                            class="mt-1 w-full rounded-md border-slate-300 text-sm"
+                            :max="to"
+                            placeholder="Dari tanggal"
+                            class="h-8 border-slate-300 bg-white px-2 text-xs text-slate-800"
                         />
-                    </label>
-                    <label class="text-xs font-medium text-slate-600">
-                        Sampai
-                        <input
+                    </div>
+                    <div class="space-y-1">
+                        <span class="block text-xs font-medium text-slate-600">Sampai</span>
+                        <DatePicker
                             v-model="to"
-                            type="date"
-                            class="mt-1 w-full rounded-md border-slate-300 text-sm"
+                            :min="from"
+                            placeholder="Sampai tanggal"
+                            class="h-8 border-slate-300 bg-white px-2 text-xs text-slate-800"
                         />
-                    </label>
+                    </div>
                 </div>
                 <button
                     type="button"

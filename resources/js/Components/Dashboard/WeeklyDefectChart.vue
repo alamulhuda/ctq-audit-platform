@@ -52,7 +52,7 @@ const visibleRows = computed(() =>
 const hasData = computed(() => visibleRows.value.length > 0);
 
 const chartWidth = computed(
-    () => visibleRows.value.length * Math.max(props.pointWidth, 56),
+    () => visibleRows.value.length * Math.max(Number(props.pointWidth) || 76, 40),
 );
 
 const option = computed(() => {
@@ -63,7 +63,6 @@ const option = computed(() => {
         return rate === null ? null : Number((rate * 100).toFixed(2));
     });
     const thresholdPercent = Number((props.threshold * 100).toFixed(1));
-    const rotate = rows.length > 8 ? 45 : 0;
     const max = Math.max(
         thresholdPercent * 1.25,
         ...values.filter((value) => value !== null),
@@ -72,12 +71,10 @@ const option = computed(() => {
 
     return {
         grid: {
-            left: 42,
+            left: 46,
             right: 18,
-            top: 30,
-            bottom: rotate ? 64 : 44,
-            outerBoundsMode: 'same',
-            outerBoundsContain: 'axisLabel',
+            top: 28,
+            bottom: 50,
         },
         tooltip: {
             ...chartTooltip(),
@@ -118,7 +115,14 @@ const option = computed(() => {
             data: rows.map((row) => `${row.label}\n${row.month ?? row.year}`),
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#cbd5e1' } },
-            axisLabel: { color: '#475569', fontSize: 10, rotate, align: rotate ? 'right' : 'center', verticalAlign: rotate ? 'middle' : 'top' },
+            axisLabel: {
+                color: '#475569',
+                fontSize: 10.5,
+                lineHeight: 13,
+                margin: 8,
+                interval: 0,
+                rotate: 0,
+            },
         },
         yAxis: {
             type: 'value',
@@ -171,7 +175,7 @@ const option = computed(() => {
                         fontSize: 11,
                         fontWeight: 700,
                         formatter: `WEEKLY DEFECT LIMIT >${thresholdPercent}%`,
-                        position: 'insideEndTop',
+                        position: 'insideStartTop',
                     },
                     data: [{ yAxis: thresholdPercent }],
                 },

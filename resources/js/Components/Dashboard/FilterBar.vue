@@ -1,4 +1,5 @@
 <script setup>
+import DatePicker from '@/Components/ui/DatePicker.vue';
 import {
     firstDayOfMonth,
     queryFromFilters,
@@ -148,12 +149,12 @@ function clearFocus(key) {
                 >
                     Dari tanggal
                 </label>
-                <input
+                <DatePicker
                     id="filter-date-from"
                     v-model="local.date_from"
-                    type="date"
                     :max="local.date_to"
-                    class="block w-full rounded-lg border-gray-300 py-2 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500"
+                    placeholder="Dari tanggal"
+                    class="rounded-lg border-gray-300 bg-white py-2 text-sm text-gray-900 shadow-sm"
                     @change="apply()"
                 />
             </div>
@@ -165,12 +166,12 @@ function clearFocus(key) {
                 >
                     Sampai tanggal
                 </label>
-                <input
+                <DatePicker
                     id="filter-date-to"
                     v-model="local.date_to"
-                    type="date"
                     :min="local.date_from"
-                    class="block w-full rounded-lg border-gray-300 py-2 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500"
+                    placeholder="Sampai tanggal"
+                    class="rounded-lg border-gray-300 bg-white py-2 text-sm text-gray-900 shadow-sm"
                     @change="apply()"
                 />
             </div>
