@@ -52,32 +52,41 @@ export default class TqcImportController {
     return response.send(buffer)
   }
 
-  async preview({ request, response, session }: HttpContext) {
+  async preview({ request, response, session, inertia }: HttpContext) {
     const file = request.file('file', {
       size: '50mb',
       extnames: ['xlsx', 'xls', 'csv', 'txt'],
     })
     if (!file || !file.isValid) {
       session.flash('error', file?.errors[0]?.message ?? 'Unggah file CSV/XLSX TQC yang valid.')
-      return response.redirect().back()
+      return response.redirect('/admin/tqc-import')
     }
 
     const relative = await StorageService.storeUpload(file, 'tqc-imports')
     const absolute = StorageService.resolveSafePath(relative)!
 
     try {
-      const preview = await TqcImportService.preview(absolute)
-      session.flash('tqc_import_preview', preview)
-      session.flash('tqc_import_token', relative)
-      session.flash('tqc_import_name', file.clientName || 'tqc-import.xlsx')
-      return response.redirect().back()
+      const [preview, unmappedArticles, pendingCalendar] = await Promise.all([
+        TqcImportService.preview(absolute),
+        TqcCalendarSyncService.unmappedArticleCodes(10),
+        TqcCalendarSyncService.pendingCount(),
+      ])
+
+      return inertia.render('Admin/Tqc/Import', {
+        preview,
+        result: null,
+        uploadedToken: relative,
+        uploadedName: file.clientName || 'tqc-import.xlsx',
+        unmappedArticles,
+        pendingCalendar,
+      })
     } catch (err) {
       await StorageService.deleteIfExists(relative)
       session.flash(
         'error',
         err instanceof TqcParseException ? err.message : (err as Error).message
       )
-      return response.redirect().back()
+      return response.redirect('/admin/tqc-import')
     }
   }
 
@@ -103,7 +112,7 @@ export default class TqcImportController {
 
     if (!relative) {
       session.flash('error', 'Unggah file CSV/XLSX TQC terlebih dahulu.')
-      return response.redirect().back()
+      return response.redirect('/admin/tqc-import')
     }
 
     const absolute = StorageService.resolveSafePath(relative)!
@@ -130,13 +139,13 @@ export default class TqcImportController {
         'success',
         `Impor TQC selesai: ${imp.rowsImported} baris diproses, ${imp.rowsCreated} pemeriksaan baru.`
       )
-      return response.redirect().back()
+      return response.redirect('/admin/tqc-import')
     } catch (err) {
       session.flash(
         'error',
         err instanceof TqcParseException ? err.message : (err as Error).message
       )
-      return response.redirect().back()
+      return response.redirect('/admin/tqc-import')
     } finally {
       await StorageService.deleteIfExists(relative)
     }

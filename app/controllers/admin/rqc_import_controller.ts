@@ -57,32 +57,47 @@ export default class RqcImportController {
     return response.send(buffer)
   }
 
-  async preview({ request, response, session }: HttpContext) {
+  async preview({ request, response, session, inertia }: HttpContext) {
     const file = request.file('file', {
       size: '50mb',
       extnames: ['xlsx', 'xls', 'csv', 'txt'],
     })
     if (!file || !file.isValid) {
       session.flash('error', file?.errors[0]?.message ?? 'Unggah file XLSX/XLS/CSV yang valid.')
-      return response.redirect().back()
+      return response.redirect('/admin/rqc-import')
     }
 
     const relative = await StorageService.storeUpload(file, 'rqc-imports')
     const absolute = StorageService.resolveSafePath(relative)!
 
     try {
-      const preview = await RqcImportService.preview(absolute)
-      session.flash('rqc_import_preview', preview)
-      session.flash('rqc_import_token', relative)
-      session.flash('rqc_import_name', file.clientName || 'rqc-import.xlsx')
-      return response.redirect().back()
+      const [preview, models] = await Promise.all([
+        RqcImportService.preview(absolute),
+        Model.query()
+          .where('is_active', true)
+          .whereHas('processes', (p) => p.where('is_active', true))
+          .withCount('processes', (p) => p.where('is_active', true).as('active_processes_count'))
+          .orderBy('name', 'asc'),
+      ])
+
+      return inertia.render('Admin/Rqc/Import', {
+        preview,
+        result: null,
+        uploadedToken: relative,
+        uploadedName: file.clientName || 'rqc-import.xlsx',
+        models: models.map((m) => ({
+          id: Number(m.id),
+          name: m.name,
+          processes_count: Number(m.$extras.active_processes_count ?? 0),
+        })),
+      })
     } catch (err) {
       await StorageService.deleteIfExists(relative)
       session.flash(
         'error',
         err instanceof RqcParseException ? err.message : (err as Error).message
       )
-      return response.redirect().back()
+      return response.redirect('/admin/rqc-import')
     }
   }
 
@@ -108,7 +123,7 @@ export default class RqcImportController {
 
     if (!relative) {
       session.flash('error', 'Unggah file XLSX/XLS/CSV terlebih dahulu.')
-      return response.redirect().back()
+      return response.redirect('/admin/rqc-import')
     }
 
     const absolute = StorageService.resolveSafePath(relative)!
@@ -119,13 +134,13 @@ export default class RqcImportController {
         'success',
         `Impor RQC selesai: ${summary.sessions_created} sesi baru, ${summary.sessions_skipped} dilewati, ${summary.pos_created} PO baru dibuat.`
       )
-      return response.redirect().back()
+      return response.redirect('/admin/rqc-import')
     } catch (err) {
       session.flash(
         'error',
         err instanceof RqcParseException ? err.message : (err as Error).message
       )
-      return response.redirect().back()
+      return response.redirect('/admin/rqc-import')
     } finally {
       await StorageService.deleteIfExists(relative)
     }

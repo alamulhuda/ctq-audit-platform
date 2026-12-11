@@ -118,6 +118,15 @@ function parseDateValue(raw: unknown): string | null {
   const s = String(raw ?? '').trim()
   if (!s) return null
 
+  // Format 8 digit YYYYMMDD (mis. 20261209)
+  if (/^\d{8}$/.test(s)) {
+    const dt = DateTime.fromObject({
+      year: Number(s.slice(0, 4)),
+      month: Number(s.slice(4, 6)),
+      day: Number(s.slice(6, 8)),
+    })
+    return dt.isValid ? dt.toISODate() : null
+  }
   // ISO yyyy-MM-dd
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
     const dt = DateTime.fromISO(s.slice(0, 10))

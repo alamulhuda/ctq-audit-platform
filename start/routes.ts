@@ -87,12 +87,14 @@ router
     router.delete('/rqc-inspections/:rqcInspection', [AdminRqcInspectionController, 'destroy'])
 
     router.get('/rqc-import', [AdminRqcImportController, 'index'])
+    router.get('/rqc-import/preview', async ({ response }) => response.redirect('/admin/rqc-import'))
     router.get('/rqc-import/template', [AdminRqcImportController, 'downloadTemplate'])
     router.post('/rqc-import/preview', [AdminRqcImportController, 'preview'])
     router.post('/rqc-import/import', [AdminRqcImportController, 'import'])
 
     // Modul TQC: Unggah, Riwayat Unggah, Data Defect TQC, Kalender Produksi
     router.get('/tqc-import', [AdminTqcImportController, 'upload'])
+    router.get('/tqc-import/preview', async ({ response }) => response.redirect('/admin/tqc-import'))
     router.get('/tqc-import/template', [AdminTqcImportController, 'downloadTemplate'])
     router.post('/tqc-import/preview', [AdminTqcImportController, 'preview'])
     router.post('/tqc-import/import', [AdminTqcImportController, 'store'])

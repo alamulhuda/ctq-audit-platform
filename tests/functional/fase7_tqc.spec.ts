@@ -114,4 +114,48 @@ test.group('Fase 7 TQC Import, Calendar Sync & Domain Rules', (group) => {
       await fs.unlink(tmpFile).catch(() => {})
     }
   })
+
+  test('TQC preview & import accept 8-digit ERP YYYYMMDD dates and return inspections/rows_imported counts', async ({
+    assert,
+  }) => {
+    const admin = await User.create({
+      nik: 'ADM-TQC-YMD',
+      name: 'Admin TQC YMD',
+      email: 'adm-tqc-ymd@example.com',
+      password: 'x',
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const tmpCsv = path.join(os.tmpdir(), `tqc-ymd-${Date.now()}.csv`)
+    await fs.writeFile(
+      tmpCsv,
+      [
+        'Date,Time,Building,Cell,Model,Article,PO,Seq,Destination,Category,Part,Defect Name,Defect',
+        '20261209,A017,Factory 3,F3-12,GALAXY 8 STARWARS,KZ9659,903388949,1,ADIDAS INTL TRADING AG Lager,ASSEMBLY,,Over cementing,1',
+        '20261209,A017,Factory 3,F3-12,GALAXY 8 STARWARS,KZ9659,903388949,1,ADIDAS INTL TRADING AG Lager,ASSEMBLY,,Bonding gap,2',
+      ].join('\n'),
+      'utf8'
+    )
+
+    try {
+      const preview = await TqcImportService.preview(tmpCsv)
+      assert.equal(preview.rows_read, 2)
+      assert.equal(preview.rows_failed, 0)
+      assert.equal(preview.rows_imported, 2)
+      assert.equal(preview.inspections, 1)
+      assert.equal(preview.defect_qty, 3)
+      assert.deepEqual(preview.dates, { from: '2026-12-09', to: '2026-12-09' })
+
+      const imp = await TqcImportService.import(tmpCsv, 'erp-ymd.csv', admin)
+      assert.equal(Number(imp.rowsFailed), 0)
+      assert.equal(Number(imp.rowsImported), 2)
+      assert.equal(Number(imp.rowsCreated), 1)
+      assert.equal(Number(imp.defectQty), 3)
+    } finally {
+      await fs.unlink(tmpCsv).catch(() => {})
+    }
+  })
 })

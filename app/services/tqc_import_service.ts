@@ -93,8 +93,23 @@ function parseTqcDate(raw: unknown): string | null {
   const s = String(raw ?? '').trim()
   if (!s) return null
 
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
-    const dt = DateTime.fromISO(s.slice(0, 10))
+  // Format ERP 8 digit: YYYYMMDD (mis. 20261209)
+  if (/^\d{8}$/.test(s)) {
+    const dt = DateTime.fromObject({
+      year: Number(s.slice(0, 4)),
+      month: Number(s.slice(4, 6)),
+      day: Number(s.slice(6, 8)),
+    })
+    return dt.isValid ? dt.toISODate() : null
+  }
+  // ISO yyyy-MM-dd atau yyyy/MM/dd
+  const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/)
+  if (ymd) {
+    const dt = DateTime.fromObject({
+      year: Number(ymd[1]),
+      month: Number(ymd[2]),
+      day: Number(ymd[3]),
+    })
     return dt.isValid ? dt.toISODate() : null
   }
   const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/)
@@ -271,7 +286,7 @@ export default class TqcImportService {
 
     const guide = wb.addWorksheet('Petunjuk')
     guide.addRow(['Kolom', 'Keterangan'])
-    guide.addRow(['Date', 'Format YYYY-MM-DD, DD/MM/YYYY, atau tanggal Indonesia (02 Januari 2026)'])
+    guide.addRow(['Date', 'Format YYYYMMDD (20261209), YYYY-MM-DD, DD/MM/YYYY, atau tanggal Indonesia (02 Januari 2026)'])
     guide.addRow(['Time', 'Kode jam ERP (mis. A007 = 07:00) atau format HH:MM'])
     guide.addRow(['Building', `Nama factory (mis. ${sampleFactory})`])
     guide.addRow(['Cell', `Nama cell (mis. ${sampleCell})`])
@@ -383,12 +398,20 @@ export default class TqcImportService {
           .map((r) => r.cell)
       ),
     ]
+    const inspectionKeys = new Set(
+      parsed.rows.map(
+        (r) =>
+          `${r.date}|${r.time_start}|${FactoryName.cellKey(r.cell)}|${r.po_number}|${r.article ?? ''}|${r.seq}`
+      )
+    )
 
     return {
       header: parsed.header,
       mapping: parsed.mapping,
       rows_read: parsed.rowsRead,
       rows_valid: parsed.rows.length,
+      rows_imported: parsed.rows.length,
+      inspections: inspectionKeys.size,
       rows_skipped: parsed.rowsSkipped,
       rows_failed: parsed.failures.length,
       defect_qty: totalDefect,
