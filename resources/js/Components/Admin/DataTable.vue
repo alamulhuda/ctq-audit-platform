@@ -52,6 +52,12 @@ onBeforeUnmount(() => {
 
 const isLoading = computed(() => props.loading || reloading.value);
 
+const pageLinks = computed(() => {
+    const links = props.pagination?.links;
+    if (!Array.isArray(links) || links.length <= 2) return [];
+    return links.slice(1, -1);
+});
+
 const emit = defineEmits(['sort', 'update:selectedIds']);
 
 const headerCheckState = computed(() => {
@@ -221,7 +227,33 @@ function handleSort(column) {
                     Sebelumnya
                 </span>
 
-                <span class="px-2 font-medium text-foreground">
+                <div v-if="pageLinks.length" class="hidden items-center gap-1 sm:flex">
+                    <template v-for="(link, idx) in pageLinks" :key="`${link.label}-${idx}`">
+                        <span
+                            v-if="!link.url"
+                            class="inline-flex h-8 min-w-8 items-center justify-center px-1.5 text-muted-foreground"
+                        >
+                            {{ link.label }}
+                        </span>
+                        <Link
+                            v-else
+                            :href="link.url"
+                            preserve-scroll
+                            :class="
+                                cn(
+                                    'inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 font-medium transition-colors',
+                                    link.active
+                                        ? 'border-primary bg-primary text-primary-foreground'
+                                        : 'border-border bg-card text-foreground hover:bg-accent',
+                                )
+                            "
+                        >
+                            {{ link.label }}
+                        </Link>
+                    </template>
+                </div>
+
+                <span class="px-2 font-medium text-foreground sm:hidden">
                     {{ pagination.current_page }} / {{ pagination.last_page }}
                 </span>
 

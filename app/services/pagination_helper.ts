@@ -22,6 +22,10 @@ export interface LaravelPaginator<T> {
   total: number
   from: number | null
   to: number | null
+  prev_page_url: string | null
+  next_page_url: string | null
+  first_page_url: string
+  last_page_url: string
   links: LaravelPaginationLink[]
 }
 
@@ -54,9 +58,12 @@ export function formatPaginator<TModel, TOut>(
     return `${basePath}?${params.toString()}`
   }
 
+  const prevPageUrl = currentPage > 1 ? buildPageUrl(currentPage - 1) : null
+  const nextPageUrl = currentPage < lastPage ? buildPageUrl(currentPage + 1) : null
+
   const links: LaravelPaginationLink[] = []
   links.push({
-    url: currentPage > 1 ? buildPageUrl(currentPage - 1) : null,
+    url: prevPageUrl,
     label: '&laquo; Previous',
     active: false,
   })
@@ -81,7 +88,7 @@ export function formatPaginator<TModel, TOut>(
   }
 
   links.push({
-    url: currentPage < lastPage ? buildPageUrl(currentPage + 1) : null,
+    url: nextPageUrl,
     label: 'Next &raquo;',
     active: false,
   })
@@ -94,6 +101,10 @@ export function formatPaginator<TModel, TOut>(
     total,
     from,
     to,
+    prev_page_url: prevPageUrl,
+    next_page_url: nextPageUrl,
+    first_page_url: buildPageUrl(1),
+    last_page_url: buildPageUrl(lastPage),
     links,
   }
 }
