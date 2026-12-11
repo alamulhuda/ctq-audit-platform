@@ -24,24 +24,43 @@ export class RqcParseException extends Error {
   }
 }
 
-const TEMPLATE_HEADER = [
-  'Tanggal',
-  'Waktu',
-  'Cell',
-  'Model',
-  'Area',
-  'PO',
-  'Article',
-  'Roving (NIK/Nama)',
-  'Catatan',
-  'Proses',
-  'Defect',
-  'Qty Defect',
-  'Root Cause',
-  'Action Plan',
-  'Stop Line',
-  'Corrective',
+export interface RqcTemplateReference {
+  cells?: string[]
+  models?: string[]
+  areas?: string[]
+  rovings?: string[]
+  processes?: string[]
+  defects?: string[]
+}
+
+interface TemplateColumnDef {
+  key: string
+  label: string
+  required: boolean
+  width: number
+  numFmt?: string
+}
+
+const TEMPLATE_COLUMNS: TemplateColumnDef[] = [
+  { key: 'inspected_date', label: 'Tanggal *', required: true, width: 14, numFmt: 'yyyy-mm-dd' },
+  { key: 'checking_time', label: 'Waktu *', required: true, width: 13 },
+  { key: 'cell', label: 'Cell *', required: true, width: 13 },
+  { key: 'model', label: 'Model *', required: true, width: 24 },
+  { key: 'area', label: 'Area *', required: true, width: 15 },
+  { key: 'po_number', label: 'PO *', required: true, width: 18, numFmt: '@' },
+  { key: 'article', label: 'Article', required: false, width: 16, numFmt: '@' },
+  { key: 'roving', label: 'Roving (NIK/Nama) *', required: true, width: 22, numFmt: '@' },
+  { key: 'note', label: 'Catatan', required: false, width: 22 },
+  { key: 'process', label: 'Proses *', required: true, width: 38 },
+  { key: 'defect', label: 'Defect', required: false, width: 24 },
+  { key: 'qty_defect', label: 'Qty Defect *', required: true, width: 13, numFmt: '0' },
+  { key: 'root_cause', label: 'Root Cause', required: false, width: 26 },
+  { key: 'action_plan', label: 'Action Plan', required: false, width: 30 },
+  { key: 'stop_line_duration', label: 'Stop Line', required: false, width: 14 },
+  { key: 'corrective', label: 'Corrective', required: false, width: 28 },
 ]
+
+const TEMPLATE_HEADER = TEMPLATE_COLUMNS.map((col) => col.label)
 
 const HEADER_ALIASES: Record<string, string[]> = {
   inspected_date: ['tanggal', 'date', 'inspected_date', 'tgl'],
@@ -177,7 +196,7 @@ async function readSpreadsheetRows(filePath: string): Promise<string[][]> {
 
 function mapColumns(header: string[]): Record<string, number> {
   const mapping: Record<string, number> = {}
-  const normalized = header.map((h) => h.trim().toLowerCase())
+  const normalized = header.map((h) => h.replace(/\*+/g, '').trim().toLowerCase())
 
   for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
     const idx = normalized.findIndex((h) => aliases.includes(h))
@@ -199,21 +218,38 @@ function mapColumns(header: string[]): Record<string, number> {
 }
 
 export default class RqcImportService {
-  static async buildTemplateBuffer(exampleRows: string[][] | null): Promise<Buffer> {
+  static async buildTemplateBuffer(
+    exampleRows: string[][] | null,
+    reference?: RqcTemplateReference
+  ): Promise<Buffer> {
     const wb = new ExcelJS.Workbook()
     const sheet = wb.addWorksheet('Data RQC')
+    sheet.views = [{ state: 'frozen', ySplit: 1 }]
+
     sheet.addRow(TEMPLATE_HEADER)
     const hr = sheet.getRow(1)
-    hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }
-    hr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0057B8' } }
-    hr.height = 24
+    hr.height = 26
+    TEMPLATE_COLUMNS.forEach((colDef, index) => {
+      const cell = hr.getCell(index + 1)
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: colDef.required ? 'FF0057B8' : 'FF475569' },
+      }
+      cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+      cell.border = {
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      }
+    })
 
+    const today = DateTime.now().toISODate()!
     const rowsToWrite =
       exampleRows && exampleRows.length > 0
         ? exampleRows
         : [
             [
-              DateTime.now().toISODate()!,
+              today,
               'Morning',
               'F1-01',
               'MODEL-CONTOH',
@@ -231,14 +267,14 @@ export default class RqcImportService {
               'Cek ketajaman pisau tiap awal shift',
             ],
             [
-              DateTime.now().toISODate()!,
-              'Morning',
-              'F1-01',
-              'MODEL-CONTOH',
+              '',
+              '',
+              '',
+              '',
               'Cutting',
-              'PO-CONTOH-001',
-              'ART-001',
-              'ROV001',
+              '',
+              '',
+              '',
               '',
               'Skiving',
               '',
@@ -250,28 +286,124 @@ export default class RqcImportService {
             ],
           ]
 
-    for (const r of rowsToWrite) sheet.addRow(r)
-    sheet.columns.forEach((col) => {
-      col.width = 18
+    for (const r of rowsToWrite) {
+      const added = sheet.addRow(r)
+      added.height = 20
+      added.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        if (colNumber > TEMPLATE_COLUMNS.length) return
+        cell.alignment = { vertical: 'middle', horizontal: colNumber === 12 ? 'center' : 'left' }
+        cell.border = {
+          bottom: { style: 'hair', color: { argb: 'FFE2E8F0' } },
+        }
+      })
+    }
+
+    TEMPLATE_COLUMNS.forEach((colDef, index) => {
+      const col = sheet.getColumn(index + 1)
+      col.width = colDef.width
+      if (colDef.numFmt) {
+        col.numFmt = colDef.numFmt
+      }
     })
+
+    // Sheet Referensi untuk dropdown Data Validation
+    const refSheet = wb.addWorksheet('Referensi')
+    const refHeaders = ['Waktu', 'Cell', 'Model', 'Area', 'Roving', 'Proses', 'Defect']
+    refSheet.addRow(refHeaders)
+    const refHr = refSheet.getRow(1)
+    refHr.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    refHr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } }
+
+    const waktuList = ['Morning', 'Afternoon']
+    const cellsList = [...new Set((reference?.cells ?? []).filter(Boolean))]
+    const modelsList = [...new Set((reference?.models ?? []).filter(Boolean))]
+    const areasList = [...new Set((reference?.areas ?? []).filter(Boolean))]
+    const rovingsList = [...new Set((reference?.rovings ?? []).filter(Boolean))]
+    const processesList = [...new Set((reference?.processes ?? []).filter(Boolean))]
+    const defectsList = [...new Set((reference?.defects ?? []).filter(Boolean))]
+
+    const refLists = [
+      waktuList,
+      cellsList,
+      modelsList,
+      areasList,
+      rovingsList,
+      processesList,
+      defectsList,
+    ]
+    const maxRefLen = Math.max(...refLists.map((l) => l.length), 0)
+    for (let i = 0; i < maxRefLen; i++) {
+      refSheet.addRow(refLists.map((list) => list[i] ?? ''))
+    }
+    refSheet.columns = [
+      { width: 14 },
+      { width: 16 },
+      { width: 26 },
+      { width: 18 },
+      { width: 22 },
+      { width: 38 },
+      { width: 26 },
+    ]
+
+    const validationCols: Array<{ targetCol: number; refColLetter: string; count: number }> = [
+      { targetCol: 2, refColLetter: 'A', count: waktuList.length },
+      { targetCol: 3, refColLetter: 'B', count: cellsList.length },
+      { targetCol: 4, refColLetter: 'C', count: modelsList.length },
+      { targetCol: 5, refColLetter: 'D', count: areasList.length },
+      { targetCol: 8, refColLetter: 'E', count: rovingsList.length },
+      { targetCol: 10, refColLetter: 'F', count: processesList.length },
+      { targetCol: 11, refColLetter: 'G', count: defectsList.length },
+    ]
+
+    const maxValidationRow = Math.max(300, rowsToWrite.length + 100)
+    for (const v of validationCols) {
+      if (v.count <= 0) continue
+      const formula = `Referensi!$${v.refColLetter}$2:$${v.refColLetter}$${v.count + 1}`
+      for (let r = 2; r <= maxValidationRow; r++) {
+        sheet.getCell(r, v.targetCol).dataValidation = {
+          type: 'list',
+          allowBlank: true,
+          formulae: [formula],
+          showErrorMessage: false,
+          errorStyle: 'warning',
+        }
+      }
+    }
 
     const guide = wb.addWorksheet('Petunjuk')
     guide.addRow(['Kolom', 'Keterangan'])
-    guide.addRow(['Tanggal', 'Wajib. Format YYYY-MM-DD (mis. 2026-12-11) atau DD/MM/YYYY.'])
-    guide.addRow(['Waktu', 'Wajib. Isi Morning / Pagi atau Afternoon / Sore.'])
-    guide.addRow(['Cell', 'Wajib. Nama cell sesuai master (mis. F1-01).'])
-    guide.addRow(['Model', 'Wajib. Nama model aktif sesuai master setup CTQ.'])
-    guide.addRow(['Area', 'Wajib. Nama area aktif milik model (mis. Cutting, Sewing, Assembly).'])
-    guide.addRow(['PO', 'Wajib. Nomor PO alfanumerik; PO baru otomatis dibuat saat impor.'])
+    const guideHr = guide.getRow(1)
+    guideHr.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    guideHr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0057B8' } }
+    guide.addRow([
+      'Tips Pengisian Cepat (Fill-Down)',
+      'Untuk baris proses ke-2 dst. dalam 1 sesi yang sama, kolom Tanggal, Waktu, Cell, Model, PO, Article, dan Roving boleh dikosongkan — sistem otomatis mewarisi dari baris di atasnya.',
+    ])
+    guide.addRow([
+      'Dropdown Referensi',
+      'Kolom Waktu, Cell, Model, Area, Roving, Proses, dan Defect sudah dilengkapi dropdown dari sheet Referensi untuk menghindari typo.',
+    ])
+    guide.addRow(['Tanggal *', 'Wajib. Format YYYY-MM-DD (mis. 2026-12-11) atau DD/MM/YYYY.'])
+    guide.addRow(['Waktu *', 'Wajib. Pilih Morning / Pagi atau Afternoon / Sore.'])
+    guide.addRow(['Cell *', 'Wajib. Nama cell sesuai master (mis. F3-12).'])
+    guide.addRow(['Model *', 'Wajib. Nama model aktif sesuai master setup CTQ.'])
+    guide.addRow(['Area *', 'Wajib. Nama area aktif milik model (mis. SEWING, ASSEMBLY).'])
+    guide.addRow(['PO *', 'Wajib. Nomor PO alfanumerik; PO baru otomatis dibuat saat impor.'])
     guide.addRow(['Article', 'Opsional. Kode artikel (mis. ART-001).'])
-    guide.addRow(['Roving (NIK/Nama)', 'Wajib. NIK atau nama lengkap roving aktif yang ditugaskan pada model.'])
-    guide.addRow(['Catatan', 'Opsional. Catatan umum sesi inspeksi.'])
-    guide.addRow(['Proses', 'Wajib. Nama proses aktif pada area & model tersebut.'])
+    guide.addRow([
+      'Roving (NIK/Nama) *',
+      'Wajib. NIK atau nama lengkap roving aktif yang sudah ditugaskan pada model.',
+    ])
+    guide.addRow(['Catatan', 'Opsional. Catatan umum sesi inspeksi (cukup di baris pertama sesi).'])
+    guide.addRow(['Proses *', 'Wajib. Nama proses aktif pada area & model tersebut.'])
     guide.addRow(['Defect', 'Wajib jika Qty Defect > 0. Harus sesuai defect pada proses tersebut.'])
-    guide.addRow(['Qty Defect', 'Wajib. Angka >= 0 (isi 0 jika proses bersih tanpa defect).'])
+    guide.addRow(['Qty Defect *', 'Wajib. Angka >= 0 (isi 0 jika proses bersih tanpa defect).'])
     guide.addRow(['Action Plan', 'Wajib jika Qty Defect > 0. Rencana aksi perbaikan.'])
-    guide.addRow(['Root Cause / Stop Line / Corrective', 'Opsional. Akar masalah, durasi stop line, dan tindakan korektif.'])
-    guide.columns = [{ width: 32 }, { width: 70 }]
+    guide.addRow([
+      'Root Cause / Stop Line / Corrective',
+      'Opsional. Akar masalah, durasi stop line, dan tindakan korektif.',
+    ])
+    guide.columns = [{ width: 34 }, { width: 80 }]
 
     const buf = await wb.xlsx.writeBuffer()
     return Buffer.from(buf)
@@ -337,17 +469,59 @@ export default class RqcImportService {
 
     const grouped = new Map<string, GroupedSession>()
 
+    // Auto fill-down untuk kolom header sesi yang dikosongkan pada baris lanjutan
+    let lastDate = ''
+    let lastTime = ''
+    let lastCell = ''
+    let lastModel = ''
+    let lastArea = ''
+    let lastPo = ''
+    let lastArticle = ''
+    let lastRoving = ''
+
     for (let i = 0; i < dataRows.length; i++) {
       const rowNum = i + 2
       const row = dataRows[i]
 
-      const dateStr = parseDateValue(get(row, 'inspected_date'))
-      const checkingTime = normalizeCheckingTime(get(row, 'checking_time'))
-      const cell = cellByKey.get(FactoryName.cellKey(get(row, 'cell')))
-      const model = modelByName.get(get(row, 'model').toLowerCase())
-      const area = areaByName.get(get(row, 'area').toLowerCase())
-      const roving = rovingByKey.get(get(row, 'roving').toLowerCase())
-      const poNumber = get(row, 'po_number')
+      const rawDate = get(row, 'inspected_date')
+      const rawTime = get(row, 'checking_time')
+      const rawCell = get(row, 'cell')
+      const rawModel = get(row, 'model')
+      const rawArea = get(row, 'area')
+      const rawPo = get(row, 'po_number')
+      const rawArticle = get(row, 'article')
+      const rawRoving = get(row, 'roving')
+
+      const effDate = rawDate || lastDate
+      const effTime = rawTime || lastTime
+      const effCell = rawCell || lastCell
+      const effModel = rawModel || lastModel
+      const effArea = rawArea || lastArea
+      const isNewPo = rawPo !== '' && rawPo !== lastPo
+      const effPo = rawPo || lastPo
+      const effArticle = isNewPo ? rawArticle : rawArticle || lastArticle
+      const effRoving = rawRoving || lastRoving
+
+      if (rawDate) lastDate = rawDate
+      if (rawTime) lastTime = rawTime
+      if (rawCell) lastCell = rawCell
+      if (rawModel) lastModel = rawModel
+      if (rawArea) lastArea = rawArea
+      if (rawPo) lastPo = rawPo
+      if (isNewPo) {
+        lastArticle = rawArticle
+      } else if (rawArticle) {
+        lastArticle = rawArticle
+      }
+      if (rawRoving) lastRoving = rawRoving
+
+      const dateStr = parseDateValue(effDate)
+      const checkingTime = normalizeCheckingTime(effTime)
+      const cell = cellByKey.get(FactoryName.cellKey(effCell))
+      const model = modelByName.get(effModel.toLowerCase())
+      const area = areaByName.get(effArea.toLowerCase())
+      const roving = rovingByKey.get(effRoving.toLowerCase())
+      const poNumber = effPo
       const procName = get(row, 'process')
 
       if (!dateStr) {
@@ -361,22 +535,22 @@ export default class RqcImportService {
         continue
       }
       if (!cell) {
-        failures.push({ row: rowNum, reason: `Cell "${get(row, 'cell')}" tidak ditemukan.` })
+        failures.push({ row: rowNum, reason: `Cell "${effCell}" tidak ditemukan.` })
         rowsFailed++
         continue
       }
       if (!model) {
-        failures.push({ row: rowNum, reason: `Model aktif "${get(row, 'model')}" tidak ditemukan.` })
+        failures.push({ row: rowNum, reason: `Model aktif "${effModel}" tidak ditemukan.` })
         rowsFailed++
         continue
       }
       if (!area) {
-        failures.push({ row: rowNum, reason: `Area "${get(row, 'area')}" tidak ditemukan.` })
+        failures.push({ row: rowNum, reason: `Area "${effArea}" tidak ditemukan.` })
         rowsFailed++
         continue
       }
       if (!roving) {
-        failures.push({ row: rowNum, reason: `Roving "${get(row, 'roving')}" tidak ditemukan / nonaktif.` })
+        failures.push({ row: rowNum, reason: `Roving "${effRoving}" tidak ditemukan / nonaktif.` })
         rowsFailed++
         continue
       }
@@ -451,7 +625,7 @@ export default class RqcImportService {
           model_name: model.name,
           po_number: poNumber,
           po_is_new: !existingPo,
-          article: ArticleCode.normalize(get(row, 'article')),
+          article: ArticleCode.normalize(effArticle),
           note: get(row, 'note') || null,
           area_ids: new Set<number>(),
           area_names: new Set<string>(),

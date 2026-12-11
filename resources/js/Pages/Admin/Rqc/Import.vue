@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { AlertTriangle, CheckCircle2, Download, Eye, FileSpreadsheet, Upload, XCircle } from 'lucide-vue-next';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
@@ -13,11 +13,19 @@ const props = defineProps({
     result: { type: Object, default: null },
     uploadedToken: { type: String, default: null },
     uploadedName: { type: String, default: null },
+    models: { type: Array, default: () => [] },
 });
 
 const fileInput = ref(null);
 const previewForm = useForm({ file: null });
 const importing = ref(false);
+const selectedTemplateModelId = ref('');
+
+const templateHref = computed(() =>
+    selectedTemplateModelId.value
+        ? `/admin/rqc-import/template?model_id=${selectedTemplateModelId.value}`
+        : '/admin/rqc-import/template'
+);
 
 function handleFileChange(event) {
     previewForm.file = event.target.files?.[0] ?? null;
@@ -58,10 +66,23 @@ function runImport() {
             description="Impor massal tanpa kolom foto defect & foto action plan. Sesi duplikat otomatis di-skip dan PO baru dibuat otomatis."
         >
             <template #actions>
-                <Button as="a" href="/admin/rqc-import/template" variant="outline" size="sm">
-                    <Download class="size-4" />
-                    Unduh Template XLSX
-                </Button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select
+                        v-if="models.length > 0"
+                        v-model="selectedTemplateModelId"
+                        aria-label="Pilih model untuk template RQC"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                        <option value="">Template otomatis (model pertama)</option>
+                        <option v-for="m in models" :key="m.id" :value="String(m.id)">
+                            {{ m.name }} ({{ m.processes_count }} proses)
+                        </option>
+                    </select>
+                    <Button as="a" :href="templateHref" variant="outline" size="sm">
+                        <Download class="size-4" />
+                        Unduh Template XLSX
+                    </Button>
+                </div>
             </template>
         </PageHeader>
 
@@ -83,6 +104,9 @@ function runImport() {
                     <p v-if="previewForm.errors.file" class="text-xs text-destructive">{{ previewForm.errors.file }}</p>
                     <p v-else-if="uploadedName && !previewForm.file" class="text-xs text-muted-foreground">
                         Berkas pratinjau aktif: <span class="font-medium text-foreground">{{ uploadedName }}</span>
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        Tips: pilih model sebelum mengunduh template agar seluruh proses &amp; dropdown terisi otomatis. Pada baris proses lanjutan dalam 1 sesi, kolom Tanggal, Waktu, Cell, Model, PO, Article, dan Roving boleh dikosongkan (otomatis mengikuti baris atas).
                     </p>
                 </div>
 

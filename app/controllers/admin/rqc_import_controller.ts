@@ -1,29 +1,59 @@
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
+import Area from '#models/area'
 import Cell from '#models/cell'
+import Model from '#models/model'
 import ModelProcess from '#models/model_process'
 import User from '#models/user'
-import RqcImportService, { RqcParseException } from '#services/rqc_import_service'
+import RqcImportService, {
+  RqcParseException,
+  type RqcTemplateReference,
+} from '#services/rqc_import_service'
 import StorageService from '#services/storage_service'
 
 export default class RqcImportController {
   async index({ session, inertia }: HttpContext) {
+    const models = await Model.query()
+      .where('is_active', true)
+      .whereHas('processes', (p) => p.where('is_active', true))
+      .withCount('processes', (p) => p.where('is_active', true).as('active_processes_count'))
+      .orderBy('name', 'asc')
+
     return inertia.render('Admin/Rqc/Import', {
       preview: session.flashMessages.get('rqc_import_preview') ?? null,
       result: session.flashMessages.get('rqc_import_result') ?? null,
       uploadedToken: session.flashMessages.get('rqc_import_token') ?? null,
       uploadedName: session.flashMessages.get('rqc_import_name') ?? null,
+      models: models.map((m) => ({
+        id: Number(m.id),
+        name: m.name,
+        processes_count: Number(m.$extras.active_processes_count ?? 0),
+      })),
     })
   }
 
-  async downloadTemplate({ response }: HttpContext) {
-    const exampleRows = await this.buildExampleRows()
-    const buffer = await RqcImportService.buildTemplateBuffer(exampleRows)
+  async downloadTemplate({ request, response }: HttpContext) {
+    const rawModelId = Number(request.input('model_id') || 0)
+    const modelId = Number.isFinite(rawModelId) && rawModelId > 0 ? rawModelId : null
+
+    const { exampleRows, reference, selectedModelName } = await this.buildTemplateData(modelId)
+    const buffer = await RqcImportService.buildTemplateBuffer(exampleRows, reference)
+
+    const slug = selectedModelName
+      ? `-${selectedModelName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')}`
+      : ''
+
     response.header(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
-    response.header('Content-Disposition', 'attachment; filename="template-impor-rqc.xlsx"')
+    response.header(
+      'Content-Disposition',
+      `attachment; filename="template-impor-rqc${slug}.xlsx"`
+    )
     return response.send(buffer)
   }
 
@@ -101,64 +131,103 @@ export default class RqcImportController {
     }
   }
 
-  private async buildExampleRows(): Promise<string[][] | null> {
-    const cell = await Cell.query().orderBy('name', 'asc').first()
-    const roving = await User.query()
-      .where('role', 'roving')
-      .where('is_active', true)
-      .whereHas('assignedModels', (m) =>
-        m
-          .where('models.is_active', true)
-          .whereHas('processes', (p) => p.where('is_active', true))
-      )
-      .preload('assignedModels', (m) =>
-        m
-          .where('models.is_active', true)
-          .whereHas('processes', (p) => p.where('is_active', true))
-          .orderBy('name', 'asc')
-      )
-      .first()
+  private async buildTemplateData(requestedModelId: number | null): Promise<{
+    exampleRows: string[][] | null
+    reference: RqcTemplateReference
+    selectedModelName: string | null
+  }> {
+    const [cells, activeModels, allAreas, rovings] = await Promise.all([
+      Cell.query().orderBy('name', 'asc'),
+      Model.query()
+        .where('is_active', true)
+        .whereHas('processes', (p) => p.where('is_active', true))
+        .orderBy('name', 'asc'),
+      Area.query().orderBy('name', 'asc'),
+      User.query()
+        .where('role', 'roving')
+        .where('is_active', true)
+        .preload('assignedModels', (m) => m.select('id'))
+        .orderBy('name', 'asc'),
+    ])
 
-    const model = roving?.assignedModels[0]
-    if (!cell || !roving || !model) return null
+    const selectedModel =
+      (requestedModelId
+        ? activeModels.find((m) => Number(m.id) === requestedModelId)
+        : null) ??
+      activeModels[0] ??
+      null
 
-    const firstProcess = await ModelProcess.query()
-      .where('model_id', model.id)
+    const processQuery = ModelProcess.query()
       .where('is_active', true)
       .preload('area')
-      .preload('defects', (q) => q.where('is_active', true).orderBy('name', 'asc'))
+      .preload('defects', (q) => q.where('is_active', true).orderBy('sort_order', 'asc').orderBy('name', 'asc'))
       .orderBy('area_id', 'asc')
-      .orderBy('sort_order', 'asc')
-      .first()
-
-    if (!firstProcess || !firstProcess.area) return null
-
-    const areaProcesses = await ModelProcess.query()
-      .where('model_id', model.id)
-      .where('area_id', firstProcess.areaId)
-      .where('is_active', true)
-      .preload('defects', (q) => q.where('is_active', true).orderBy('name', 'asc'))
       .orderBy('sort_order', 'asc')
       .orderBy('name', 'asc')
 
-    const rovingCode = roving.nik || roving.name
-    const date = DateTime.now().toISODate()!
-    const rows: string[][] = []
-    let hasSample = false
+    if (selectedModel) {
+      processQuery.where('model_id', selectedModel.id)
+    }
+    const modelProcesses = await processQuery
 
-    for (const proc of areaProcesses) {
+    const assignedRovings = selectedModel
+      ? rovings.filter((r) =>
+          r.assignedModels.some((m) => Number(m.id) === Number(selectedModel.id))
+        )
+      : rovings
+
+    const reference: RqcTemplateReference = {
+      cells: cells.map((c) => c.name),
+      models: activeModels.map((m) => m.name),
+      areas:
+        selectedModel && modelProcesses.length > 0
+          ? [...new Set(modelProcesses.map((p) => p.area?.name ?? '').filter(Boolean))]
+          : allAreas.map((a) => a.name),
+      rovings: (assignedRovings.length > 0 ? assignedRovings : rovings).map(
+        (r) => r.nik || r.name
+      ),
+      processes: [...new Set(modelProcesses.map((p) => p.name))],
+      defects: [
+        ...new Set(modelProcesses.flatMap((p) => p.defects.map((d) => d.name))),
+      ],
+    }
+
+    if (!selectedModel || modelProcesses.length === 0) {
+      return {
+        exampleRows: null,
+        reference,
+        selectedModelName: null,
+      }
+    }
+
+    const cellName = cells[0]?.name ?? 'F1-01'
+    const rovingCode =
+      assignedRovings[0]?.nik ||
+      assignedRovings[0]?.name ||
+      rovings[0]?.nik ||
+      rovings[0]?.name ||
+      'ISI-NIK-ROVING'
+    const date = DateTime.now().toISODate()!
+
+    const rows: string[][] = []
+    let hasSampleDefect = false
+
+    modelProcesses.forEach((proc, index) => {
+      const isFirst = index === 0
       const defect = proc.defects[0]
-      if (!hasSample && defect) {
+      const areaName = proc.area?.name ?? ''
+
+      if (!hasSampleDefect && defect) {
         rows.push([
-          date,
-          'Morning',
-          cell.name,
-          model.name,
-          firstProcess.area.name,
-          'PO-CONTOH-001',
-          'ART-001',
-          rovingCode,
-          'Contoh catatan sesi',
+          isFirst ? date : '',
+          isFirst ? 'Morning' : '',
+          isFirst ? cellName : '',
+          isFirst ? selectedModel.name : '',
+          areaName,
+          isFirst ? 'PO-CONTOH-001' : '',
+          isFirst ? 'ART-001' : '',
+          isFirst ? rovingCode : '',
+          isFirst ? 'Contoh catatan sesi' : '',
           proc.name,
           defect.name,
           '1',
@@ -167,18 +236,18 @@ export default class RqcImportController {
           '5 menit',
           'Contoh tindakan korektif',
         ])
-        hasSample = true
+        hasSampleDefect = true
       } else {
         rows.push([
-          date,
-          'Morning',
-          cell.name,
-          model.name,
-          firstProcess.area.name,
-          'PO-CONTOH-001',
-          'ART-001',
-          rovingCode,
-          '',
+          isFirst ? date : '',
+          isFirst ? 'Morning' : '',
+          isFirst ? cellName : '',
+          isFirst ? selectedModel.name : '',
+          areaName,
+          isFirst ? 'PO-CONTOH-001' : '',
+          isFirst ? 'ART-001' : '',
+          isFirst ? rovingCode : '',
+          isFirst ? 'Contoh catatan sesi' : '',
           proc.name,
           '',
           '0',
@@ -188,8 +257,12 @@ export default class RqcImportController {
           '',
         ])
       }
-    }
+    })
 
-    return rows.length > 0 ? rows : null
+    return {
+      exampleRows: rows.length > 0 ? rows : null,
+      reference,
+      selectedModelName: requestedModelId ? selectedModel.name : null,
+    }
   }
 }

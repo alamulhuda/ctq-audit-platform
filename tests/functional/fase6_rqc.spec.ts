@@ -1,3 +1,7 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import ExcelJS from 'exceljs'
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
 import Area from '#models/area'
@@ -11,6 +15,7 @@ import PurchaseOrder from '#models/purchase_order'
 import RqcInspection from '#models/rqc_inspection'
 import User from '#models/user'
 import RqcExportBuilder from '#services/rqc_export_builder'
+import RqcImportService from '#services/rqc_import_service'
 import RqcInspectionService, { RqcValidationError } from '#services/rqc_inspection_service'
 
 test.group('Fase 6 RQC Domain Rules & Export', (group) => {
@@ -262,5 +267,138 @@ test.group('Fase 6 RQC Domain Rules & Export', (group) => {
     const xlsxBuf = await RqcExportBuilder.buildBuffer(fullInsp)
     assert.equal(xlsxBuf[0], 0x50)
     assert.equal(xlsxBuf[1], 0x4b)
+  })
+
+  test('RQC import template omits Qty Order, includes dropdowns/fallback examples, and supports auto fill-down', async ({
+    assert,
+  }) => {
+    const fallbackBuf = await RqcImportService.buildTemplateBuffer(null, {
+      cells: ['F3-12'],
+      models: ['GALAXY 8 STARWARS'],
+      areas: ['SEWING', 'ASSEMBLY'],
+      rovings: ['ROV001'],
+      processes: ['MARKING VAMP', 'GAUGE MARKING'],
+      defects: ['UNEVEN MARKING', 'LINE UP'],
+    })
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(fallbackBuf as unknown as ArrayBuffer)
+    const sheet = wb.getWorksheet('Data RQC')
+    const refSheet = wb.getWorksheet('Referensi')
+    const guideSheet = wb.getWorksheet('Petunjuk')
+    assert.isDefined(sheet)
+    assert.isDefined(refSheet)
+    assert.isDefined(guideSheet)
+
+    const headers = (sheet!.getRow(1).values as Array<unknown>).slice(1).map((v) => String(v ?? ''))
+    assert.lengthOf(headers, 16)
+    assert.isFalse(headers.some((h) => h.toLowerCase().includes('qty order')))
+    assert.equal(headers[6], 'Article')
+    assert.equal(headers[7], 'Roving (NIK/Nama) *')
+    assert.isAtLeast(sheet!.rowCount, 3)
+    assert.equal(sheet!.getCell('B2').dataValidation?.type, 'list')
+    assert.equal(sheet!.getCell('C2').dataValidation?.type, 'list')
+
+    // Round-trip preview & import menggunakan template 16 kolom + auto fill-down lintas 2 area
+    const admin = await User.create({
+      nik: 'ADM-TPL-1',
+      name: 'Admin Template',
+      email: 'adm-tpl@example.com',
+      password: 'x',
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+    const roving = await User.create({
+      nik: 'ROV-TPL-1',
+      name: 'Roving Template',
+      email: 'rov-tpl@example.com',
+      password: 'x',
+      role: 'roving',
+      isActive: true,
+      canAccessDashboard: false,
+      canAccessDocuments: false,
+    })
+    const model = await Model.create({ name: 'MODEL TPL 16', isActive: true })
+    const area1 = await Area.create({ name: 'Sewing TPL' })
+    const area2 = await Area.create({ name: 'Assembly TPL' })
+    const cell = await Cell.create({ name: 'F1-TPL', factory: 'Factory 1' })
+    const ctqType = await CtqType.create({ name: 'Visual TPL' })
+    const proc1 = await ModelProcess.create({
+      modelId: model.id,
+      areaId: area1.id,
+      ctqTypeId: ctqType.id,
+      name: 'Sewing Upper TPL',
+      qtyCheckDefault: 20,
+      isUsp: false,
+      sortOrder: 1,
+      isActive: true,
+    })
+    const proc2 = await ModelProcess.create({
+      modelId: model.id,
+      areaId: area2.id,
+      ctqTypeId: ctqType.id,
+      name: 'Assembly Gauge TPL',
+      qtyCheckDefault: 20,
+      isUsp: false,
+      sortOrder: 1,
+      isActive: true,
+    })
+    const defect1 = await ProcessDefect.create({
+      modelProcessId: proc1.id,
+      name: 'Thread End TPL',
+      sortOrder: 1,
+      isActive: true,
+    })
+    await roving.related('assignedModels').attach([model.id])
+
+    const tplBuf = await RqcImportService.buildTemplateBuffer([
+      [
+        '2026-12-11',
+        'Morning',
+        cell.name,
+        model.name,
+        area1.name,
+        'PO-TPL-001',
+        'ART-TPL-1',
+        roving.nik!,
+        'Catatan template',
+        proc1.name,
+        defect1.name,
+        '1',
+        'Benang panjang',
+        'Trimming ulang',
+        '5 menit',
+        'Cek rutin awal shift',
+      ],
+      // Baris ke-2: kolom header sesi dikosongkan -> auto fill-down dari baris 1, area berbeda
+      ['', '', '', '', area2.name, '', '', '', '', proc2.name, '', '0', '', '', '', ''],
+    ])
+    const tmpXlsx = path.join(os.tmpdir(), `rqc-tpl-16-${Date.now()}.xlsx`)
+    await fs.writeFile(tmpXlsx, tplBuf)
+    try {
+      const preview = await RqcImportService.preview(tmpXlsx)
+      assert.equal(preview.rows_failed, 0)
+      assert.equal(preview.sessions_ready, 1)
+      assert.equal(preview.defect_qty, 1)
+
+      const summary = await RqcImportService.import(tmpXlsx, 'template-impor-rqc.xlsx', admin)
+      assert.equal(summary.sessions_created, 1)
+      assert.equal(summary.pos_created, 1)
+      assert.equal(summary.rows_failed, 0)
+
+      const createdPo = await PurchaseOrder.findByOrFail('poNumber', 'PO-TPL-001')
+      assert.isNull(createdPo.qtyOrder)
+
+      const createdInsp = await RqcInspection.query()
+        .where('purchase_order_id', createdPo.id)
+        .preload('areas')
+        .preload('items')
+        .firstOrFail()
+      assert.lengthOf(createdInsp.areas, 2)
+      assert.lengthOf(createdInsp.items, 2)
+    } finally {
+      await fs.unlink(tmpXlsx).catch(() => {})
+    }
   })
 })
