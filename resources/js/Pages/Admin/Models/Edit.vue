@@ -130,6 +130,23 @@ function openEditProcess(p) {
 }
 
 function submitProcess() {
+    processForm.clearErrors();
+
+    let hasError = false;
+    if (!processForm.area_id) {
+        processForm.setError('area_id', 'Area wajib dipilih terlebih dahulu.');
+        hasError = true;
+    }
+    if (!String(processForm.name ?? '').trim()) {
+        processForm.setError('name', 'Nama proses wajib diisi.');
+        hasError = true;
+    }
+    if (!processForm.ctq_type_id) {
+        processForm.setError('ctq_type_id', 'Tipe CTQ wajib dipilih.');
+        hasError = true;
+    }
+    if (hasError) return;
+
     if (editingProcess.value) {
         processForm.put(`/admin/model-processes/${editingProcess.value.id}`, {
             preserveScroll: true,
@@ -583,12 +600,20 @@ function confirmDelete() {
                         v-model="processForm.area_id"
                         :options="options.areas.map((a) => ({ value: String(a.id), label: a.name }))"
                         placeholder="Pilih area"
+                        :class="processForm.errors.area_id ? 'border-destructive focus:ring-destructive' : ''"
+                        @change="processForm.clearErrors('area_id')"
                     />
                     <p v-if="processForm.errors.area_id" class="text-xs text-destructive">{{ processForm.errors.area_id }}</p>
                 </div>
                 <div class="space-y-1.5">
                     <Label for-id="p-name" required>Nama Proses</Label>
-                    <Input id="p-name" v-model="processForm.name" placeholder="mis. Cementing" />
+                    <Input
+                        id="p-name"
+                        v-model="processForm.name"
+                        placeholder="mis. Cementing"
+                        :class="processForm.errors.name ? 'border-destructive focus-visible:ring-destructive' : ''"
+                        @input="processForm.clearErrors('name')"
+                    />
                     <p v-if="processForm.errors.name" class="text-xs text-destructive">{{ processForm.errors.name }}</p>
                 </div>
                 <div class="space-y-1.5">
@@ -597,6 +622,8 @@ function confirmDelete() {
                         v-model="processForm.ctq_type_id"
                         :options="options.ctqTypes.map((t) => ({ value: String(t.id), label: t.name }))"
                         placeholder="Pilih tipe CTQ"
+                        :class="processForm.errors.ctq_type_id ? 'border-destructive focus:ring-destructive' : ''"
+                        @change="processForm.clearErrors('ctq_type_id')"
                     />
                     <p v-if="processForm.errors.ctq_type_id" class="text-xs text-destructive">{{ processForm.errors.ctq_type_id }}</p>
                 </div>
@@ -604,10 +631,16 @@ function confirmDelete() {
                     <div class="space-y-1.5">
                         <Label for-id="p-qty" required>Qty Check (pcs)</Label>
                         <Input id="p-qty" v-model="processForm.qty_check_default" type="number" min="1" max="500" />
+                        <p v-if="processForm.errors.qty_check_default" class="text-xs text-destructive">
+                            {{ processForm.errors.qty_check_default }}
+                        </p>
                     </div>
                     <div class="space-y-1.5">
                         <Label for-id="p-sort">Urutan</Label>
                         <Input id="p-sort" v-model="processForm.sort_order" type="number" min="0" />
+                        <p v-if="processForm.errors.sort_order" class="text-xs text-destructive">
+                            {{ processForm.errors.sort_order }}
+                        </p>
                     </div>
                 </div>
                 <div v-if="uspGroups.length" class="space-y-1.5">
@@ -620,6 +653,9 @@ function confirmDelete() {
                         ]"
                         placeholder="Tanpa grup USP"
                     />
+                    <p v-if="processForm.errors.usp_group_id" class="text-xs text-destructive">
+                        {{ processForm.errors.usp_group_id }}
+                    </p>
                 </div>
                 <div class="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3.5 py-2.5">
                     <div>

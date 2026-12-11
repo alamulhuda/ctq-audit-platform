@@ -1,6 +1,7 @@
 <script setup>
 import DefectDetails from '@/Components/Rqc/DefectDetails.vue';
 import DatePicker from '@/Components/ui/DatePicker.vue';
+import Select from '@/Components/ui/Select.vue';
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { compressImage } from '@/Support/compressImage';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
@@ -1250,7 +1251,7 @@ onBeforeUnmount(() => {
                                 id="rqc-date"
                                 v-model="form.inspected_date"
                                 placeholder="Pilih tanggal inspeksi"
-                                class="h-12 w-full rounded-xl border-slate-200 bg-white px-3 text-base font-medium text-slate-900"
+                                class="h-12 w-full rounded-xl border-slate-200 bg-white px-3 text-base font-medium text-slate-900 dark:bg-white"
                             />
                         </div>
                         <p
@@ -1338,34 +1339,14 @@ onBeforeUnmount(() => {
                             Cell Produksi
                             <span class="text-red-500">*</span>
                         </label>
-                        <div class="relative mt-2">
-                            <select
+                        <div class="mt-2">
+                            <Select
                                 id="rqc-cell"
                                 v-model="form.cell_id"
-                                class="h-12 w-full appearance-none rounded-xl border-slate-200 bg-white pl-3 pr-10 text-base font-medium text-slate-900 focus:border-brand-500 focus:ring-brand-500"
-                            >
-                                <option value="">Pilih cell</option>
-                                <option
-                                    v-for="option in cellOptions"
-                                    :key="option.value"
-                                    :value="option.value"
-                                >
-                                    {{ option.label }}
-                                </option>
-                            </select>
-                            <svg
-                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.8"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
-                                />
-                            </svg>
+                                :options="cellOptions"
+                                placeholder="Pilih cell"
+                                class="h-12 w-full rounded-xl border-slate-200 bg-white px-3 text-base font-medium text-slate-900 focus:border-brand-500 focus:ring-brand-500 dark:bg-white"
+                            />
                         </div>
                         <p
                             v-if="form.errors.cell_id"
@@ -1446,34 +1427,14 @@ onBeforeUnmount(() => {
                             Nomor PO (Production Order)
                             <span class="text-red-500">*</span>
                         </label>
-                        <div class="relative mt-2">
-                            <select
+                        <div class="mt-2">
+                            <Select
                                 id="rqc-po"
                                 v-model="form.purchase_order_id"
-                                class="h-12 w-full appearance-none rounded-xl border-slate-200 bg-white pl-3 pr-10 text-base font-medium text-slate-900 focus:border-brand-500 focus:ring-brand-500"
-                            >
-                                <option value="">Pilih PO</option>
-                                <option
-                                    v-for="option in poOptions"
-                                    :key="option.value"
-                                    :value="option.value"
-                                >
-                                    {{ option.label }}
-                                </option>
-                            </select>
-                            <svg
-                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="1.8"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
-                                />
-                            </svg>
+                                :options="poOptions"
+                                placeholder="Pilih PO"
+                                class="h-12 w-full rounded-xl border-slate-200 bg-white px-3 text-base font-medium text-slate-900 focus:border-brand-500 focus:ring-brand-500 dark:bg-white"
+                            />
                         </div>
                         <p
                             v-if="form.errors.purchase_order_id"

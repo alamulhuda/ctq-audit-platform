@@ -200,4 +200,92 @@ test.group('Fase 4 Master Data, Setup CTQ & Settings Services', (group) => {
     assert.isNull(procA2.uspGroupId)
     assert.isFalse(Boolean(procA2.isUsp))
   })
+
+  test('ModelProcessController rejects missing or invalid area_id without 500 FK error', async ({
+    assert,
+  }) => {
+    const hash = await PasswordService.hash('secret1234')
+    await User.create({
+      nik: 'ADM-PROC-4',
+      name: 'Admin Proc',
+      email: 'adm-proc4@example.com',
+      password: hash,
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const model = await Model.create({ name: 'DURAMO TEST PROC', isActive: true })
+    const area = await Area.create({ name: 'Assembly Test' })
+    const ctq = await CtqType.create({ name: 'Appearance Test' })
+
+    const { jar } = await loginWith('ADM-PROC-4', 'secret1234')
+
+    // 1. Tambah proses tanpa memilih area (area_id kosong '') -> 302 + error validasi, bukan 500
+    const emptyAreaRes = await sendReq(jar, 'POST', '/admin/model-processes', {
+      model_id: model.id,
+      area_id: '',
+      ctq_type_id: ctq.id,
+      name: 'Cementing Tanpa Area',
+      qty_check_default: 20,
+      is_active: true,
+    })
+    assert.equal(emptyAreaRes.status, 302)
+
+    const editPage1 = await sendReq(jar, 'GET', `/admin/models/${model.id}`)
+    assert.equal(editPage1.status, 200)
+    const page1 = extractInertiaPage(await editPage1.text())
+    assert.isDefined(page1.props.errors?.area_id)
+
+    const createdAfterEmpty = await ModelProcess.query()
+      .where('model_id', model.id)
+      .where('name', 'Cementing Tanpa Area')
+      .first()
+    assert.isNull(createdAfterEmpty)
+
+    // 2. Tambah proses dengan area_id tidak ada di DB -> 302 + error validasi, bukan 500 FK
+    const missingAreaRes = await sendReq(jar, 'POST', '/admin/model-processes', {
+      model_id: model.id,
+      area_id: 999999,
+      ctq_type_id: ctq.id,
+      name: 'Cementing Area Invalid',
+      qty_check_default: 20,
+      is_active: true,
+    })
+    assert.equal(missingAreaRes.status, 302)
+
+    const editPage2 = await sendReq(jar, 'GET', `/admin/models/${model.id}`)
+    const page2 = extractInertiaPage(await editPage2.text())
+    assert.equal(page2.props.errors?.area_id, 'Area yang dipilih tidak ditemukan.')
+
+    // 3. Tambah proses valid -> berhasil dibuat
+    const validRes = await sendReq(jar, 'POST', '/admin/model-processes', {
+      model_id: model.id,
+      area_id: area.id,
+      ctq_type_id: ctq.id,
+      name: 'Cementing Valid',
+      qty_check_default: 20,
+      is_active: true,
+    })
+    assert.equal(validRes.status, 302)
+
+    const proc = await ModelProcess.query()
+      .where('model_id', model.id)
+      .where('name', 'Cementing Valid')
+      .firstOrFail()
+    assert.equal(Number(proc.areaId), Number(area.id))
+
+    // 4. Update proses dengan area_id kosong -> 302 + tidak mengubah area_id
+    const invalidUpdRes = await sendReq(jar, 'PUT', `/admin/model-processes/${proc.id}`, {
+      area_id: '',
+      ctq_type_id: ctq.id,
+      name: 'Cementing Valid',
+      qty_check_default: 20,
+      is_active: true,
+    })
+    assert.equal(invalidUpdRes.status, 302)
+    await proc.refresh()
+    assert.equal(Number(proc.areaId), Number(area.id))
+  })
 })

@@ -1,20 +1,49 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import vine from '@vinejs/vine'
+import vine, { errors as vineErrors, SimpleMessagesProvider } from '@vinejs/vine'
 import Area from '#models/area'
 import CtqType from '#models/ctq_type'
 import Model from '#models/model'
 import ModelProcess from '#models/model_process'
 import ProcessDefect from '#models/process_defect'
+import UspGroup from '#models/usp_group'
 import ActivityLogService from '#services/activity_log_service'
 import MasterDeletionService from '#services/master_deletion_service'
 import { formatPaginator } from '#services/pagination_helper'
 
+const processMessages = new SimpleMessagesProvider({
+  'model_id.required': 'Model wajib dipilih.',
+  'model_id.number': 'Model tidak valid.',
+  'model_id.min': 'Model wajib dipilih.',
+  'area_id.required': 'Area wajib dipilih terlebih dahulu.',
+  'area_id.number': 'Area wajib dipilih terlebih dahulu.',
+  'area_id.min': 'Area wajib dipilih terlebih dahulu.',
+  'ctq_type_id.required': 'Tipe CTQ wajib dipilih.',
+  'ctq_type_id.number': 'Tipe CTQ wajib dipilih.',
+  'ctq_type_id.min': 'Tipe CTQ wajib dipilih.',
+  'usp_group_id.number': 'Grup USP tidak valid.',
+  'usp_group_id.min': 'Grup USP tidak valid.',
+  'name.required': 'Nama proses wajib diisi.',
+  'name.minLength': 'Nama proses wajib diisi.',
+  'name.maxLength': 'Nama proses maksimal 150 karakter.',
+  'qty_check_default.required': 'Qty check wajib diisi.',
+  'qty_check_default.number': 'Qty check harus berupa angka.',
+  'qty_check_default.min': 'Qty check minimal 1 pcs.',
+  'qty_check_default.max': 'Qty check maksimal 500 pcs.',
+  'sort_order.number': 'Urutan harus berupa angka.',
+  'sort_order.min': 'Urutan minimal 0.',
+})
+
+function parseOptionalId(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  return Number(value)
+}
+
 const storeProcessValidator = vine.compile(
   vine.object({
-    model_id: vine.number().positive(),
-    area_id: vine.number().positive(),
-    ctq_type_id: vine.number().positive(),
-    usp_group_id: vine.number().positive().nullable().optional(),
+    model_id: vine.number().min(1),
+    area_id: vine.number().min(1),
+    ctq_type_id: vine.number().min(1),
+    usp_group_id: vine.number().min(1).nullable().optional(),
     name: vine.string().trim().minLength(1).maxLength(150),
     qty_check_default: vine.number().min(1).max(500),
     is_usp: vine.boolean().optional(),
@@ -25,9 +54,9 @@ const storeProcessValidator = vine.compile(
 
 const updateProcessValidator = vine.compile(
   vine.object({
-    area_id: vine.number().positive(),
-    ctq_type_id: vine.number().positive(),
-    usp_group_id: vine.number().positive().nullable().optional(),
+    area_id: vine.number().min(1),
+    ctq_type_id: vine.number().min(1),
+    usp_group_id: vine.number().min(1).nullable().optional(),
     name: vine.string().trim().minLength(1).maxLength(150),
     qty_check_default: vine.number().min(1).max(500),
     is_usp: vine.boolean().optional(),
@@ -105,15 +134,50 @@ export default class ModelProcessController {
 
   async store({ request, response, session, auth }: HttpContext) {
     const raw = request.all()
-    const data = await storeProcessValidator.validate({
-      ...raw,
-      model_id: Number(raw.model_id),
-      area_id: Number(raw.area_id),
-      ctq_type_id: Number(raw.ctq_type_id),
-      usp_group_id: raw.usp_group_id ? Number(raw.usp_group_id) : null,
-      qty_check_default: Number(raw.qty_check_default ?? 20),
-      sort_order: raw.sort_order !== undefined && raw.sort_order !== '' ? Number(raw.sort_order) : 0,
-    })
+    let data: Awaited<ReturnType<typeof storeProcessValidator.validate>>
+    try {
+      data = await storeProcessValidator.validate(
+        {
+          ...raw,
+          model_id: parseOptionalId(raw.model_id),
+          area_id: parseOptionalId(raw.area_id),
+          ctq_type_id: parseOptionalId(raw.ctq_type_id),
+          usp_group_id: raw.usp_group_id ? Number(raw.usp_group_id) : null,
+          qty_check_default:
+            raw.qty_check_default !== undefined && raw.qty_check_default !== ''
+              ? Number(raw.qty_check_default)
+              : 20,
+          sort_order:
+            raw.sort_order !== undefined && raw.sort_order !== '' ? Number(raw.sort_order) : 0,
+        },
+        { messagesProvider: processMessages }
+      )
+    } catch (error) {
+      if (error instanceof vineErrors.E_VALIDATION_ERROR) {
+        session.flashValidationErrors(error)
+        return response.redirect().back()
+      }
+      throw error
+    }
+
+    const [model, area, ctqType, uspGroup] = await Promise.all([
+      Model.find(data.model_id),
+      Area.find(data.area_id),
+      CtqType.find(data.ctq_type_id),
+      data.usp_group_id ? UspGroup.find(data.usp_group_id) : Promise.resolve(null),
+    ])
+
+    const refErrors: Record<string, string> = {}
+    if (!model) refErrors.model_id = 'Model yang dipilih tidak ditemukan.'
+    if (!area) refErrors.area_id = 'Area yang dipilih tidak ditemukan.'
+    if (!ctqType) refErrors.ctq_type_id = 'Tipe CTQ yang dipilih tidak ditemukan.'
+    if (data.usp_group_id && !uspGroup) {
+      refErrors.usp_group_id = 'Grup USP yang dipilih tidak ditemukan.'
+    }
+    if (Object.keys(refErrors).length > 0) {
+      session.flashErrors(refErrors)
+      return response.redirect().back()
+    }
 
     const proc = await ModelProcess.create({
       modelId: data.model_id,
@@ -143,14 +207,47 @@ export default class ModelProcessController {
   async update({ params, request, response, session, auth }: HttpContext) {
     const proc = await ModelProcess.findOrFail(params.modelProcess)
     const raw = request.all()
-    const data = await updateProcessValidator.validate({
-      ...raw,
-      area_id: Number(raw.area_id),
-      ctq_type_id: Number(raw.ctq_type_id),
-      usp_group_id: raw.usp_group_id ? Number(raw.usp_group_id) : null,
-      qty_check_default: Number(raw.qty_check_default ?? proc.qtyCheckDefault),
-      sort_order: raw.sort_order !== undefined && raw.sort_order !== '' ? Number(raw.sort_order) : 0,
-    })
+    let data: Awaited<ReturnType<typeof updateProcessValidator.validate>>
+    try {
+      data = await updateProcessValidator.validate(
+        {
+          ...raw,
+          area_id: parseOptionalId(raw.area_id),
+          ctq_type_id: parseOptionalId(raw.ctq_type_id),
+          usp_group_id: raw.usp_group_id ? Number(raw.usp_group_id) : null,
+          qty_check_default:
+            raw.qty_check_default !== undefined && raw.qty_check_default !== ''
+              ? Number(raw.qty_check_default)
+              : proc.qtyCheckDefault,
+          sort_order:
+            raw.sort_order !== undefined && raw.sort_order !== '' ? Number(raw.sort_order) : 0,
+        },
+        { messagesProvider: processMessages }
+      )
+    } catch (error) {
+      if (error instanceof vineErrors.E_VALIDATION_ERROR) {
+        session.flashValidationErrors(error)
+        return response.redirect().back()
+      }
+      throw error
+    }
+
+    const [area, ctqType, uspGroup] = await Promise.all([
+      Area.find(data.area_id),
+      CtqType.find(data.ctq_type_id),
+      data.usp_group_id ? UspGroup.find(data.usp_group_id) : Promise.resolve(null),
+    ])
+
+    const refErrors: Record<string, string> = {}
+    if (!area) refErrors.area_id = 'Area yang dipilih tidak ditemukan.'
+    if (!ctqType) refErrors.ctq_type_id = 'Tipe CTQ yang dipilih tidak ditemukan.'
+    if (data.usp_group_id && !uspGroup) {
+      refErrors.usp_group_id = 'Grup USP yang dipilih tidak ditemukan.'
+    }
+    if (Object.keys(refErrors).length > 0) {
+      session.flashErrors(refErrors)
+      return response.redirect().back()
+    }
 
     proc.merge({
       areaId: data.area_id,

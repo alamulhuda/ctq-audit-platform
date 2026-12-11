@@ -1,5 +1,6 @@
 <script setup>
 import DefectDetails from '@/Components/Rqc/DefectDetails.vue';
+import Select from '@/Components/ui/Select.vue';
 import RovingLayout from '@/Layouts/RovingLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref } from 'vue';
@@ -580,32 +581,18 @@ onBeforeUnmount(() => {
                             Cell
                             <span class="text-red-500">*</span>
                         </label>
-                        <div class="relative mt-2">
-                            <select
+                        <div class="mt-2">
+                            <Select
                                 v-model="form.cell_id"
-                                class="h-12 w-full appearance-none rounded-xl border-slate-300 bg-white pl-3 pr-10 text-[15px] font-semibold text-slate-800 focus:border-brand-500 focus:ring-brand-500"
-                            >
-                                <option
-                                    v-for="cell in cells"
-                                    :key="cell.id"
-                                    :value="cell.id"
-                                >
-                                    {{ cell.name }} — {{ cell.factory }}
-                                </option>
-                            </select>
-                            <svg
-                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="2"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
-                                />
-                            </svg>
+                                :options="
+                                    cells.map((cell) => ({
+                                        value: cell.id,
+                                        label: `${cell.name} — ${cell.factory}`,
+                                    }))
+                                "
+                                placeholder="Pilih cell"
+                                class="h-12 w-full rounded-xl border-slate-300 bg-white px-3 text-[15px] font-semibold text-slate-800 focus:border-brand-500 focus:ring-brand-500 dark:bg-white"
+                            />
                         </div>
                     </div>
 
@@ -616,32 +603,18 @@ onBeforeUnmount(() => {
                            PO (Production Order)
                             <span class="text-red-500">*</span>
                         </label>
-                        <div class="relative mt-2">
-                            <select
+                        <div class="mt-2">
+                            <Select
                                 v-model="form.purchase_order_id"
-                                class="h-12 w-full appearance-none rounded-xl border-slate-300 bg-white pl-3 pr-10 text-[15px] font-semibold text-slate-800 focus:border-brand-500 focus:ring-brand-500"
-                            >
-                                <option
-                                    v-for="po in purchaseOrders"
-                                    :key="po.id"
-                                    :value="po.id"
-                                >
-                                    {{ poLabel(po) }}
-                                </option>
-                            </select>
-                            <svg
-                                class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="2"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M19.5 8.25l-7.5 7.5-7.5-7.5"
-                                />
-                            </svg>
+                                :options="
+                                    purchaseOrders.map((po) => ({
+                                        value: po.id,
+                                        label: poLabel(po),
+                                    }))
+                                "
+                                placeholder="Pilih PO"
+                                class="h-12 w-full rounded-xl border-slate-300 bg-white px-3 text-[15px] font-semibold text-slate-800 focus:border-brand-500 focus:ring-brand-500 dark:bg-white"
+                            />
                         </div>
                     </div>
                     <div>

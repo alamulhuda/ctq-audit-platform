@@ -19,6 +19,7 @@ const EMPTY_SENTINEL = '__all__';
 const model = defineModel({ type: [String, Number], default: '' });
 
 const props = defineProps({
+    id: { type: String, default: undefined },
     options: { type: Array, default: () => [] },
     placeholder: { type: String, default: 'Pilih opsi...' },
     disabled: { type: Boolean, default: false },
@@ -51,6 +52,7 @@ const normalizedOptions = computed(() =>
 <template>
     <SelectRoot v-model="internalValue" :disabled="disabled">
         <SelectTrigger
+            :id="id"
             :class="
                 cn(
                     'flex h-9 w-full min-w-0 items-center justify-between gap-2 overflow-hidden whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 [&>span]:min-w-0 [&>span]:truncate',

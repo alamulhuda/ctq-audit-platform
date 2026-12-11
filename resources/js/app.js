@@ -1,7 +1,7 @@
 import '../css/app.css';
 import './bootstrap';
 
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from '@adonisjs/inertia/helpers';
 import { createApp, h } from 'vue';
 import { RoutePlugin, route } from './Support/route';
@@ -10,6 +10,14 @@ import { initPwaSupport } from './Support/usePwaInstall';
 if (typeof window !== 'undefined') {
     window.route = route;
     initPwaSupport();
+
+    // Tema gelap hanya untuk /admin; bersihkan class dark saat pindah ke halaman lain (RQC, Dashboard, Login).
+    router.on('navigate', (event) => {
+        const url = event.detail?.page?.url ?? window.location.pathname;
+        if (!url.startsWith('/admin')) {
+            document.documentElement.classList.remove('dark');
+        }
+    });
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'CTQ Audit Dashboard';

@@ -48,6 +48,7 @@ function handleEscape(event) {
 }
 
 onMounted(() => {
+    document.documentElement.classList.remove('dark');
     document.addEventListener('click', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
 });
