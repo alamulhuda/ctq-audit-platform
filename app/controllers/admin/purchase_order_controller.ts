@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import vine from '@vinejs/vine'
+import db from '@adonisjs/lucid/services/db'
 import Article from '#models/article'
 import Model from '#models/model'
 import PurchaseOrder from '#models/purchase_order'
@@ -176,6 +177,76 @@ export default class PurchaseOrderController {
     })
 
     session.flash('success', `PO ${number} dihapus.`)
+    return response.redirect().back()
+  }
+
+  async bulkDestroy({ request, response, session, auth }: HttpContext) {
+    const rawIds = request.input('ids', [])
+    const ids = Array.isArray(rawIds)
+      ? [...new Set(rawIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))]
+      : []
+
+    if (ids.length === 0) {
+      session.flash('error', 'Pilih minimal satu PO untuk dihapus.')
+      return response.redirect().back()
+    }
+
+    const targets = await PurchaseOrder.query().whereIn('id', ids).select('id', 'po_number')
+    if (targets.length === 0) {
+      session.flash('error', 'Data PO yang dipilih tidak ditemukan.')
+      return response.redirect().back()
+    }
+
+    const deletable: PurchaseOrder[] = []
+    const blocked: { id: number; poNumber: string; reason: string }[] = []
+
+    for (const po of targets) {
+      const reason = await MasterDeletionService.reason('purchase_order', po.id)
+      if (reason) {
+        blocked.push({ id: Number(po.id), poNumber: po.poNumber, reason })
+      } else {
+        deletable.push(po)
+      }
+    }
+
+    if (deletable.length === 0) {
+      session.flash(
+        'error',
+        `Semua ${blocked.length} PO yang dipilih tidak bisa dihapus karena masih dipakai riwayat RQC/TQC.`
+      )
+      return response.redirect().back()
+    }
+
+    const deletableIds = deletable.map((po) => Number(po.id))
+    const deletableNumbers = deletable.map((po) => po.poNumber)
+
+    await db.transaction(async (trx) => {
+      await PurchaseOrder.query({ client: trx }).whereIn('id', deletableIds).delete()
+    })
+
+    await ActivityLogService.log({
+      logName: 'master',
+      description: `${deletable.length} PO dihapus massal`,
+      event: 'deleted',
+      subjectType: 'App\\Models\\PurchaseOrder',
+      subjectId: deletableIds[0] ?? null,
+      causerId: auth.user?.id ?? null,
+      properties: {
+        deleted_ids: deletableIds,
+        deleted_po_numbers: deletableNumbers,
+        skipped_count: blocked.length,
+      },
+    })
+
+    if (blocked.length > 0) {
+      session.flash(
+        'warning',
+        `${deletable.length} PO dihapus. ${blocked.length} PO dilewati karena masih dipakai riwayat RQC/TQC.`
+      )
+    } else {
+      session.flash('success', `${deletable.length} PO berhasil dihapus.`)
+    }
+
     return response.redirect().back()
   }
 }

@@ -94,15 +94,31 @@ export default class ArticleController {
       return response.redirect().back()
     }
 
-    const article = await Article.create({
-      code: payload.code,
-      name: payload.name || null,
-      isActive: payload.is_active ?? true,
-    })
-
     if (payload.model_id) {
-      await article.related('models').sync([payload.model_id])
+      const targetModel = await Model.find(payload.model_id)
+      if (!targetModel) {
+        session.flashErrors({ model_id: 'Model yang dipilih tidak ditemukan.' })
+        return response.redirect().back()
+      }
     }
+
+    const article = await db.transaction(async (trx) => {
+      const created = await Article.create(
+        {
+          code: payload.code,
+          name: payload.name || null,
+          isActive: payload.is_active ?? true,
+        },
+        { client: trx }
+      )
+
+      if (payload.model_id) {
+        created.useTransaction(trx)
+        await created.related('models').attach([payload.model_id])
+      }
+
+      return created
+    })
 
     await ActivityLogService.log({
       logName: 'master',
@@ -135,12 +151,27 @@ export default class ArticleController {
       return response.redirect().back()
     }
 
-    article.code = payload.code
-    article.name = payload.name || null
-    article.isActive = payload.is_active ?? true
-    await article.save()
+    if (payload.model_id) {
+      const targetModel = await Model.find(payload.model_id)
+      if (!targetModel) {
+        session.flashErrors({ model_id: 'Model yang dipilih tidak ditemukan.' })
+        return response.redirect().back()
+      }
+    }
 
-    await article.related('models').sync(payload.model_id ? [payload.model_id] : [])
+    await db.transaction(async (trx) => {
+      article.useTransaction(trx)
+      article.code = payload.code
+      article.name = payload.name || null
+      article.isActive = payload.is_active ?? true
+      await article.save()
+
+      // Detach dulu sebelum attach karena article_model memiliki unique(article_id)
+      await article.related('models').detach()
+      if (payload.model_id) {
+        await article.related('models').attach([payload.model_id])
+      }
+    })
 
     await ActivityLogService.log({
       logName: 'master',
@@ -178,6 +209,77 @@ export default class ArticleController {
     })
 
     session.flash('success', `Artikel ${code} dihapus.`)
+    return response.redirect().back()
+  }
+
+  async bulkDestroy({ request, response, session, auth }: HttpContext) {
+    const rawIds = request.input('ids', [])
+    const ids = Array.isArray(rawIds)
+      ? [...new Set(rawIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))]
+      : []
+
+    if (ids.length === 0) {
+      session.flash('error', 'Pilih minimal satu artikel untuk dihapus.')
+      return response.redirect().back()
+    }
+
+    const targets = await Article.query().whereIn('id', ids).select('id', 'code')
+    if (targets.length === 0) {
+      session.flash('error', 'Data artikel yang dipilih tidak ditemukan.')
+      return response.redirect().back()
+    }
+
+    const deletable: Article[] = []
+    const blocked: { id: number; code: string; reason: string }[] = []
+
+    for (const article of targets) {
+      const reason = await MasterDeletionService.reason('article', article.id)
+      if (reason) {
+        blocked.push({ id: Number(article.id), code: article.code, reason })
+      } else {
+        deletable.push(article)
+      }
+    }
+
+    if (deletable.length === 0) {
+      session.flash(
+        'error',
+        `Semua ${blocked.length} artikel yang dipilih tidak bisa dihapus karena masih dipakai PO atau data TQC.`
+      )
+      return response.redirect().back()
+    }
+
+    const deletableIds = deletable.map((a) => Number(a.id))
+    const deletableCodes = deletable.map((a) => a.code)
+
+    await db.transaction(async (trx) => {
+      await trx.from('article_model').whereIn('article_id', deletableIds).delete()
+      await Article.query({ client: trx }).whereIn('id', deletableIds).delete()
+    })
+
+    await ActivityLogService.log({
+      logName: 'master',
+      description: `${deletable.length} artikel dihapus massal`,
+      event: 'deleted',
+      subjectType: 'App\\Models\\Article',
+      subjectId: deletableIds[0] ?? null,
+      causerId: auth.user?.id ?? null,
+      properties: {
+        deleted_ids: deletableIds,
+        deleted_codes: deletableCodes,
+        skipped_count: blocked.length,
+      },
+    })
+
+    if (blocked.length > 0) {
+      session.flash(
+        'warning',
+        `${deletable.length} artikel dihapus. ${blocked.length} artikel dilewati karena masih dipakai PO atau data TQC.`
+      )
+    } else {
+      session.flash('success', `${deletable.length} artikel berhasil dihapus.`)
+    }
+
     return response.redirect().back()
   }
 }

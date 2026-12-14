@@ -106,6 +106,15 @@ function submit() {
     }
 }
 
+const selectedIds = ref([]);
+watch(
+    () => props.articles.data,
+    () => {
+        selectedIds.value = [];
+    },
+);
+
+const deleteMode = ref('single');
 const deleteTarget = ref(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
@@ -113,14 +122,41 @@ const deleting = ref(false);
 function handleMenu(row, item) {
     if (item.key === 'edit') openEdit(row);
     else if (item.key === 'delete') {
+        deleteMode.value = 'single';
         deleteTarget.value = row;
         deleteOpen.value = true;
     }
 }
 
+function askBulkDelete() {
+    if (!selectedIds.value.length) return;
+    deleteMode.value = 'bulk';
+    deleteTarget.value = null;
+    deleteOpen.value = true;
+}
+
 function confirmDelete() {
-    if (!deleteTarget.value) return;
     deleting.value = true;
+    if (deleteMode.value === 'bulk') {
+        router.post(
+            '/admin/articles/bulk-destroy',
+            { ids: selectedIds.value },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    deleting.value = false;
+                    deleteOpen.value = false;
+                    selectedIds.value = [];
+                },
+            },
+        );
+        return;
+    }
+
+    if (!deleteTarget.value) {
+        deleting.value = false;
+        return;
+    }
     router.delete(`/admin/articles/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
@@ -141,6 +177,15 @@ function confirmDelete() {
             description="Impor TQC mencocokkan model berdasarkan kode artikel. Satu artikel menempel ke satu model RQC."
         >
             <template #actions>
+                <Button
+                    v-if="selectedIds.length > 0"
+                    variant="destructive"
+                    size="sm"
+                    @click="askBulkDelete"
+                >
+                    <Trash2 class="size-4" />
+                    Hapus ({{ selectedIds.length }})
+                </Button>
                 <Button size="sm" @click="openCreate">
                     <Plus class="size-4" />
                     Tambah Artikel
@@ -175,7 +220,14 @@ function confirmDelete() {
             </button>
         </div>
 
-        <DataTable :columns="columns" :rows="articles.data" :pagination="articles" empty-text="Belum ada data artikel.">
+        <DataTable
+            v-model:selected-ids="selectedIds"
+            selectable
+            :columns="columns"
+            :rows="articles.data"
+            :pagination="articles"
+            empty-text="Belum ada data artikel."
+        >
             <template #toolbar>
                 <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <div class="relative w-full sm:max-w-xs">
@@ -263,8 +315,14 @@ function confirmDelete() {
 
         <ConfirmDialog
             v-model:open="deleteOpen"
-            title="Hapus artikel?"
-            :description="deleteTarget ? `Artikel ${deleteTarget.code} akan dihapus bila belum dipakai PO atau data TQC.` : ''"
+            :title="deleteMode === 'bulk' ? `Hapus ${selectedIds.length} artikel terpilih?` : 'Hapus artikel?'"
+            :description="
+                deleteMode === 'bulk'
+                    ? `${selectedIds.length} artikel yang dipilih akan dihapus bila belum dipakai PO atau data TQC. Artikel yang masih dipakai akan dilewati otomatis.`
+                    : deleteTarget
+                      ? `Artikel ${deleteTarget.code} akan dihapus bila belum dipakai PO atau data TQC.`
+                      : ''
+            "
             confirm-label="Ya, hapus"
             :processing="deleting"
             @confirm="confirmDelete"

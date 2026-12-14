@@ -1,11 +1,13 @@
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
 import Area from '#models/area'
+import Article from '#models/article'
 import CtqType from '#models/ctq_type'
 import DashboardSetting from '#models/dashboard_setting'
 import Model from '#models/model'
 import ModelProcess from '#models/model_process'
 import ProcessDefect from '#models/process_defect'
+import PurchaseOrder from '#models/purchase_order'
 import Setting from '#models/setting'
 import User from '#models/user'
 import UspGroup from '#models/usp_group'
@@ -287,5 +289,188 @@ test.group('Fase 4 Master Data, Setup CTQ & Settings Services', (group) => {
     assert.equal(invalidUpdRes.status, 302)
     await proc.refresh()
     assert.equal(Number(proc.areaId), Number(area.id))
+  })
+
+  test('ArticleController updates model mapping safely without article_model unique violation', async ({
+    assert,
+  }) => {
+    await User.create({
+      name: 'Admin Artikel Test',
+      nik: 'ADM-ART-4',
+      email: 'adm-art4@ctq.test',
+      password: await PasswordService.hash('secret1234'),
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const modelA = await Model.create({ name: 'Model Artikel A', isActive: true })
+    const modelB = await Model.create({ name: 'Model Artikel B', isActive: true })
+
+    const article = await Article.create({
+      code: 'IH8215',
+      name: 'Artikel Uji',
+      isActive: true,
+    })
+    await article.related('models').attach([modelA.id])
+
+    const { jar } = await loginWith('ADM-ART-4', 'secret1234')
+
+    // 1. Pindah artikel dari Model A ke Model B -> 302 (tidak 500 duplicate key)
+    const moveRes = await sendReq(jar, 'PUT', `/admin/articles/${article.id}`, {
+      code: 'IH8215',
+      name: 'Artikel Uji Pindah',
+      is_active: true,
+      model_id: modelB.id,
+    })
+    assert.equal(moveRes.status, 302)
+    await article.load('models')
+    assert.deepEqual(
+      article.models.map((m) => Number(m.id)),
+      [Number(modelB.id)]
+    )
+
+    // 2. Simpan ulang dengan model yang sama -> 302 tetap aman
+    const sameRes = await sendReq(jar, 'PUT', `/admin/articles/${article.id}`, {
+      code: 'IH8215',
+      name: 'Artikel Uji Tetap',
+      is_active: true,
+      model_id: modelB.id,
+    })
+    assert.equal(sameRes.status, 302)
+    await article.load('models')
+    assert.deepEqual(
+      article.models.map((m) => Number(m.id)),
+      [Number(modelB.id)]
+    )
+
+    // 3. Lepas pemetaan model (model_id null) -> 302
+    const clearRes = await sendReq(jar, 'PUT', `/admin/articles/${article.id}`, {
+      code: 'IH8215',
+      name: 'Artikel Uji Tanpa Model',
+      is_active: true,
+      model_id: null,
+    })
+    assert.equal(clearRes.status, 302)
+    await article.load('models')
+    assert.equal(article.models.length, 0)
+
+    // 4. Model ID tidak valid -> 302 + error validasi, bukan 500 FK
+    const invalidModelRes = await sendReq(jar, 'PUT', `/admin/articles/${article.id}`, {
+      code: 'IH8215',
+      name: 'Artikel Uji Invalid Model',
+      is_active: true,
+      model_id: 999999,
+    })
+    assert.equal(invalidModelRes.status, 302)
+    const listPage = await sendReq(jar, 'GET', '/admin/articles')
+    const page = extractInertiaPage(await listPage.text())
+    assert.equal(page.props.errors?.model_id, 'Model yang dipilih tidak ditemukan.')
+  })
+
+  test('PurchaseOrderController bulkDestroy deletes unused POs and skips referenced POs', async ({
+    assert,
+  }) => {
+    const admin = await User.create({
+      name: 'Admin PO Bulk',
+      nik: 'ADM-PO-4',
+      email: 'adm-po4@ctq.test',
+      password: await PasswordService.hash('secret1234'),
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const model = await Model.create({ name: 'Model PO Bulk', isActive: true })
+    const poFree1 = await PurchaseOrder.create({ poNumber: 'PO-BULK-FREE-1', modelId: model.id })
+    const poFree2 = await PurchaseOrder.create({ poNumber: 'PO-BULK-FREE-2', modelId: model.id })
+    const poUsed = await PurchaseOrder.create({ poNumber: 'PO-BULK-USED-1', modelId: model.id })
+
+    // Pasang referensi TQC/RQC pada poUsed agar diblokir MasterDeletionService
+    const cellRow = await db
+      .table('cells')
+      .insert({ name: 'F1-BULK-PO', factory: 'Factory 1' })
+      .returning('id')
+    const cellId = Number(cellRow[0].id)
+    await db.table('rqc_inspections').insert({
+      user_id: admin.id,
+      model_id: model.id,
+      cell_id: cellId,
+      purchase_order_id: poUsed.id,
+      inspected_date: '2026-12-10',
+      checking_time: 'Pagi',
+      created_at: new Date(),
+      updated_at: new Date(),
+    })
+
+    const { jar } = await loginWith('ADM-PO-4', 'secret1234')
+
+    // 1. Bulk delete campuran (2 bebas + 1 terpakai) -> 2 terhapus, 1 tetap ada
+    const res = await sendReq(jar, 'POST', '/admin/purchase-orders/bulk-destroy', {
+      ids: [poFree1.id, poFree2.id, poUsed.id],
+    })
+    assert.equal(res.status, 302)
+
+    assert.isNull(await PurchaseOrder.find(poFree1.id))
+    assert.isNull(await PurchaseOrder.find(poFree2.id))
+    assert.isNotNull(await PurchaseOrder.find(poUsed.id))
+
+    // 2. Bulk delete hanya PO terpakai -> tidak terhapus
+    const resBlocked = await sendReq(jar, 'POST', '/admin/purchase-orders/bulk-destroy', {
+      ids: [poUsed.id],
+    })
+    assert.equal(resBlocked.status, 302)
+    assert.isNotNull(await PurchaseOrder.find(poUsed.id))
+  })
+
+  test('ArticleController bulkDestroy deletes unused articles and skips referenced articles', async ({
+    assert,
+  }) => {
+    await User.create({
+      name: 'Admin Artikel Bulk',
+      nik: 'ADM-ART-BULK',
+      email: 'adm-art-bulk@ctq.test',
+      password: await PasswordService.hash('secret1234'),
+      role: 'admin',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const model = await Model.create({ name: 'Model Art Bulk', isActive: true })
+    const artFree1 = await Article.create({ code: 'ART-BULK-1', isActive: true })
+    const artFree2 = await Article.create({ code: 'ART-BULK-2', isActive: true })
+    const artUsed = await Article.create({ code: 'ART-BULK-USED', isActive: true })
+    await artFree1.related('models').attach([model.id])
+    await artUsed.related('models').attach([model.id])
+
+    // Pasang referensi PO pada artUsed agar diblokir MasterDeletionService
+    await PurchaseOrder.create({
+      poNumber: 'PO-ART-BULK-1',
+      modelId: model.id,
+      articleId: artUsed.id,
+      article: artUsed.code,
+    })
+
+    const { jar } = await loginWith('ADM-ART-BULK', 'secret1234')
+
+    // 1. Bulk delete campuran (2 bebas + 1 terpakai) -> 2 terhapus, 1 tetap ada
+    const res = await sendReq(jar, 'POST', '/admin/articles/bulk-destroy', {
+      ids: [artFree1.id, artFree2.id, artUsed.id],
+    })
+    assert.equal(res.status, 302)
+
+    assert.isNull(await Article.find(artFree1.id))
+    assert.isNull(await Article.find(artFree2.id))
+    assert.isNotNull(await Article.find(artUsed.id))
+
+    // 2. Bulk delete hanya artikel terpakai -> tidak terhapus
+    const resBlocked = await sendReq(jar, 'POST', '/admin/articles/bulk-destroy', {
+      ids: [artUsed.id],
+    })
+    assert.equal(resBlocked.status, 302)
+    assert.isNotNull(await Article.find(artUsed.id))
   })
 })

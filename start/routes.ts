@@ -168,11 +168,13 @@ router
 
     router.get('/articles', [AdminArticleController, 'index'])
     router.post('/articles', [AdminArticleController, 'store'])
+    router.post('/articles/bulk-destroy', [AdminArticleController, 'bulkDestroy'])
     router.put('/articles/:article', [AdminArticleController, 'update'])
     router.delete('/articles/:article', [AdminArticleController, 'destroy'])
 
     router.get('/purchase-orders', [AdminPurchaseOrderController, 'index'])
     router.post('/purchase-orders', [AdminPurchaseOrderController, 'store'])
+    router.post('/purchase-orders/bulk-destroy', [AdminPurchaseOrderController, 'bulkDestroy'])
     router.put('/purchase-orders/:purchaseOrder', [AdminPurchaseOrderController, 'update'])
     router.delete('/purchase-orders/:purchaseOrder', [AdminPurchaseOrderController, 'destroy'])
 

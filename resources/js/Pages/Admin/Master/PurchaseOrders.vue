@@ -121,6 +121,15 @@ function submit() {
     }
 }
 
+const selectedIds = ref([]);
+watch(
+    () => props.orders.data,
+    () => {
+        selectedIds.value = [];
+    },
+);
+
+const deleteMode = ref('single');
 const deleteTarget = ref(null);
 const deleteOpen = ref(false);
 const deleting = ref(false);
@@ -128,14 +137,41 @@ const deleting = ref(false);
 function handleMenu(row, item) {
     if (item.key === 'edit') openEdit(row);
     else if (item.key === 'delete') {
+        deleteMode.value = 'single';
         deleteTarget.value = row;
         deleteOpen.value = true;
     }
 }
 
+function askBulkDelete() {
+    if (!selectedIds.value.length) return;
+    deleteMode.value = 'bulk';
+    deleteTarget.value = null;
+    deleteOpen.value = true;
+}
+
 function confirmDelete() {
-    if (!deleteTarget.value) return;
     deleting.value = true;
+    if (deleteMode.value === 'bulk') {
+        router.post(
+            '/admin/purchase-orders/bulk-destroy',
+            { ids: selectedIds.value },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    deleting.value = false;
+                    deleteOpen.value = false;
+                    selectedIds.value = [];
+                },
+            },
+        );
+        return;
+    }
+
+    if (!deleteTarget.value) {
+        deleting.value = false;
+        return;
+    }
     router.delete(`/admin/purchase-orders/${deleteTarget.value.id}`, {
         preserveScroll: true,
         onFinish: () => {
@@ -156,6 +192,15 @@ function confirmDelete() {
             description="Daftar PO alfanumerik per model beserta artikel, qty order, dan tujuan pengiriman."
         >
             <template #actions>
+                <Button
+                    v-if="selectedIds.length > 0"
+                    variant="destructive"
+                    size="sm"
+                    @click="askBulkDelete"
+                >
+                    <Trash2 class="size-4" />
+                    Hapus ({{ selectedIds.length }})
+                </Button>
                 <Button size="sm" @click="openCreate">
                     <Plus class="size-4" />
                     Tambah PO
@@ -163,7 +208,14 @@ function confirmDelete() {
             </template>
         </PageHeader>
 
-        <DataTable :columns="columns" :rows="orders.data" :pagination="orders" empty-text="Belum ada data PO.">
+        <DataTable
+            v-model:selected-ids="selectedIds"
+            selectable
+            :columns="columns"
+            :rows="orders.data"
+            :pagination="orders"
+            empty-text="Belum ada data PO."
+        >
             <template #toolbar>
                 <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <div class="relative w-full sm:max-w-xs">
@@ -251,8 +303,14 @@ function confirmDelete() {
 
         <ConfirmDialog
             v-model:open="deleteOpen"
-            title="Hapus PO?"
-            :description="deleteTarget ? `PO ${deleteTarget.po_number} akan dihapus bila belum dipakai riwayat RQC/TQC.` : ''"
+            :title="deleteMode === 'bulk' ? `Hapus ${selectedIds.length} PO terpilih?` : 'Hapus PO?'"
+            :description="
+                deleteMode === 'bulk'
+                    ? `${selectedIds.length} PO yang dipilih akan dihapus bila belum dipakai riwayat RQC/TQC. PO yang masih dipakai akan dilewati otomatis.`
+                    : deleteTarget
+                      ? `PO ${deleteTarget.po_number} akan dihapus bila belum dipakai riwayat RQC/TQC.`
+                      : ''
+            "
             confirm-label="Ya, hapus"
             :processing="deleting"
             @confirm="confirmDelete"
