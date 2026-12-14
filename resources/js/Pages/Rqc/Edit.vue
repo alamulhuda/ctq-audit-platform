@@ -764,12 +764,12 @@ onBeforeUnmount(() => {
             <div class="flex items-center justify-between gap-3 px-0.5">
                 <div class="flex min-w-0 items-center gap-2">
                     <h2 class="text-lg font-bold text-slate-900">
-                        Daftar Parameter CTQ
+                        PROSES CTQ
                     </h2>
                     <span
                         class="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700"
                     >
-                        {{ form.items.length }} Titik Kritis
+                        {{ form.items.length }} Proses Kritikal
                     </span>
                 </div>
                 <span
@@ -811,16 +811,12 @@ onBeforeUnmount(() => {
                                         {{ item.process_name }}
                                     </p>
                                     <span
-                                        class="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400"
-                                    >
-                                        {{ item.area_name }}
-                                    </span>
-                                    <span
                                         v-if="item.is_usp"
                                         class="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700"
                                     >
                                         USP
                                     </span>
+ 
                                 </div>
                             </div>
                             <span
@@ -834,12 +830,17 @@ onBeforeUnmount(() => {
                                 {{ isDefect(index) ? 'Defect' : 'OK / Pass' }}
                             </span>
                         </div>
-
-                        <p class="mt-1.5 text-[11px] text-slate-500">
-                            CTQ Code: {{ item.ctq_type ?? '-' }}
-                            <span class="text-slate-300">•</span>
-                            qty check {{ item.qty_check }}
-                        </p>
+                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span
+                                class="text-[10px] font-semibold uppercase tracking-wide text-slate-400"
+                            >
+                                {{ item.area_name }}
+                            </span>
+                            <span class="text-slate-300">·</span>
+                            <span class="text-[11px] text-slate-500">
+                                {{ item.ctq_type ?? '-' }}
+                            </span>
+                        </div>
 
                         <div class="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-white/80 p-1 ring-1 ring-slate-200/70">
                             <button

@@ -38,7 +38,7 @@ function remove(field) {
                 <span
                     class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
                 >
-                    Foto Bukti Defect
+                    Foto Defect
                 </span>
                 <span
                     v-if="preview.photo"
@@ -80,7 +80,6 @@ function remove(field) {
                             <input
                                 type="file"
                                 accept="image/*"
-                                capture="environment"
                                 class="hidden"
                                 @change="pick($event, 'photo')"
                             />
@@ -104,15 +103,14 @@ function remove(field) {
                 <input
                     type="file"
                     accept="image/*"
-                    capture="environment"
                     class="hidden"
                     @change="pick($event, 'photo')"
                 />
                 <span class="text-xs font-semibold">
-                    Ambil / pilih foto defect
+                    Ambil / Pilih Foto defect
                 </span>
                 <span class="text-[10px] text-slate-400">
-                    JPG/PNG · otomatis dikompres
+                    JPG/PNG/HEIC
                 </span>
             </label>
         </div>
@@ -137,10 +135,8 @@ function remove(field) {
                 <span
                     class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
                 >
-                    Dokumentasi Action Plan
-                    <span class="font-medium normal-case text-slate-400">
-                        (opsional)
-                    </span>
+                    Foto Action Plan
+    
                 </span>
                 <span
                     v-if="preview.photo_action_plan"
@@ -203,7 +199,7 @@ function remove(field) {
 
             <label
                 v-else
-                class="mt-2 flex h-20 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white text-xs font-medium text-slate-500 active:bg-slate-50"
+                class="mt-2 flex h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-300 bg-white text-slate-500 active:bg-slate-50"
             >
                 <input
                     type="file"
@@ -211,7 +207,12 @@ function remove(field) {
                     class="hidden"
                     @change="pick($event, 'photo_action_plan')"
                 />
-                <span>Tambah dokumentasi</span>
+                <span class="text-xs font-semibold">
+                    Ambil / Pilih Foto Action Plan
+                </span>
+                <span class="text-[10px] text-slate-400">
+                    JPG/PNG/HEIC
+                </span>
             </label>
         </div>
 
@@ -221,9 +222,7 @@ function remove(field) {
                     class="text-[11px] font-bold uppercase tracking-wide text-slate-600"
                 >
                     Stop Line
-                    <span class="font-medium normal-case text-slate-400">
-                        (durasi)
-                    </span>
+                    
                 </label>
                 <input
                     v-model="defect.stop_line_duration"

@@ -80,14 +80,6 @@ const poOptions = computed(() =>
             parts.push(po.article_name);
         }
 
-        if (Number(po.qty_order) > 0) {
-            parts.push(`Qty: ${formatNumber(po.qty_order)} prs`);
-        }
-
-        if (po.destination) {
-            parts.push(po.destination);
-        }
-
         return {
             value: po.id,
             label: parts.join(' · '),
@@ -1063,7 +1055,7 @@ onBeforeUnmount(() => {
                     <div class="min-w-0">
                         <button
                             type="button"
-                            class="-ml-1 inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm font-medium text-slate-500 active:text-slate-800"
+                            class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 active:bg-slate-50"
                             @click="goBack"
                         >
                             <svg

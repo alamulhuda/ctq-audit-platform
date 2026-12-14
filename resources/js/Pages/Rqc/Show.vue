@@ -96,7 +96,7 @@ function formatPercent(value) {
                             <span class="font-medium">PO {{ session.po_number }}</span>
                             <span class="text-slate-300">•</span>
                             <span>
-                                Line {{ session.cell }} ({{
+                                Cell {{ session.cell }} ({{
                                     session.areas?.map((area) => area.name).join(', ') || '—'
                                 }})
                             </span>
@@ -155,7 +155,7 @@ function formatPercent(value) {
 
             <div>
                 <h2 class="mb-2 px-0.5 text-lg font-bold text-slate-900">
-                    Rincian proses
+                    Rincian Proses
                 </h2>
 
                 <ul class="space-y-3">
@@ -181,8 +181,6 @@ function formatPercent(value) {
                                     {{ item.area_name }}
                                     <span class="text-slate-300">·</span>
                                     {{ item.ctq_type ?? 'Tanpa tipe CTQ' }}
-                                    <span class="text-slate-300">·</span>
-                                    qty check {{ item.qty_check }}
                                 </p>
                             </div>
                             <span
