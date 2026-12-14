@@ -255,6 +255,10 @@ export default class RqcInputController {
       }
     }
 
+    const search = String(request.input('q', '')).trim()
+    const rawModelId = Number(request.input('model_id', 0))
+    const modelId = Number.isInteger(rawModelId) && rawModelId > 0 ? rawModelId : null
+
     const page = Math.max(1, Number(request.input('page', 1)) || 1)
     const now = DateTime.now()
 
@@ -284,7 +288,35 @@ export default class RqcInputController {
       query.whereRaw('inspected_date = ?', [dateStr])
     }
 
-    const paginator = await query.paginate(page, 15)
+    if (modelId) {
+      query.where('model_id', modelId)
+    }
+
+    if (search) {
+      const pattern = `%${search}%`
+      query.where((sub) => {
+        sub
+          .whereHas('model', (m) => m.whereILike('name', pattern))
+          .orWhereHas('purchaseOrder', (p) =>
+            p.whereILike('po_number', pattern).orWhereILike('article', pattern)
+          )
+          .orWhereHas('cell', (c) => c.whereILike('name', pattern))
+          .orWhereHas('areas', (a) => a.whereILike('name', pattern))
+      })
+    }
+
+    const [paginator, modelOptions] = await Promise.all([
+      query.paginate(page, 20),
+      Model.query()
+        .select('id', 'name')
+        .where((sub) => {
+          sub
+            .whereHas('rqcInspections', (q) => q.where('user_id', user.id))
+            .orWhereHas('assignedUsers', (q) => q.where('users.id', user.id))
+        })
+        .orderBy('name', 'asc'),
+    ])
+
     const sessions = formatPaginator(paginator, request, (insp: RqcInspection) => {
       const { totalDefect, defectRate, passRate } = RqcInspectionService.computeMetrics(insp.items)
       return {
@@ -305,7 +337,8 @@ export default class RqcInputController {
 
     return inertia.render('Rqc/History', {
       sessions,
-      filters: { period, date: dateStr },
+      models: modelOptions.map((m) => ({ id: m.id, name: m.name })),
+      filters: { period, date: dateStr, q: search, model_id: modelId },
     })
   }
 

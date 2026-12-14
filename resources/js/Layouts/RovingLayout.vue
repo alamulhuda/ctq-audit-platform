@@ -1,5 +1,6 @@
 <script setup>
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { useMobileAppLock } from '@/Support/useMobileAppLock';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -55,20 +56,7 @@ function handleEscape(event) {
     }
 }
 
-const RQC_VIEWPORT_CONTENT =
-    'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
-const DEFAULT_VIEWPORT_CONTENT =
-    'width=device-width, initial-scale=1, viewport-fit=cover';
-
-function preventPinchGesture(event) {
-    event.preventDefault();
-}
-
-function preventMultiTouchZoom(event) {
-    if (event.touches && event.touches.length > 1) {
-        event.preventDefault();
-    }
-}
+useMobileAppLock({ themeColor: '#ffffff' });
 
 function isNavActive(item) {
     if (pendingPath.value) {
@@ -95,25 +83,9 @@ function clearSkeleton() {
     pendingPath.value = '';
 }
 
-function setViewportContent(content) {
-    const meta = document.querySelector('meta[name="viewport"]');
-    if (meta) {
-        meta.setAttribute('content', content);
-    }
-}
-
 onMounted(() => {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.classList.add('rqc-mobile-app');
-    document.body.classList.add('rqc-mobile-app');
-    setViewportContent(RQC_VIEWPORT_CONTENT);
-
     document.addEventListener('click', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
-    document.addEventListener('gesturestart', preventPinchGesture, { passive: false });
-    document.addEventListener('gesturechange', preventPinchGesture, { passive: false });
-    document.addEventListener('gestureend', preventPinchGesture, { passive: false });
-    document.addEventListener('touchmove', preventMultiTouchZoom, { passive: false });
 
     offStart = router.on('start', (event) => {
         const visit = event.detail?.visit;
@@ -141,16 +113,8 @@ onBeforeUnmount(() => {
     offStart?.();
     offFinish?.();
 
-    document.documentElement.classList.remove('rqc-mobile-app');
-    document.body.classList.remove('rqc-mobile-app');
-    setViewportContent(DEFAULT_VIEWPORT_CONTENT);
-
     document.removeEventListener('click', handleClickOutside);
     document.removeEventListener('keydown', handleEscape);
-    document.removeEventListener('gesturestart', preventPinchGesture);
-    document.removeEventListener('gesturechange', preventPinchGesture);
-    document.removeEventListener('gestureend', preventPinchGesture);
-    document.removeEventListener('touchmove', preventMultiTouchZoom);
 });
 </script>
 

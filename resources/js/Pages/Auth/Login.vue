@@ -1,7 +1,10 @@
 <script setup>
 import InputError from '@/Components/InputError.vue';
+import { useMobileAppLock } from '@/Support/useMobileAppLock';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+
+useMobileAppLock({ themeColor: '#0661b4' });
 
 defineProps({
     canResetPassword: {
@@ -39,12 +42,14 @@ const submit = () => {
 </script>
 
 <template>
-    <div class="auth-page min-h-screen w-full">
+    <div
+        class="auth-page min-h-[100dvh] w-full max-w-full overflow-x-clip pb-[max(2rem,env(safe-area-inset-bottom))]"
+    >
         <Head title="Masuk" />
 
         <!-- Header biru penuh mengikuti warna logo, tanpa bayangan. -->
         <section
-            class="auth-rise auth-header relative z-0 flex min-h-[40vh] w-full items-center justify-center rounded-b-[24px] bg-[#0661b4] px-5 pb-16 pt-10 sm:rounded-b-[36px] sm:px-8 sm:pb-24 sm:pt-14"
+            class="auth-rise auth-header relative z-0 flex min-h-[40vh] w-full items-center justify-center rounded-b-[24px] bg-[#0661b4] px-5 pb-16 pt-[calc(2.5rem+env(safe-area-inset-top))] sm:rounded-b-[36px] sm:px-8 sm:pb-24 sm:pt-14"
         >
             <img
                 src="/images/adidas-logo.png"
