@@ -1367,7 +1367,7 @@ onBeforeUnmount(() => {
                             <label
                                 v-for="area in areas"
                                 :key="area.id"
-                                class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition"
+                                class="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition"
                                 :class="
                                     form.area_ids.includes(Number(area.id))
                                         ? 'border-brand-500 bg-brand-50/70 text-brand-800'
@@ -1900,7 +1900,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <dl class="mt-3 grid grid-cols-2 gap-2.5">
-                        <div class="rounded-xl bg-slate-50 px-3 py-2.5">
+                        <div class="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
                             <dt
                                 class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
                             >
@@ -1923,7 +1923,7 @@ onBeforeUnmount(() => {
                                 {{ formatReviewDate(form.inspected_date) }}
                             </dd>
                         </div>
-                        <div class="rounded-xl bg-slate-50 px-3 py-2.5">
+                        <div class="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
                             <dt
                                 class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
                             >
@@ -1946,7 +1946,7 @@ onBeforeUnmount(() => {
                                 {{ sessionLabel() }}
                             </dd>
                         </div>
-                        <div class="rounded-xl bg-slate-50 px-3 py-2.5">
+                        <div class="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
                             <dt
                                 class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
                             >
@@ -1972,7 +1972,7 @@ onBeforeUnmount(() => {
                                 {{ selectedCell?.factory ?? '' }}
                             </dd>
                         </div>
-                        <div class="rounded-xl bg-slate-50 px-3 py-2.5">
+                        <div class="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
                             <dt
                                 class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
                             >

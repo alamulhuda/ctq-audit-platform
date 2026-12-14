@@ -1,6 +1,6 @@
 <script setup>
 import UserAvatar from '@/Components/UserAvatar.vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 defineProps({
@@ -11,6 +11,12 @@ const page = usePage();
 const user = computed(() => page.props.auth.user);
 const menuOpen = ref(false);
 const menuRef = ref(null);
+const navigating = ref(false);
+const pendingPath = ref('');
+
+let skeletonTimer = null;
+let offStart = null;
+let offFinish = null;
 
 const navItems = [
     {
@@ -33,7 +39,9 @@ const navItems = [
     },
 ];
 
-const isInputPage = computed(() => route().current('rqc.input.*'));
+const isFormPage = computed(
+    () => route().current('rqc.input.*') || route().current('rqc.history.edit'),
+);
 
 function handleClickOutside(event) {
     if (menuRef.value && !menuRef.value.contains(event.target)) {
@@ -47,20 +55,107 @@ function handleEscape(event) {
     }
 }
 
+const RQC_VIEWPORT_CONTENT =
+    'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+const DEFAULT_VIEWPORT_CONTENT =
+    'width=device-width, initial-scale=1, viewport-fit=cover';
+
+function preventPinchGesture(event) {
+    event.preventDefault();
+}
+
+function preventMultiTouchZoom(event) {
+    if (event.touches && event.touches.length > 1) {
+        event.preventDefault();
+    }
+}
+
+function isNavActive(item) {
+    if (pendingPath.value) {
+        if (item.route === 'rqc.index') {
+            return pendingPath.value === '/rqc';
+        }
+        if (item.route === 'rqc.history') {
+            return pendingPath.value.startsWith('/rqc/riwayat');
+        }
+        if (item.route === 'rqc.profile') {
+            return pendingPath.value === '/rqc/profil';
+        }
+    }
+
+    return route().current(item.pattern);
+}
+
+function clearSkeleton() {
+    if (skeletonTimer) {
+        clearTimeout(skeletonTimer);
+        skeletonTimer = null;
+    }
+    navigating.value = false;
+    pendingPath.value = '';
+}
+
+function setViewportContent(content) {
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta) {
+        meta.setAttribute('content', content);
+    }
+}
+
 onMounted(() => {
     document.documentElement.classList.remove('dark');
+    document.documentElement.classList.add('rqc-mobile-app');
+    document.body.classList.add('rqc-mobile-app');
+    setViewportContent(RQC_VIEWPORT_CONTENT);
+
     document.addEventListener('click', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
+    document.addEventListener('gesturestart', preventPinchGesture, { passive: false });
+    document.addEventListener('gesturechange', preventPinchGesture, { passive: false });
+    document.addEventListener('gestureend', preventPinchGesture, { passive: false });
+    document.addEventListener('touchmove', preventMultiTouchZoom, { passive: false });
+
+    offStart = router.on('start', (event) => {
+        const visit = event.detail?.visit;
+        if (!visit || visit.method !== 'get' || visit.preserveState) {
+            return;
+        }
+        const nextPath = visit.url?.pathname ?? '';
+        if (nextPath && nextPath === window.location.pathname && !visit.url?.search) {
+            return;
+        }
+        menuOpen.value = false;
+        pendingPath.value = nextPath;
+        if (skeletonTimer) {
+            clearTimeout(skeletonTimer);
+        }
+        skeletonTimer = setTimeout(() => {
+            navigating.value = true;
+        }, 70);
+    });
+    offFinish = router.on('finish', clearSkeleton);
 });
 
 onBeforeUnmount(() => {
+    clearSkeleton();
+    offStart?.();
+    offFinish?.();
+
+    document.documentElement.classList.remove('rqc-mobile-app');
+    document.body.classList.remove('rqc-mobile-app');
+    setViewportContent(DEFAULT_VIEWPORT_CONTENT);
+
     document.removeEventListener('click', handleClickOutside);
     document.removeEventListener('keydown', handleEscape);
+    document.removeEventListener('gesturestart', preventPinchGesture);
+    document.removeEventListener('gesturechange', preventPinchGesture);
+    document.removeEventListener('gestureend', preventPinchGesture);
+    document.removeEventListener('touchmove', preventMultiTouchZoom);
 });
 </script>
 
 <template>
-    <div class="flex min-h-screen flex-col bg-[#f5f7fb]">
+    <div class="flex min-h-[100dvh] w-full max-w-full flex-col overflow-x-clip bg-[#f5f7fb]">
         <header
             class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur"
         >
@@ -68,8 +163,8 @@ onBeforeUnmount(() => {
                 class="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3"
             >
                 <component
-                    :is="isInputPage ? 'div' : Link"
-                    :href="isInputPage ? undefined : route('rqc.index')"
+                    :is="isFormPage ? 'div' : Link"
+                    :href="isFormPage ? undefined : route('rqc.index')"
                     class="flex min-w-0 items-center gap-2.5"
                 >
                     <img
@@ -200,13 +295,53 @@ onBeforeUnmount(() => {
 
         <main
             class="mx-auto w-full max-w-3xl flex-1 px-4 py-5"
-            :class="isInputPage ? 'pb-0' : 'pb-32'"
+            :class="isFormPage ? 'pb-0' : 'pb-32'"
         >
-            <slot />
+            <div
+                v-if="navigating"
+                class="animate-pulse space-y-4"
+                aria-busy="true"
+                aria-label="Memuat halaman"
+            >
+                <div class="space-y-2 pt-1">
+                    <div class="h-7 w-44 rounded-xl bg-slate-200/80" />
+                    <div class="h-3.5 w-60 rounded-lg bg-slate-200/60" />
+                </div>
+
+                <div
+                    class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
+                >
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="h-4 w-32 rounded-lg bg-slate-200/80" />
+                        <div class="h-6 w-20 rounded-full bg-slate-100" />
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-2.5">
+                        <div class="h-16 rounded-2xl bg-slate-100" />
+                        <div class="h-16 rounded-2xl bg-slate-100" />
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <div
+                        v-for="n in 3"
+                        :key="n"
+                        class="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
+                    >
+                        <div class="h-11 w-11 shrink-0 rounded-2xl bg-slate-100" />
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <div class="h-4 w-3/5 rounded-lg bg-slate-200/80" />
+                            <div class="h-3 w-2/5 rounded-lg bg-slate-100" />
+                        </div>
+                        <div class="h-8 w-16 shrink-0 rounded-xl bg-slate-100" />
+                    </div>
+                </div>
+            </div>
+
+            <slot v-else />
         </main>
 
         <nav
-            v-if="!isInputPage"
+            v-if="!isFormPage"
             class="pointer-events-none fixed inset-x-0 bottom-3 z-20 pb-[env(safe-area-inset-bottom)]"
         >
             <div
@@ -218,7 +353,7 @@ onBeforeUnmount(() => {
                     :href="route(item.route)"
                     class="flex min-w-[62px] flex-col items-center rounded-full px-2.5 py-1.5 text-[10px] transition"
                     :class="
-                        route().current(item.pattern)
+                        isNavActive(item)
                             ? 'bg-blue-50 font-semibold text-blue-700'
                             : 'font-medium text-slate-500 active:bg-slate-50'
                     "

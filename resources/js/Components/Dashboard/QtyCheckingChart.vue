@@ -32,8 +32,9 @@ function barHeight(value) {
             :key="item.value"
             class="flex h-full min-h-0 flex-col rounded-md border border-slate-200 px-1.5 py-2"
         >
-            <p class="flex-none text-center text-[11px] font-black uppercase tracking-wide text-slate-700">
-                Qty Checking {{ item.label }}
+            <p class="flex-none text-center text-[11px] font-black uppercase leading-tight tracking-wide text-slate-700">
+                <span class="block">Qty Checking</span>
+                <span class="block">{{ item.label }}</span>
             </p>
             <p class="mt-0.5 flex-none text-center text-[10px] font-medium text-slate-500">
                 {{ formatPercent(item.defect_rate, 2) }} defect

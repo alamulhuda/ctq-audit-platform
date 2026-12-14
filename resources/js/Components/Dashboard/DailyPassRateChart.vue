@@ -86,14 +86,6 @@ const option = computed(() => {
             : value;
     });
     const thresholdPercent = Number((props.threshold * 100).toFixed(1));
-    const rateValue = (item) => (item && typeof item === 'object' ? item.value : item);
-    const defectMax = Math.max(
-        thresholdPercent * 1.4,
-        ...rqcRate.map(rateValue).filter((value) => value !== null),
-        ...tqcRate.map(rateValue).filter((value) => value !== null),
-        5,
-    );
-    const rightMax = Math.ceil(defectMax / 10) * 10;
 
     return {
         grid: {
@@ -167,7 +159,7 @@ const option = computed(() => {
                 nameGap: 18,
                 nameTextStyle: { color: '#475569', fontSize: 11, fontWeight: 600, align: 'right' },
                 min: 0,
-                max: rightMax,
+                max: 100,
                 axisLabel: {
                     color: '#475569',
                     fontSize: 11,

@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
     <Head :title="`Edit Sesi — ${session.model}`" />
 
     <RovingLayout subtitle="Riwayat Audit">
-        <div class="space-y-4 pb-44">
+        <div class="space-y-4 pb-32">
             <div class="flex items-center justify-between gap-3">
                 <Link
                     :href="route('rqc.history.show', session.id)"
@@ -628,7 +628,7 @@ onBeforeUnmount(() => {
                             <label
                                 v-for="area in availableAreas"
                                 :key="area.id"
-                                class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition"
+                                class="flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition"
                                 :class="
                                     form.area_ids.includes(Number(area.id))
                                         ? 'border-brand-500 bg-brand-50/70 text-brand-800'
@@ -1003,7 +1003,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-            class="fixed inset-x-0 bottom-[calc(73px+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 backdrop-blur"
+            class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
         >
             <div
                 v-if="errorList.length"

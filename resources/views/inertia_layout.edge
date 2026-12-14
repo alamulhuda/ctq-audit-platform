@@ -3,7 +3,11 @@
 
 <head>
   <meta charset="utf-8">
+  @if(page?.component?.startsWith('Rqc/'))
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  @else
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  @end
   <meta name="theme-color" content="#ffffff">
   <meta name="application-name" content="CTQ RQC">
   <meta name="mobile-web-app-capable" content="yes">

@@ -124,6 +124,10 @@ export default class AuthController {
 
   async updatePassword({ request, response, auth, session }: HttpContext) {
     const user = auth.getUserOrFail()
+    if (!user.isAdmin()) {
+      return response.forbidden('Hanya admin yang dapat mengubah kata sandi.')
+    }
+
     const payload = await request.validateUsing(updatePasswordValidator)
 
     const validCurrent = await PasswordService.verify(payload.current_password, user.password)

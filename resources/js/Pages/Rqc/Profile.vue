@@ -1,6 +1,6 @@
 <script setup>
 import RovingLayout from '@/Layouts/RovingLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const props = defineProps({
@@ -38,22 +38,6 @@ const joinedLabel = computed(() => {
         },
     );
 });
-
-const passwordForm = useForm({
-    current_password: '',
-    password: '',
-    password_confirmation: '',
-});
-
-function updatePassword() {
-    passwordForm.put(route('password.update'), {
-        preserveScroll: true,
-        onSuccess: () => passwordForm.reset(),
-        onError: () => {
-            passwordForm.reset('password', 'password_confirmation');
-        },
-    });
-}
 </script>
 
 <template>
@@ -290,129 +274,6 @@ function updatePassword() {
                     Belum ada model yang ditugaskan. Hubungi admin untuk
                     penugasan model.
                 </p>
-            </section>
-
-            <section
-                class="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/60"
-            >
-                <div class="flex items-center gap-2.5">
-                    <span
-                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500"
-                    >
-                        <svg
-                            class="h-4 w-4"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke-width="1.7"
-                            stroke="currentColor"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
-                            />
-                        </svg>
-                    </span>
-                    <div>
-                        <p class="text-sm font-bold text-slate-800">
-                            Keamanan Akun
-                        </p>
-                        <p class="text-[11px] text-slate-500">
-                            Ubah kata sandi akun roving.
-                        </p>
-                    </div>
-                </div>
-
-                <form class="mt-4 space-y-3" @submit.prevent="updatePassword">
-                    <div>
-                        <label
-                            for="current_password"
-                            class="text-[10px] font-bold uppercase tracking-wide text-slate-600"
-                        >
-                            Kata sandi saat ini
-                        </label>
-                        <input
-                            id="current_password"
-                            v-model="passwordForm.current_password"
-                            type="password"
-                            autocomplete="current-password"
-                            class="mt-1.5 h-11 w-full rounded-xl border-slate-200 text-sm text-slate-800 focus:border-blue-500 focus:ring-blue-500"
-                        />
-                        <p
-                            v-if="passwordForm.errors.current_password"
-                            class="mt-1 text-[11px] font-medium text-red-600"
-                        >
-                            {{ passwordForm.errors.current_password }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <label
-                            for="password"
-                            class="text-[10px] font-bold uppercase tracking-wide text-slate-600"
-                        >
-                            Kata sandi baru
-                        </label>
-                        <input
-                            id="password"
-                            v-model="passwordForm.password"
-                            type="password"
-                            autocomplete="new-password"
-                            class="mt-1.5 h-11 w-full rounded-xl border-slate-200 text-sm text-slate-800 focus:border-blue-500 focus:ring-blue-500"
-                        />
-                        <p
-                            v-if="passwordForm.errors.password"
-                            class="mt-1 text-[11px] font-medium text-red-600"
-                        >
-                            {{ passwordForm.errors.password }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <label
-                            for="password_confirmation"
-                            class="text-[10px] font-bold uppercase tracking-wide text-slate-600"
-                        >
-                            Ulangi kata sandi baru
-                        </label>
-                        <input
-                            id="password_confirmation"
-                            v-model="passwordForm.password_confirmation"
-                            type="password"
-                            autocomplete="new-password"
-                            class="mt-1.5 h-11 w-full rounded-xl border-slate-200 text-sm text-slate-800 focus:border-blue-500 focus:ring-blue-500"
-                        />
-                        <p
-                            v-if="passwordForm.errors.password_confirmation"
-                            class="mt-1 text-[11px] font-medium text-red-600"
-                        >
-                            {{ passwordForm.errors.password_confirmation }}
-                        </p>
-                    </div>
-
-                    <button
-                        type="submit"
-                        class="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-700 text-sm font-semibold text-white hover:bg-blue-800 active:bg-blue-800 disabled:opacity-60"
-                        :disabled="passwordForm.processing"
-                    >
-                        <span
-                            v-if="passwordForm.processing"
-                            class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-                        />
-                        {{
-                            passwordForm.processing
-                                ? 'Menyimpan…'
-                                : 'Simpan Kata Sandi'
-                        }}
-                    </button>
-
-                    <p
-                        v-if="passwordForm.recentlySuccessful"
-                        class="text-center text-[11px] font-semibold text-emerald-600"
-                    >
-                        Kata sandi berhasil diperbarui.
-                    </p>
-                </form>
             </section>
 
             <Link

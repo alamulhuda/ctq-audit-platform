@@ -27,10 +27,10 @@ const option = computed(() => {
 
     return {
         grid: {
-            left: 46,
-            right: 18,
-            top: 30,
-            bottom: rotate ? 92 : 44,
+            left: 16,
+            right: 16,
+            top: 28,
+            bottom: 12,
             outerBoundsMode: 'same',
             outerBoundsContain: 'axisLabel',
         },
@@ -59,7 +59,7 @@ const option = computed(() => {
             axisLine: { lineStyle: { color: '#dadce0' } },
             axisLabel: {
                 color: '#5f6368',
-                fontSize: 10,
+                fontSize: 12,
                 interval: 0,
                 rotate,
                 align: rotate ? 'right' : 'center',
@@ -73,7 +73,7 @@ const option = computed(() => {
             interval: 5,
             axisLabel: {
                 color: '#5f6368',
-                fontSize: 10,
+                fontSize: 12,
                 formatter: '{value}%',
             },
             splitLine: { lineStyle: { color: '#eef2f7' } },
@@ -91,7 +91,7 @@ const option = computed(() => {
                     show: true,
                     position: 'top',
                     color: '#c0392b',
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: 600,
                     formatter: (params) =>
                         params.value === null
@@ -111,7 +111,7 @@ const option = computed(() => {
                         backgroundColor: '#b2ebf2',
                         padding: [3, 6],
                         borderRadius: 2,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: 700,
                         formatter: `DEFECT LIMIT > ${thresholdPercent}%`,
                         position: 'insideStartTop',
@@ -128,7 +128,7 @@ const option = computed(() => {
     <div class="flex h-full min-h-0 w-full flex-col">
         <div
             v-if="hasData"
-            class="flex-none pt-0.5 text-center text-[13px] font-bold uppercase tracking-wide text-slate-800"
+            class="flex-none pt-0.5 text-center text-[15px] font-bold uppercase tracking-wide text-slate-800"
         >
             Defect CTQ
         </div>

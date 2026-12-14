@@ -11,7 +11,9 @@
     "test": "node ace test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "tunnel": "bash scripts/tunnel.sh",
+    "tunnel:tailscale": "bash scripts/tunnel-tailscale.sh"
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",

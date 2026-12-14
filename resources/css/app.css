@@ -148,3 +148,47 @@
         overscroll-behavior-y: contain;
     }
 }
+
+/* Mode aplikasi mobile untuk halaman RQC: kunci scroll horizontal, scrollbar, & auto-zoom iOS. */
+html.rqc-mobile-app,
+body.rqc-mobile-app {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior: none;
+    touch-action: pan-y;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html.rqc-mobile-app,
+body.rqc-mobile-app {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+html.rqc-mobile-app::-webkit-scrollbar,
+body.rqc-mobile-app::-webkit-scrollbar {
+    display: none;
+}
+
+.rqc-mobile-app button,
+.rqc-mobile-app a,
+.rqc-mobile-app label {
+    touch-action: manipulation;
+}
+
+.rqc-mobile-app .overflow-x-auto {
+    touch-action: pan-x pan-y;
+}
+
+.rqc-mobile-app input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.rqc-mobile-app textarea,
+.rqc-mobile-app select {
+    font-size: 16px;
+}
+
+/* Ganti top progress bar Inertia dengan skeleton di halaman RQC. */
+html.rqc-mobile-app #nprogress {
+    display: none !important;
+}

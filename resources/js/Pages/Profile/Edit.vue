@@ -40,6 +40,7 @@ defineProps({
                 </div>
 
                 <div
+                    v-if="$page.props.auth?.user?.role === 'admin'"
                     class="bg-white p-4 shadow sm:rounded-lg sm:p-8"
                 >
                     <UpdatePasswordForm class="max-w-xl" />
