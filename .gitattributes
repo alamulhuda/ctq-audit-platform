@@ -1,11 +1,11 @@
 * text=auto eol=lf
 
-*.blade.php diff=html
 *.css diff=css
+*.edge diff=html
 *.html diff=html
 *.md diff=markdown
-*.php diff=php
+*.ts diff=typescript
+*.vue diff=html
 
 /.github export-ignore
 CHANGELOG.md export-ignore
-.styleci.yml export-ignore

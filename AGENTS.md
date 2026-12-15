@@ -16,7 +16,6 @@ Dokumen acuan ada di `docs/`:
 
 - `docs/prd/` — PRD (sumber kebutuhan)
 - `docs/database/` — skema database (HTML)
-- `docs/plans/` — dokumen desain & rencana migrasi
 
 ## Stack
 

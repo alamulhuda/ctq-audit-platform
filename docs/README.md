@@ -6,8 +6,6 @@ Referensi proyek. Dokumen di folder ini adalah acuan; kode mengikuti dokumen ini
 
 - [PRD](<prd/PRD Dashboard CTQ audit (RQC dan TQC).md>) — kebutuhan produk, aturan hitung, menu, rilis.
 - [Skema database](<database/Skema database CTQ audit.html>) — skema tabel awal + view gabungan. Buka di browser.
-- [Desain CTQ Document](plans/2026-12-07-ctq-document-design.md) — arsitektur modul CTQ Document, role `document`, dan QR Barcode.
-- [Rencana Migrasi AdonisJS + PostgreSQL](plans/2026-12-09-adonis-postgres-migration.md) — rincian tahapan migrasi dan paritas fitur.
 
 ## Stack Saat Ini
 

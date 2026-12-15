@@ -59,4 +59,4 @@ npm run tunnel:tailscale # Expose local demo via Tailscale Funnel
 
 ## Documentation
 
-See the [docs/](docs/README.md) folder for the PRD, database schema, and design plans, as well as [AGENTS.md](AGENTS.md) for code conventions and domain rules.
+See the [docs/](docs/README.md) folder for the PRD and database schema, as well as [AGENTS.md](AGENTS.md) for code conventions and domain rules.
