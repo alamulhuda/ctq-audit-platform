@@ -136,9 +136,11 @@ test.group('Fase 5 CTQ Documents & QR Endpoints (Auth Required)', (group) => {
     assert.equal(labelZipRes.status, 200)
     assert.include(labelZipRes.headers.get('content-type') ?? '', 'application/zip')
 
-    // Token tidak valid -> 404
+    // Token tidak valid -> 404 dengan halaman Inertia Errors/NotFound
     const missingRes = await fetchHtml(jar, '/d/m/invalid-token-does-not-exist')
+    const missingHtml = await missingRes.text()
     assert.equal(missingRes.status, 404)
+    assert.include(missingHtml, 'Errors/NotFound')
   })
 
   test('QR endpoints block roving users and auditors restricted to other models', async ({

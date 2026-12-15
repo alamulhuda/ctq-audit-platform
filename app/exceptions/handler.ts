@@ -1,6 +1,7 @@
 import app from '@adonisjs/core/services/app'
 import { HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
+import { renderNotFound } from '#services/forbidden_response'
 
 export default class HttpExceptionHandler extends ExceptionHandler {
   /**
@@ -21,7 +22,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * to return the HTML contents to send as a response.
    */
   protected statusPages: Record<StatusPageRange, StatusPageRenderer> = {
-    '404': (error, { inertia }) => inertia.render('errors/not_found', { error }),
+    '404': (_error, ctx) => renderNotFound(ctx),
     '500..599': (error, { inertia }) => inertia.render('errors/server_error', { error }),
   }
 
@@ -30,6 +31,10 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * response to the client
    */
   async handle(error: unknown, ctx: HttpContext) {
+    const err = error as { status?: number; code?: string } | null
+    if (err?.status === 404 || err?.code === 'E_ROW_NOT_FOUND') {
+      return renderNotFound(ctx)
+    }
     return super.handle(error, ctx)
   }
 

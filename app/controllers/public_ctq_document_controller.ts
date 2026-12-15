@@ -5,7 +5,7 @@ import type { Archiver } from 'archiver'
 import CtqDocument from '#models/ctq_document'
 import CtqDocumentAttachment from '#models/ctq_document_attachment'
 import StorageService from '#services/storage_service'
-import { renderForbidden } from '#services/forbidden_response'
+import { renderForbidden, renderNotFound } from '#services/forbidden_response'
 import { absoluteUrl } from '#services/url_helper'
 
 async function buildZipBuffer(populate: (archive: Archiver) => void): Promise<Buffer> {
@@ -61,7 +61,11 @@ export default class PublicCtqDocumentController {
     const attachment = await CtqDocumentAttachment.query()
       .where('public_token', params.token)
       .preload('point', (p) => p.preload('ctqDocument', (d) => d.select('id', 'model_id')))
-      .firstOrFail()
+      .first()
+
+    if (!attachment) {
+      return renderNotFound(ctx, 'File dokumen tidak ditemukan atau QR Code sudah tidak berlaku.')
+    }
 
     const doc = attachment.point?.ctqDocument
     if (doc && !(await user.canViewModel(Number(doc.modelId)))) {
@@ -70,7 +74,7 @@ export default class PublicCtqDocumentController {
 
     const resolved = StorageService.resolveSafePath(attachment.filePath)
     if (!resolved || !(await StorageService.exists(attachment.filePath))) {
-      return response.notFound('File dokumen tidak ditemukan di penyimpanan.')
+      return renderNotFound(ctx, 'File dokumen tidak ditemukan di penyimpanan.')
     }
 
     const downloadName = attachment.originalName || path.basename(attachment.filePath)
@@ -89,7 +93,14 @@ export default class PublicCtqDocumentController {
           .orderBy('point_number', 'asc')
           .preload('attachments', (a) => a.orderBy('sort_order', 'asc').orderBy('id', 'asc'))
       )
-      .firstOrFail()
+      .first()
+
+    if (!doc) {
+      return renderNotFound(
+        ctx,
+        'Dokumen CTQ tidak ditemukan. QR Code mungkin sudah diperbarui atau dokumen telah dihapus.'
+      )
+    }
 
     if (!(await user.canViewModel(Number(doc.modelId)))) {
       return renderForbidden(ctx, 'Akun ini tidak memiliki akses ke dokumen model tersebut.')
@@ -144,7 +155,14 @@ export default class PublicCtqDocumentController {
           .orderBy('point_number', 'asc')
           .preload('attachments', (a) => a.orderBy('sort_order', 'asc').orderBy('id', 'asc'))
       )
-      .firstOrFail()
+      .first()
+
+    if (!doc) {
+      return renderNotFound(
+        ctx,
+        'Dokumen CTQ tidak ditemukan. QR Code mungkin sudah diperbarui atau dokumen telah dihapus.'
+      )
+    }
 
     if (!(await user.canViewModel(Number(doc.modelId)))) {
       return renderForbidden(ctx, 'Akun ini tidak memiliki akses ke dokumen model tersebut.')
@@ -187,11 +205,14 @@ export default class PublicCtqDocumentController {
   }
 
   async showLabelBundle(ctx: HttpContext) {
-    const { params, auth, request, response, inertia } = ctx
+    const { params, auth, request, inertia } = ctx
     const user = auth.getUserOrFail()
     const resolved = await this.resolveLabelGroup(params.token)
     if (!resolved) {
-      return response.notFound('Dokumen tidak ditemukan.')
+      return renderNotFound(
+        ctx,
+        'Dokumen label tidak ditemukan. QR Code mungkin sudah diperbarui atau file telah dihapus.'
+      )
     }
 
     const { doc, point, label, attachments } = resolved
@@ -241,7 +262,10 @@ export default class PublicCtqDocumentController {
     const user = auth.getUserOrFail()
     const resolved = await this.resolveLabelGroup(params.token)
     if (!resolved) {
-      return response.notFound('Dokumen tidak ditemukan.')
+      return renderNotFound(
+        ctx,
+        'Dokumen label tidak ditemukan. QR Code mungkin sudah diperbarui atau file telah dihapus.'
+      )
     }
 
     const { doc, label, attachments } = resolved
