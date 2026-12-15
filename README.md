@@ -1,59 +1,62 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# CTQ Audit Platform
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web **CTQ Audit** (RQC, TQC, dan CTQ Document) untuk lini produksi sepatu — dibangun sebagai monorepo **AdonisJS v6 (TypeScript) + PostgreSQL + Inertia 2 + Vue 3**.
 
-## About Laravel
+## Modul Utama
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Dashboard Auditor (`/`, `/dashboard/*`)** — Dashboard RQC Inline, TQC EOL, Master 50:50, Gabungan, Defect CTQ (USP), dan halaman Immediate Action (read-only untuk `auditor`, akses penuh untuk `admin`).
+- **Input RQC Mobile-First (`/rqc/*`)** — Pemilih model, wizard input RQC multi-area, upload foto defect/action plan terkompresi, dan riwayat inspeksi untuk `roving` (mendukung PWA).
+- **Portal CTQ Document (`/ctq-documents/*`, `/d/*`)** — Daftar dokumen audit per model, assessment point, bukti foto/lampiran, dan QR Barcode (wajib login dengan redirect otomatis ke URL hasil scan serta pembatasan akses per model).
+- **Panel Admin (`/admin/*`)** — Manajemen master setup CTQ, artikel, PO, kalender produksi TQC, impor/ekspor XLSX & CSV (RQC & TQC), manajemen CTQ Document, pengguna & peran, pengaturan dashboard, serta notifikasi in-app (`shadcn-vue`).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Stack Teknologi
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Backend:** Node.js 22+, TypeScript 5.8, AdonisJS v6 (`@adonisjs/core`, `@adonisjs/lucid`, `@adonisjs/auth`, `@adonisjs/session`, `@adonisjs/shield`, `@vinejs/vine`)
+- **Database:** PostgreSQL (`pg`)
+- **Frontend:** Inertia 2 (`@inertiajs/vue3`) + Vue 3 (`<script setup>`) + Vite 6 + Tailwind CSS v3 + `shadcn-vue` (`reka-ui`, `lucide-vue-next`, `@unovis/vue`)
+- **Visualisasi & File:** ECharts (`vue-echarts`), ExcelJS, `csv-parse`, `qrcode`, `archiver`
+- **Testing & Quality:** Japa (`@japa/runner`), ESLint, Prettier, TypeScript (`tsc --noEmit`)
 
-## Learning Laravel
+## Memulai (Development)
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+```bash
+# 1. Install dependencies
+npm install
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+# 2. Salin konfigurasi environment dan sesuaikan kredensial PostgreSQL
+cp .env.example .env
 
-## Laravel Sponsors
+# 3. Jalankan migrasi database
+node ace migration:run
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+# 4. (Opsional) Seed data demo / akun admin awal
+node ace db:seed
 
-### Premium Partners
+# 5. Jalankan server pengembangan (AdonisJS + Vite HMR)
+npm run dev
+```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Perintah Penting
 
-## Contributing
+```bash
+npm run dev              # Server pengembangan + Vite HMR
+npm run build            # Build produksi (backend + aset Vite)
+npm run start            # Jalankan hasil build produksi
+npm run test             # Jalankan seluruh test suite (Japa)
+npm run typecheck        # Cek tipe TypeScript (tsc --noEmit)
+npm run lint             # Cek ESLint
+npm run format           # Format kode dengan Prettier
+npm run tunnel           # Demo tunnel via Cloudflare
+npm run tunnel:tailscale # Demo tunnel via Tailscale Funnel
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Peran Pengguna (RBAC)
 
-## Code of Conduct
+- **`admin`**: akses penuh ke panel `/admin`, dashboard auditor, portal CTQ Document, dan input RQC atas nama roving.
+- **`document`**: mengelola CTQ Document di `/admin/ctq-documents` dan mengakses portal `/ctq-documents`.
+- **`auditor`**: read-only pada dashboard dan/atau CTQ Document sesuai flag akses (`can_access_dashboard`, `can_access_documents`) dan pembatasan model (`model_user`).
+- **`roving`**: khusus input & riwayat RQC di `/rqc` sesuai penugasan model (`model_user`).
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Dokumentasi
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Lihat folder [docs/](docs/README.md) untuk PRD, skema database, rencana desain, dan catatan keputusan arsitektur (`docs/decisions/`), serta [AGENTS.md](AGENTS.md) untuk panduan konvensi kode dan aturan domain.
