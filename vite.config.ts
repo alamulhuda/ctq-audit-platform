@@ -40,6 +40,10 @@ export default defineConfig({
     ],
   },
 
+  server: {
+    host: true,
+  },
+
   resolve: {
     alias: {
       '@': `${getDirname(import.meta.url)}/resources/js`,

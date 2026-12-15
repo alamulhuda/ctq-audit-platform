@@ -278,7 +278,7 @@ router
   .prefix('/rqc')
   .use([middleware.auth(), middleware.roving()])
 
-// Endpoint publik QR Barcode (tanpa login, dilindungi token 40 karakter)
+// Endpoint QR Barcode CTQ Document (wajib login + izin akses dokumen)
 router
   .group(() => {
     router.get('/f/:token', [PublicCtqDocumentController, 'downloadFile'])
@@ -288,15 +288,28 @@ router
     router.get('/m/:token/zip', [PublicCtqDocumentController, 'downloadBundleZip'])
   })
   .prefix('/d')
+  .use([middleware.auth(), middleware.documentViewer()])
 
 // Safe local storage serving (/storage/*) — kompatibel dengan URL foto Laravel
-router.get('/storage/*', async ({ params, response }) => {
+router.get('/storage/*', async ({ params, auth, response }) => {
   const wildcard = Array.isArray(params['*']) ? params['*'].join('/') : String(params['*'] ?? '')
+  const isCtqDocFile = wildcard.startsWith('ctq-documents/')
+  if (isCtqDocFile) {
+    const isAuthenticated = await auth.check()
+    if (!isAuthenticated || !auth.user?.hasDocumentAccess()) {
+      return response.unauthorized('Silakan login untuk mengakses file dokumen CTQ.')
+    }
+  }
   const resolved = StorageService.resolveSafePath(wildcard)
   if (!resolved || !(await StorageService.exists(wildcard))) {
     return response.notFound('File tidak ditemukan.')
   }
-  response.header('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400')
+  response.header(
+    'Cache-Control',
+    isCtqDocFile
+      ? 'private, max-age=3600'
+      : 'public, max-age=604800, stale-while-revalidate=86400'
+  )
   return response.download(resolved)
 })
 

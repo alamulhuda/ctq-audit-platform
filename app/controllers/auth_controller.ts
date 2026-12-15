@@ -69,7 +69,7 @@ export default class AuthController {
     })
   }
 
-  async login({ request, response, auth, session }: HttpContext) {
+  async login({ request, response, auth, session, inertia }: HttpContext) {
     let payload: { email: string; password: string; remember?: boolean }
     try {
       payload = await request.validateUsing(loginValidator, {
@@ -113,6 +113,21 @@ export default class AuthController {
 
     clearRateLimit(throttleKey)
     await auth.use('web').login(user)
+
+    const intended = session.pull('intended_url')
+    if (
+      typeof intended === 'string' &&
+      intended.startsWith('/') &&
+      !intended.startsWith('//') &&
+      intended !== '/login' &&
+      intended !== '/logout'
+    ) {
+      const isDownloadUrl = intended.startsWith('/d/f/') || intended.endsWith('/zip')
+      if (isDownloadUrl && request.header('x-inertia')) {
+        return inertia.location(intended)
+      }
+      return response.redirect(intended)
+    }
 
     return response.redirect(user.homePath())
   }

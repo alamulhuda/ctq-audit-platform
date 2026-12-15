@@ -112,7 +112,7 @@ async function copyLink() {
                     </div>
 
                     <p class="mt-4 text-xs text-slate-500">
-                        Scan QR Code ini menggunakan kamera HP untuk membuka/mengunduh dokumen secara langsung tanpa login.
+                        Scan QR Code ini menggunakan kamera HP untuk membuka/mengunduh dokumen (wajib login terlebih dahulu).
                     </p>
 
                     <div class="mt-4 flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left">

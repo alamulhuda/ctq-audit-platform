@@ -54,7 +54,7 @@ watch(
 
 function openQr(doc) {
     qrModal.title = `QR Dokumen — ${doc.model_name}`;
-    qrModal.subtitle = 'Scan untuk lihat seluruh poin assessment & unduh semua file tanpa login';
+    qrModal.subtitle = 'Scan untuk lihat seluruh poin assessment & unduh semua file (wajib login)';
     qrModal.url = doc.public_url || '';
     qrModal.directDownloadUrl = doc.zip_url || '';
     qrModal.open = true;
@@ -225,7 +225,7 @@ function statusBadgeClass(status) {
                                 v-if="doc.public_url"
                                 type="button"
                                 class="flex size-16 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs transition hover:scale-105 hover:border-[#164b77]/50 hover:shadow-sm"
-                                title="Scan QR atau klik untuk perbesar (akses publik tanpa login)"
+                                title="Scan QR atau klik untuk perbesar (wajib login)"
                                 @click.prevent.stop="openQr(doc)"
                             >
                                 <img

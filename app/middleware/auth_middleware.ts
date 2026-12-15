@@ -19,6 +19,19 @@ export default class AuthMiddleware {
       guards?: (keyof Authenticators)[]
     } = {}
   ) {
+    const isAuthenticated = await ctx.auth.check()
+    if (!isAuthenticated && ctx.request.method() === 'GET') {
+      const intended = ctx.request.url(true)
+      if (
+        intended.startsWith('/') &&
+        !intended.startsWith('//') &&
+        intended !== '/login' &&
+        intended !== '/logout'
+      ) {
+        ctx.session.put('intended_url', intended)
+      }
+    }
+
     await ctx.auth.authenticateUsing(options.guards, { loginRoute: this.redirectTo })
     return next()
   }

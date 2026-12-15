@@ -54,10 +54,17 @@ function uniqueEntryName(
 }
 
 export default class PublicCtqDocumentController {
-  async downloadFile({ params, response }: HttpContext) {
+  async downloadFile({ params, auth, response }: HttpContext) {
+    const user = auth.getUserOrFail()
     const attachment = await CtqDocumentAttachment.query()
       .where('public_token', params.token)
+      .preload('point', (p) => p.preload('ctqDocument', (d) => d.select('id', 'model_id')))
       .firstOrFail()
+
+    const doc = attachment.point?.ctqDocument
+    if (doc && !(await user.canViewModel(Number(doc.modelId)))) {
+      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+    }
 
     const resolved = StorageService.resolveSafePath(attachment.filePath)
     if (!resolved || !(await StorageService.exists(attachment.filePath))) {
@@ -68,7 +75,8 @@ export default class PublicCtqDocumentController {
     return response.attachment(resolved, downloadName)
   }
 
-  async showBundle({ params, request, inertia }: HttpContext) {
+  async showBundle({ params, auth, request, response, inertia }: HttpContext) {
+    const user = auth.getUserOrFail()
     const doc = await CtqDocument.query()
       .where('public_token', params.token)
       .preload('model', (m) => m.select('id', 'name'))
@@ -79,6 +87,10 @@ export default class PublicCtqDocumentController {
           .preload('attachments', (a) => a.orderBy('sort_order', 'asc').orderBy('id', 'asc'))
       )
       .firstOrFail()
+
+    if (!(await user.canViewModel(Number(doc.modelId)))) {
+      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+    }
 
     const totalFiles = doc.points.reduce((sum, p) => sum + p.attachments.length, 0)
     const articles = Array.isArray(doc.articles) ? doc.articles : []
@@ -117,7 +129,8 @@ export default class PublicCtqDocumentController {
     })
   }
 
-  async downloadBundleZip({ params, response }: HttpContext) {
+  async downloadBundleZip({ params, auth, response }: HttpContext) {
+    const user = auth.getUserOrFail()
     const doc = await CtqDocument.query()
       .where('public_token', params.token)
       .preload('model', (m) => m.select('id', 'name'))
@@ -128,6 +141,10 @@ export default class PublicCtqDocumentController {
           .preload('attachments', (a) => a.orderBy('sort_order', 'asc').orderBy('id', 'asc'))
       )
       .firstOrFail()
+
+    if (!(await user.canViewModel(Number(doc.modelId)))) {
+      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+    }
 
     const modelSlug = slugify(doc.model?.name ?? 'ctq-document') || 'ctq-document'
     const zipFileName = `CTQ-Document-${modelSlug}.zip`
@@ -165,13 +182,17 @@ export default class PublicCtqDocumentController {
     return response.send(zipBuffer)
   }
 
-  async showLabelBundle({ params, request, response, inertia }: HttpContext) {
+  async showLabelBundle({ params, auth, request, response, inertia }: HttpContext) {
+    const user = auth.getUserOrFail()
     const resolved = await this.resolveLabelGroup(params.token)
     if (!resolved) {
       return response.notFound('Dokumen tidak ditemukan.')
     }
 
     const { doc, point, label, attachments } = resolved
+    if (!(await user.canViewModel(Number(doc.modelId)))) {
+      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+    }
     const articles = Array.isArray(doc.articles) ? doc.articles : []
 
     return inertia.render('CtqDocuments/PublicBundle', {
@@ -210,13 +231,17 @@ export default class PublicCtqDocumentController {
     })
   }
 
-  async downloadLabelZip({ params, response }: HttpContext) {
+  async downloadLabelZip({ params, auth, response }: HttpContext) {
+    const user = auth.getUserOrFail()
     const resolved = await this.resolveLabelGroup(params.token)
     if (!resolved) {
       return response.notFound('Dokumen tidak ditemukan.')
     }
 
     const { doc, label, attachments } = resolved
+    if (!(await user.canViewModel(Number(doc.modelId)))) {
+      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+    }
     const modelSlug = slugify(doc.model?.name ?? 'ctq') || 'ctq'
     const labelSlug = slugify(label) || 'dokumen'
     const zipFileName = `CTQ-${modelSlug}-${labelSlug}.zip`
