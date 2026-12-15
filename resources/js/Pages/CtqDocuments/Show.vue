@@ -701,7 +701,7 @@ const lightbox = ref(null);
                                                 v-if="group.document_code"
                                                 class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
                                             >
-                                                ID: {{ group.document_code }}
+                                                {{ group.document_code }}
                                             </span>
                                             <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
                                                 {{ groupTotalCount(group) }} File
@@ -912,7 +912,7 @@ const lightbox = ref(null);
                                             v-if="group.document_code"
                                             class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
                                         >
-                                            ID: {{ group.document_code }}
+                                            {{ group.document_code }}
                                         </span>
                                         <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
                                             {{ groupTotalCount(group) }} File

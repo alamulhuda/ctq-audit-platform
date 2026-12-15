@@ -110,13 +110,13 @@ onBeforeUnmount(() => {
                         <span class="shrink-0">CTQ DOCUMENT</span>
                     </div>
 
-                    <div class="mt-1.5 flex flex-wrap items-center gap-2.5">
-                        <h1 class="text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
+                    <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                        <h1 class="break-words text-lg font-extrabold uppercase leading-tight tracking-tight sm:text-2xl">
                             {{ document.model_name }}
                         </h1>
                         <span
                             v-if="document.overall_status"
-                            class="rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide ring-1"
+                            class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide ring-1"
                             :class="statusBadgeClass(document.overall_status)"
                         >
                             {{ document.overall_status }}
@@ -174,7 +174,7 @@ onBeforeUnmount(() => {
                     v-for="point in document.points"
                     :key="point.id"
                     type="button"
-                    class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
+                    class="max-w-[240px] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:max-w-none"
                     :class="
                         activePointId === point.id
                             ? 'bg-[#0d1f33] text-white shadow-xs'
@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
                         <div class="text-[10px] font-bold uppercase tracking-wider text-sky-200">
                             POINT {{ String(point.point_number).padStart(2, '0') }} &middot; ASSESSMENT POINT
                         </div>
-                        <h2 class="mt-0.5 text-base font-bold leading-snug sm:text-lg">
+                        <h2 class="mt-0.5 break-words text-[15px] font-bold leading-snug sm:text-lg">
                             {{ point.title }}
                         </h2>
                     </div>
@@ -258,32 +258,26 @@ onBeforeUnmount(() => {
                             class="overflow-hidden rounded-xl border border-slate-200 bg-white"
                         >
                             <!-- Header Grup Label -->
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="rounded-md bg-[#0ea5e9]/10 px-2.5 py-0.5 text-xs font-bold text-[#0369a1]">
-                                            {{ group.label }}
-                                        </span>
-                                        <span
-                                            v-if="group.document_code"
-                                            class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
-                                        >
-                                            ID: {{ group.document_code }}
-                                        </span>
-                                        <span class="text-[11px] font-medium text-slate-500 tabular-nums">
+                            <div class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/80 px-3.5 py-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div class="min-w-0 flex-1 space-y-1.5">
+                                    <h3 class="break-words text-sm font-bold leading-snug text-slate-900">
+                                        {{ group.label }}
+                                    </h3>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="inline-flex shrink-0 items-center rounded-md bg-slate-200/70 px-2 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
                                             {{ groupTotalCount(group) }} File
                                         </span>
                                     </div>
-                                    <p v-if="group.description" class="mt-1 text-xs text-slate-500">
+                                    <p v-if="group.description" class="break-words text-xs leading-relaxed text-slate-500">
                                         {{ group.description }}
                                     </p>
                                 </div>
 
                                 <a
                                     :href="groupDownloadUrl(group)"
-                                    class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0d1f33] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#193d60]"
+                                    class="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0d1f33] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#193d60] sm:w-auto sm:py-1.5"
                                 >
-                                    <Download class="size-3.5" />
+                                    <Download class="size-3.5 shrink-0" />
                                     <span>{{ groupTotalCount(group) > 1 ? 'Unduh ZIP' : 'Unduh' }}</span>
                                 </a>
                             </div>
@@ -309,15 +303,17 @@ onBeforeUnmount(() => {
                                             <img
                                                 :src="img.preview_url"
                                                 :alt="img.original_name"
+                                                loading="lazy"
+                                                decoding="async"
                                                 class="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
                                             />
                                         </button>
-                                        <div class="flex items-center justify-between gap-2 border-t border-slate-100 px-3 py-2">
-                                            <div class="min-w-0">
-                                                <div class="truncate text-xs font-medium text-slate-700">
+                                        <div class="flex items-center justify-between gap-2.5 border-t border-slate-100 px-3 py-2">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="line-clamp-2 break-words text-xs font-medium leading-snug text-slate-700">
                                                     {{ img.original_name }}
                                                 </div>
-                                                <div class="text-[10px] text-slate-400">
+                                                <div class="mt-0.5 text-[10px] text-slate-400">
                                                     {{ img.extension }} &middot; {{ img.human_size }}
                                                 </div>
                                             </div>
@@ -342,7 +338,7 @@ onBeforeUnmount(() => {
                                         :key="docFile.id"
                                         class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5"
                                     >
-                                        <div class="flex min-w-0 items-center gap-2.5">
+                                        <div class="flex min-w-0 flex-1 items-center gap-2.5">
                                             <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white shadow-2xs ring-1 ring-slate-200/80">
                                                 <FileSpreadsheet
                                                     v-if="['XLSX', 'XLS', 'CSV'].includes(docFile.extension)"
@@ -350,11 +346,11 @@ onBeforeUnmount(() => {
                                                 />
                                                 <FileText v-else class="size-4 text-rose-500" />
                                             </div>
-                                            <div class="min-w-0">
-                                                <div class="truncate font-mono text-xs font-semibold text-slate-900">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="line-clamp-2 break-words font-mono text-xs font-semibold leading-snug text-slate-900">
                                                     {{ docFile.original_name }}
                                                 </div>
-                                                <div class="text-[11px] text-slate-500">
+                                                <div class="mt-0.5 text-[11px] text-slate-500">
                                                     {{ docFile.extension }} &middot; {{ docFile.human_size }}
                                                 </div>
                                             </div>

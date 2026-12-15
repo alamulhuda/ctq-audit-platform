@@ -34,7 +34,7 @@ export const http = defineConfig({
     path: '/',
     maxAge: '2h',
     httpOnly: true,
-    secure: app.inProduction,
+    secure: env.get('SESSION_SECURE_COOKIE') ?? app.inProduction,
     sameSite: 'lax',
   },
 })

@@ -74,9 +74,11 @@ test.group('Fase 9 Auth, Role Access, Profile & Notifications', (group) => {
     assert.equal((await sendReq(inactiveRes.jar, 'GET', '/dashboard')).status, 401)
   })
 
-  test('profile & password update work for authenticated user', async ({ assert }) => {
+  test('profile update works for authenticated user and password update is admin-only', async ({
+    assert,
+  }) => {
     const hash = await PasswordService.hash('secret1234')
-    const user = await User.create({
+    const auditor = await User.create({
       nik: 'PROF-91',
       name: 'Profil Awal',
       email: 'prof91@example.com',
@@ -87,27 +89,47 @@ test.group('Fase 9 Auth, Role Access, Profile & Notifications', (group) => {
       canAccessDocuments: true,
     })
 
-    const { jar } = await loginWith('PROF-91', 'secret1234')
-    const editRes = await sendReq(jar, 'GET', '/profile')
+    const { jar: auditorJar } = await loginWith('PROF-91', 'secret1234')
+    const editRes = await sendReq(auditorJar, 'GET', '/profile')
     assert.equal(editRes.status, 200)
 
-    const patchRes = await sendReq(jar, 'PATCH', '/profile', {
+    const patchRes = await sendReq(auditorJar, 'PATCH', '/profile', {
       name: 'Profil Diubah',
       email: 'prof91new@example.com',
     })
     assert.equal(patchRes.status, 302)
-    await user.refresh()
-    assert.equal(user.name, 'Profil Diubah')
-    assert.equal(user.email, 'prof91new@example.com')
+    await auditor.refresh()
+    assert.equal(auditor.name, 'Profil Diubah')
+    assert.equal(auditor.email, 'prof91new@example.com')
 
-    const passRes = await sendReq(jar, 'PUT', '/password', {
+    // Non-admin ditolak (403) saat mencoba mengubah kata sandi
+    const auditorPassRes = await sendReq(auditorJar, 'PUT', '/password', {
       current_password: 'secret1234',
       password: 'newpassword123',
       password_confirmation: 'newpassword123',
     })
-    assert.equal(passRes.status, 302)
-    await user.refresh()
-    assert.isTrue(await PasswordService.verify('newpassword123', user.password))
+    assert.equal(auditorPassRes.status, 403)
+    await auditor.refresh()
+    assert.isTrue(await PasswordService.verify('secret1234', auditor.password))
+
+    // Admin diizinkan mengubah kata sandi (302)
+    const admin = await User.create({
+      nik: 'PROF-ADM-91',
+      name: 'Admin Profil',
+      email: 'prof-adm91@example.com',
+      password: hash,
+      role: 'admin',
+      isActive: true,
+    })
+    const { jar: adminJar } = await loginWith('PROF-ADM-91', 'secret1234')
+    const adminPassRes = await sendReq(adminJar, 'PUT', '/password', {
+      current_password: 'secret1234',
+      password: 'newpassword123',
+      password_confirmation: 'newpassword123',
+    })
+    assert.equal(adminPassRes.status, 302)
+    await admin.refresh()
+    assert.isTrue(await PasswordService.verify('newpassword123', admin.password))
   })
 
   test('strict role-based access across admin, auditor, roving, and document roles', async ({

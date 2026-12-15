@@ -537,4 +537,224 @@ test.group('Fase 8 Dashboards PostgreSQL Aggregations & Routes', (group) => {
     assert.equal(rovDash.status, 302)
     assert.include(rovDash.headers.get('location') ?? '', '/rqc')
   })
+
+  test('Admin Dashboard todayRovings lists active roving users, sessions, defect rate, status, and respects filters', async ({
+    assert,
+  }) => {
+    const hash = await PasswordService.hash('secret1234')
+    const today = DateTime.now().startOf('day')
+    const yesterday = today.minus({ days: 1 })
+
+    await User.create({
+      nik: 'ADM-ROV-STAT',
+      name: 'Admin Monitor',
+      email: 'adm-rov-stat@example.com',
+      password: hash,
+      role: 'admin',
+      isActive: true,
+    })
+    await User.create({
+      nik: 'AUD-ROV-STAT',
+      name: 'Auditor Monitor',
+      email: 'aud-rov-stat@example.com',
+      password: hash,
+      role: 'auditor',
+      isActive: true,
+    })
+    await User.create({
+      nik: 'ROV-INACTIVE',
+      name: 'Roving Nonaktif',
+      email: 'rov-inactive@example.com',
+      password: hash,
+      role: 'roving',
+      isActive: false,
+    })
+
+    const rovZero = await User.create({
+      nik: 'ROV-001',
+      name: 'Roving Alpha',
+      email: 'rov-alpha@example.com',
+      password: hash,
+      role: 'roving',
+      isActive: true,
+    })
+    const rovPartial = await User.create({
+      nik: 'ROV-002',
+      name: 'Roving Beta',
+      email: 'rov-beta@example.com',
+      password: hash,
+      role: 'roving',
+      isActive: true,
+    })
+    const rovFull = await User.create({
+      nik: 'ROV-003',
+      name: 'Roving Charlie',
+      email: 'rov-charlie@example.com',
+      password: hash,
+      role: 'roving',
+      isActive: true,
+    })
+
+    const model1 = await Model.create({ name: 'MODEL-ROV-1', isActive: true })
+    const model2 = await Model.create({ name: 'MODEL-ROV-2', isActive: true })
+    const area = await Area.create({ name: 'Sewing Rov' })
+    const ctqType = await CtqType.create({ name: 'CTQ Rov' })
+    const cell1 = await Cell.create({ name: 'F1-01', factory: 'Factory 1' })
+    const cell2 = await Cell.create({ name: 'F1-02', factory: 'Factory 1' })
+    const po = await PurchaseOrder.create({ poNumber: 'PO-ROV-1', modelId: model1.id })
+    const proc = await ModelProcess.create({
+      modelId: model1.id,
+      areaId: area.id,
+      ctqTypeId: ctqType.id,
+      name: 'Stitching Rov',
+      qtyCheckDefault: 20,
+      sortOrder: 1,
+      isActive: true,
+    })
+
+    // Roving Beta: 1 session today (20 check, 2 defect => 10%, Sebagian)
+    const inspBeta = await RqcInspection.create({
+      userId: rovPartial.id,
+      inspectedDate: today,
+      checkingTime: 'Pagi',
+      cellId: cell1.id,
+      modelId: model1.id,
+      purchaseOrderId: po.id,
+    })
+    await RqcItem.create({
+      rqcInspectionId: inspBeta.id,
+      modelProcessId: proc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 20,
+      qtyDefect: 2,
+    })
+
+    // Roving Charlie: 2 sessions today (40 check, 10 defect => 25% > 20%, Lengkap) + 1 yesterday (ignored)
+    const inspCharlie1 = await RqcInspection.create({
+      userId: rovFull.id,
+      inspectedDate: today,
+      checkingTime: 'Pagi',
+      cellId: cell1.id,
+      modelId: model1.id,
+      purchaseOrderId: po.id,
+    })
+    await RqcItem.create({
+      rqcInspectionId: inspCharlie1.id,
+      modelProcessId: proc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 20,
+      qtyDefect: 4,
+    })
+
+    const inspCharlie2 = await RqcInspection.create({
+      userId: rovFull.id,
+      inspectedDate: today,
+      checkingTime: 'Sore',
+      cellId: cell1.id,
+      modelId: model1.id,
+      purchaseOrderId: po.id,
+    })
+    await RqcItem.create({
+      rqcInspectionId: inspCharlie2.id,
+      modelProcessId: proc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 20,
+      qtyDefect: 6,
+    })
+
+    const inspCharlieYesterday = await RqcInspection.create({
+      userId: rovFull.id,
+      inspectedDate: yesterday,
+      checkingTime: 'Pagi',
+      cellId: cell1.id,
+      modelId: model1.id,
+      purchaseOrderId: po.id,
+    })
+    await RqcItem.create({
+      rqcInspectionId: inspCharlieYesterday.id,
+      modelProcessId: proc.id,
+      ctqTypeId: ctqType.id,
+      qtyCheck: 20,
+      qtyDefect: 10,
+    })
+
+    const adminJar = await loginAs('ADM-ROV-STAT', 'secret1234')
+
+    const parseInertiaPage = async (urlPath: string) => {
+      const res = await fetch(`${baseUrl}${urlPath}`, {
+        headers: { cookie: adminJar.header() },
+        redirect: 'manual',
+      })
+      assert.equal(res.status, 200)
+      const html = await res.text()
+      const match = html.match(/data-page="([^"]+)"/)
+      assert.isNotNull(match, 'Expected Inertia data-page attribute')
+      const decoded = match![1]
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+      return JSON.parse(decoded)
+    }
+
+    // 1. Unfiltered /admin
+    const page = await parseInertiaPage('/admin')
+    assert.equal(page.component, 'Admin/Dashboard')
+    const tr = page.props.todayRovings
+    assert.equal(tr.without_input, 1)
+    assert.lengthOf(tr.rows, 3)
+
+    // Ordered by sessions asc: Roving Alpha (0), Roving Beta (1), Roving Charlie (2)
+    assert.deepEqual(
+      tr.rows.map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        nik: r.nik,
+        sessions: r.sessions,
+        defect_rate: r.defect_rate,
+        over_threshold: r.over_threshold,
+        status: r.status,
+      })),
+      [
+        {
+          id: Number(rovZero.id),
+          name: 'Roving Alpha',
+          nik: 'ROV-001',
+          sessions: 0,
+          defect_rate: null,
+          over_threshold: false,
+          status: 'Belum input',
+        },
+        {
+          id: Number(rovPartial.id),
+          name: 'Roving Beta',
+          nik: 'ROV-002',
+          sessions: 1,
+          defect_rate: 10,
+          over_threshold: false,
+          status: 'Sebagian',
+        },
+        {
+          id: Number(rovFull.id),
+          name: 'Roving Charlie',
+          nik: 'ROV-003',
+          sessions: 2,
+          defect_rate: 25,
+          over_threshold: true,
+          status: 'Lengkap',
+        },
+      ]
+    )
+
+    // 2. Filtered by model2 (no sessions for model2) => all 3 roving show 0 sessions
+    const pageModel2 = await parseInertiaPage(`/admin?model_id=${model2.id}`)
+    assert.equal(pageModel2.props.todayRovings.without_input, 3)
+    assert.isTrue(pageModel2.props.todayRovings.rows.every((r: any) => r.sessions === 0))
+
+    // 3. Filtered by cell2 (no sessions for cell2) => all 3 roving show 0 sessions
+    const pageCell2 = await parseInertiaPage(`/admin?cell_id=${cell2.id}`)
+    assert.equal(pageCell2.props.todayRovings.without_input, 3)
+    assert.isTrue(pageCell2.props.todayRovings.rows.every((r: any) => r.sessions === 0))
+  })
 })

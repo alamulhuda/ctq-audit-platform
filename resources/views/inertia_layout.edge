@@ -21,8 +21,16 @@
 
   <title inertia>CTQ Audit Dashboard</title>
 
-  <link rel="preconnect" href="https://fonts.bunny.net">
-  <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700|inter:400,500,600,700,800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+  <link
+    rel="preload"
+    as="style"
+    href="https://fonts.bunny.net/css?family=figtree:400,500,600,700|inter:400,500,600,700,800&display=swap"
+    onload="this.onload=null;this.rel='stylesheet'"
+  />
+  <noscript>
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700|inter:400,500,600,700,800&display=swap" rel="stylesheet" />
+  </noscript>
 
   @vite(['resources/js/app.js', `resources/js/Pages/${page.component}.vue`])
   @inertiaHead()

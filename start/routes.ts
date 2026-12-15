@@ -296,6 +296,7 @@ router.get('/storage/*', async ({ params, response }) => {
   if (!resolved || !(await StorageService.exists(wildcard))) {
     return response.notFound('File tidak ditemukan.')
   }
+  response.header('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400')
   return response.download(resolved)
 })
 

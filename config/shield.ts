@@ -1,4 +1,8 @@
+import env from '#start/env'
+import app from '@adonisjs/core/services/app'
 import { defineConfig } from '@adonisjs/shield'
+
+const secureCookie = env.get('SESSION_SECURE_COOKIE') ?? app.inProduction
 
 const shieldConfig = defineConfig({
   /**
@@ -35,7 +39,7 @@ const shieldConfig = defineConfig({
    * Force browser to always use HTTPS
    */
   hsts: {
-    enabled: true,
+    enabled: secureCookie,
     maxAge: '180 days',
   },
 

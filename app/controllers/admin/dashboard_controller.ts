@@ -108,9 +108,9 @@ export default class AdminDashboardController {
       this.tqcDailySeries(sparkFilters),
     ])
 
-    // 3. Today cell status
-    const todayCells = await this.todayCellStatus(filters, today, dailyThreshold)
-    const cellsWithoutInput = todayCells.filter((c) => c.sessions === 0).length
+    // 3. Today roving input status
+    const todayRovings = await this.todayRovingStatus(filters, today, dailyThreshold)
+    const rovingsWithoutInput = todayRovings.filter((r) => r.sessions === 0).length
 
     // 4. Recent TQC imports
     const sevenDaysAgo = today.minus({ days: 7 }).toSQL()!
@@ -245,9 +245,9 @@ export default class AdminDashboardController {
         rqc: rqcChart,
         tqc: tqcChart,
       },
-      todayCells: {
-        rows: todayCells,
-        without_input: cellsWithoutInput,
+      todayRovings: {
+        rows: todayRovings,
+        without_input: rovingsWithoutInput,
       },
       recentImports: {
         rows: recentImports,
@@ -348,32 +348,32 @@ export default class AdminDashboardController {
     return series
   }
 
-  private async todayCellStatus(filters: DashboardFilters, today: DateTime, threshold: number) {
+  private async todayRovingStatus(filters: DashboardFilters, today: DateTime, threshold: number) {
     const todayStr = today.toISODate()!
 
     const query = db
-      .from('cells')
+      .from('users')
       .leftJoin('rqc_inspections', (join) => {
         join
-          .on('rqc_inspections.cell_id', '=', 'cells.id')
+          .on('rqc_inspections.user_id', '=', 'users.id')
           .andOnVal('rqc_inspections.inspected_date', '=', todayStr)
         if (filters.modelId) {
           join.andOnVal('rqc_inspections.model_id', '=', filters.modelId)
         }
+        if (filters.cellId) {
+          join.andOnVal('rqc_inspections.cell_id', '=', filters.cellId)
+        }
       })
       .leftJoin('rqc_items', 'rqc_items.rqc_inspection_id', 'rqc_inspections.id')
-      .groupBy('cells.id', 'cells.name', 'cells.factory')
-      .select('cells.id', 'cells.name', 'cells.factory')
+      .where('users.role', 'roving')
+      .where('users.is_active', true)
+      .groupBy('users.id', 'users.name', 'users.nik')
+      .select('users.id', 'users.name', 'users.nik')
       .select(db.raw('COUNT(DISTINCT rqc_inspections.id) as sessions'))
       .select(db.raw('COALESCE(SUM(rqc_items.qty_check), 0) as sample'))
       .select(db.raw('COALESCE(SUM(rqc_items.qty_defect), 0) as defect'))
       .orderBy('sessions', 'asc')
-      .orderBy('cells.name', 'asc')
-      .limit(10)
-
-    if (filters.cellId) {
-      query.where('cells.id', filters.cellId)
-    }
+      .orderBy('users.name', 'asc')
 
     const rows = await query
     return rows.map((row) => {
@@ -385,7 +385,7 @@ export default class AdminDashboardController {
       return {
         id: Number(row.id),
         name: String(row.name),
-        factory: row.factory ? String(row.factory) : null,
+        nik: row.nik ? String(row.nik) : null,
         sessions,
         sample,
         defect,

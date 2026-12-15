@@ -140,9 +140,6 @@ function onFileChange(event) {
     const picked = Array.from(event.target?.files ?? []);
     if (picked.length === 0) return;
     uploadForm.files = [...uploadForm.files, ...picked];
-    if (!uploadPresetGroup.value && !uploadForm.label && picked[0]) {
-        uploadForm.label = picked[0].name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
-    }
     if (fileInputRef.value) fileInputRef.value.value = '';
 }
 

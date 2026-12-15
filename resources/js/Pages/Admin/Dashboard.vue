@@ -29,7 +29,7 @@ const props = defineProps({
     threshold: { type: Number, required: true },
     overview: { type: Object, required: true },
     charts: { type: Object, required: true },
-    todayCells: { type: Object, required: true },
+    todayRovings: { type: Object, required: true },
     recentImports: { type: Object, required: true },
     access: { type: Object, required: true },
     activities: { type: Object, required: true },
@@ -329,60 +329,60 @@ function initials(name) {
             />
         </div>
 
-        <!-- Row 3: Today Cell Status + Recent TQC Imports -->
+        <!-- Row 3: Today Roving Status + Recent TQC Imports -->
         <div class="mt-6 grid gap-4 lg:grid-cols-12">
             <Card class="overflow-hidden lg:col-span-7">
                 <div class="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
                     <div>
-                        <h3 class="text-base font-semibold tracking-tight text-foreground">Status Input RQC Hari Ini</h3>
-                        <p class="text-sm text-muted-foreground">Target 2 sesi per cell (Morning &amp; Afternoon). Cell kosong tampil teratas.</p>
+                        <h3 class="text-base font-semibold tracking-tight text-foreground">Status Input Hari Ini</h3>
+                        <p class="text-sm text-muted-foreground">Target 2 sesi per roving (Morning &amp; Afternoon). Roving belum input tampil teratas.</p>
                     </div>
-                    <Badge :variant="todayCells.without_input > 0 ? 'destructive' : 'success'">
-                        {{ todayCells.without_input > 0 ? `${todayCells.without_input} belum input` : 'Semua terisi' }}
+                    <Badge :variant="todayRovings.without_input > 0 ? 'destructive' : 'success'">
+                        {{ todayRovings.without_input > 0 ? `${todayRovings.without_input} belum input` : 'Semua terisi' }}
                     </Badge>
                 </div>
 
-                <div class="overflow-x-auto">
+                <div class="max-h-[380px] overflow-x-auto overflow-y-auto">
                     <table class="w-full text-left text-sm">
                         <thead>
                             <tr class="border-b border-border bg-muted/30 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                                <th class="px-5 py-2">Cell</th>
+                                <th class="px-5 py-2">Roving</th>
                                 <th class="px-4 py-2 text-center">Sesi</th>
                                 <th class="px-4 py-2 text-right">Defect Rate</th>
                                 <th class="px-5 py-2 text-right">Status</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border/70">
-                            <tr v-for="cell in todayCells.rows" :key="cell.id" class="hover:bg-muted/30">
+                            <tr v-for="roving in todayRovings.rows" :key="roving.id" class="hover:bg-muted/30">
                                 <td class="px-5 py-2.5">
-                                    <div class="font-medium text-foreground">{{ cell.name }}</div>
-                                    <div v-if="cell.factory" class="text-[11px] text-muted-foreground">{{ cell.factory }}</div>
+                                    <div class="font-medium text-foreground">{{ roving.name }}</div>
+                                    <div v-if="roving.nik" class="text-[11px] text-muted-foreground">{{ roving.nik }}</div>
                                 </td>
                                 <td class="px-4 py-2.5 text-center font-mono text-xs tabular-nums">
-                                    {{ cell.sessions }} / 2
+                                    {{ roving.sessions }} / 2
                                 </td>
                                 <td class="px-4 py-2.5 text-right text-xs font-medium tabular-nums">
-                                    <span :class="cell.over_threshold ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'">
-                                        {{ formatRate(cell.defect_rate) }}
+                                    <span :class="roving.over_threshold ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'">
+                                        {{ formatRate(roving.defect_rate) }}
                                     </span>
                                 </td>
                                 <td class="px-5 py-2.5 text-right">
                                     <Badge
                                         :variant="
-                                            cell.status === 'Lengkap'
+                                            roving.status === 'Lengkap'
                                                 ? 'success'
-                                                : cell.status === 'Sebagian'
+                                                : roving.status === 'Sebagian'
                                                     ? 'warning'
                                                     : 'destructive'
                                         "
                                     >
-                                        {{ cell.status }}
+                                        {{ roving.status }}
                                     </Badge>
                                 </td>
                             </tr>
-                            <tr v-if="!todayCells.rows.length">
+                            <tr v-if="!todayRovings.rows.length">
                                 <td colspan="4" class="px-5 py-8 text-center text-xs text-muted-foreground">
-                                    Belum ada data cell.
+                                    Belum ada akun roving aktif.
                                 </td>
                             </tr>
                         </tbody>
