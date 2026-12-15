@@ -183,11 +183,15 @@ test.group('Fase 5 CTQ Documents & QR Endpoints (Auth Required)', (group) => {
 
     const rovingLogin = await loginWith('NIK-ROV-502', 'secret1234')
     const rovingRes = await fetchHtml(rovingLogin.jar, `/d/m/${forbiddenDoc.publicToken}`)
+    const rovingHtml = await rovingRes.text()
     assert.equal(rovingRes.status, 403)
+    assert.include(rovingHtml, 'Errors/Forbidden')
 
     const auditorLogin = await loginWith('NIK-AUD-503', 'secret1234')
     const auditorRes = await fetchHtml(auditorLogin.jar, `/d/m/${forbiddenDoc.publicToken}`)
+    const auditorHtml = await auditorRes.text()
     assert.equal(auditorRes.status, 403)
+    assert.include(auditorHtml, 'Errors/Forbidden')
   })
 
   test('One model can own multiple CTQ documents with distinct seasons and public tokens', async ({

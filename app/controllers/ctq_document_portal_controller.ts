@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import CtqDocument from '#models/ctq_document'
 import StorageService from '#services/storage_service'
+import { renderForbidden } from '#services/forbidden_response'
 import { absoluteUrl } from '#services/url_helper'
 
 function slugify(input: string): string {
@@ -82,7 +83,8 @@ export default class CtqDocumentPortalController {
     return inertia.render('CtqDocuments/Index', { documents })
   }
 
-  async show({ params, auth, request, response, inertia }: HttpContext) {
+  async show(ctx: HttpContext) {
+    const { params, auth, request, inertia } = ctx
     const user = auth.getUserOrFail()
 
     const doc = await CtqDocument.query()
@@ -97,7 +99,7 @@ export default class CtqDocumentPortalController {
       .firstOrFail()
 
     if (!(await user.canViewModel(Number(doc.modelId)))) {
-      return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+      return renderForbidden(ctx, 'Akun ini tidak memiliki akses ke dokumen model tersebut.')
     }
 
     const model = doc.model
