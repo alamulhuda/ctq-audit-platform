@@ -1,62 +1,62 @@
 # CTQ Audit Platform
 
-Aplikasi web **CTQ Audit** (RQC, TQC, dan CTQ Document) untuk lini produksi sepatu — dibangun sebagai monorepo **AdonisJS v6 (TypeScript) + PostgreSQL + Inertia 2 + Vue 3**.
+A **CTQ Audit** web platform (RQC, TQC, and CTQ Document management) for footwear production lines — built as a unified **AdonisJS v6 (TypeScript) + PostgreSQL + Inertia 2 + Vue 3** monorepo.
 
-## Modul Utama
+## Core Modules
 
-- **Dashboard Auditor (`/`, `/dashboard/*`)** — Dashboard RQC Inline, TQC EOL, Master 50:50, Gabungan, Defect CTQ (USP), dan halaman Immediate Action (read-only untuk `auditor`, akses penuh untuk `admin`).
-- **Input RQC Mobile-First (`/rqc/*`)** — Pemilih model, wizard input RQC multi-area, upload foto defect/action plan terkompresi, dan riwayat inspeksi untuk `roving` (mendukung PWA).
-- **Portal CTQ Document (`/ctq-documents/*`, `/d/*`)** — Daftar dokumen audit per model, assessment point, bukti foto/lampiran, dan QR Barcode (wajib login dengan redirect otomatis ke URL hasil scan serta pembatasan akses per model).
-- **Panel Admin (`/admin/*`)** — Manajemen master setup CTQ, artikel, PO, kalender produksi TQC, impor/ekspor XLSX & CSV (RQC & TQC), manajemen CTQ Document, pengguna & peran, pengaturan dashboard, serta notifikasi in-app (`shadcn-vue`).
+- **Auditor Dashboard (`/`, `/dashboard/*`)** — Interactive RQC Inline, TQC EOL, Master 50:50, Combined, Defect CTQ (USP), and Immediate Action views (read-only for `auditor`, full access for `admin`).
+- **Mobile-First RQC Input (`/rqc/*`)** — Model picker, multi-area RQC inspection wizard, client-compressed defect and action-plan photo uploads, and inspection history for `roving` users (PWA-enabled).
+- **CTQ Document Portal (`/ctq-documents/*`, `/d/*`)** — Per-model audit documents, assessment points, photo/file evidence, and QR Barcode access (authenticated with automatic post-login redirect to the scanned URL and per-model authorization).
+- **Admin Panel (`/admin/*`)** — Master CTQ setup, articles, purchase orders, TQC production calendar, XLSX/CSV import & export (RQC & TQC), CTQ Document management, users & roles, dashboard settings, and in-app notifications (`shadcn-vue`).
 
-## Stack Teknologi
+## Tech Stack
 
 - **Backend:** Node.js 22+, TypeScript 5.8, AdonisJS v6 (`@adonisjs/core`, `@adonisjs/lucid`, `@adonisjs/auth`, `@adonisjs/session`, `@adonisjs/shield`, `@vinejs/vine`)
 - **Database:** PostgreSQL (`pg`)
 - **Frontend:** Inertia 2 (`@inertiajs/vue3`) + Vue 3 (`<script setup>`) + Vite 6 + Tailwind CSS v3 + `shadcn-vue` (`reka-ui`, `lucide-vue-next`, `@unovis/vue`)
-- **Visualisasi & File:** ECharts (`vue-echarts`), ExcelJS, `csv-parse`, `qrcode`, `archiver`
+- **Charts & Files:** ECharts (`vue-echarts`), ExcelJS, `csv-parse`, `qrcode`, `archiver`
 - **Testing & Quality:** Japa (`@japa/runner`), ESLint, Prettier, TypeScript (`tsc --noEmit`)
 
-## Memulai (Development)
+## Getting Started
 
 ```bash
 # 1. Install dependencies
 npm install
 
-# 2. Salin konfigurasi environment dan sesuaikan kredensial PostgreSQL
+# 2. Copy the environment file and configure PostgreSQL credentials
 cp .env.example .env
 
-# 3. Jalankan migrasi database
+# 3. Run database migrations
 node ace migration:run
 
-# 4. (Opsional) Seed data demo / akun admin awal
+# 4. (Optional) Seed demo data / initial admin account
 node ace db:seed
 
-# 5. Jalankan server pengembangan (AdonisJS + Vite HMR)
+# 5. Start the development server (AdonisJS + Vite HMR)
 npm run dev
 ```
 
-## Perintah Penting
+## Available Scripts
 
 ```bash
-npm run dev              # Server pengembangan + Vite HMR
-npm run build            # Build produksi (backend + aset Vite)
-npm run start            # Jalankan hasil build produksi
-npm run test             # Jalankan seluruh test suite (Japa)
-npm run typecheck        # Cek tipe TypeScript (tsc --noEmit)
-npm run lint             # Cek ESLint
-npm run format           # Format kode dengan Prettier
-npm run tunnel           # Demo tunnel via Cloudflare
-npm run tunnel:tailscale # Demo tunnel via Tailscale Funnel
+npm run dev              # Development server + Vite HMR
+npm run build            # Production build (TypeScript + Vite assets)
+npm run start            # Start the production build
+npm run test             # Run the test suite (Japa)
+npm run typecheck        # Run TypeScript type checking (tsc --noEmit)
+npm run lint             # Run ESLint
+npm run format           # Format code with Prettier
+npm run tunnel           # Expose local demo via Cloudflare Tunnel
+npm run tunnel:tailscale # Expose local demo via Tailscale Funnel
 ```
 
-## Peran Pengguna (RBAC)
+## User Roles (RBAC)
 
-- **`admin`**: akses penuh ke panel `/admin`, dashboard auditor, portal CTQ Document, dan input RQC atas nama roving.
-- **`document`**: mengelola CTQ Document di `/admin/ctq-documents` dan mengakses portal `/ctq-documents`.
-- **`auditor`**: read-only pada dashboard dan/atau CTQ Document sesuai flag akses (`can_access_dashboard`, `can_access_documents`) dan pembatasan model (`model_user`).
-- **`roving`**: khusus input & riwayat RQC di `/rqc` sesuai penugasan model (`model_user`).
+- **`admin`**: Full access to the `/admin` panel, auditor dashboard, CTQ Document portal, and RQC entry on behalf of roving inspectors.
+- **`document`**: Manages CTQ Documents under `/admin/ctq-documents` and views the `/ctq-documents` portal.
+- **`auditor`**: Read-only access to the dashboard and/or CTQ Documents based on access flags (`can_access_dashboard`, `can_access_documents`) and model restrictions (`model_user`).
+- **`roving`**: Restricted to RQC input and own history under `/rqc` for admin-assigned models (`model_user`).
 
-## Dokumentasi
+## Documentation
 
-Lihat folder [docs/](docs/README.md) untuk PRD, skema database, dan rencana desain, serta [AGENTS.md](AGENTS.md) untuk panduan konvensi kode dan aturan domain.
+See the [docs/](docs/README.md) folder for the PRD, database schema, and design plans, as well as [AGENTS.md](AGENTS.md) for code conventions and domain rules.
