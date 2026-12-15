@@ -29,6 +29,25 @@ export default class StorageService {
     return resolved
   }
 
+  /**
+   * Resolve path sekaligus mengembalikan path relatif kanonik (tanpa ./ atau ../)
+   * untuk pengecekan otorisasi berbasis folder.
+   */
+  static resolveSafeRelative(
+    relativePath: string
+  ): { resolved: string; normalizedRelative: string } | null {
+    const resolved = this.resolveSafePath(relativePath)
+    if (!resolved) {
+      return null
+    }
+    const root = path.resolve(this.rootDir())
+    const normalizedRelative = path.relative(root, resolved).replace(/\\/g, '/')
+    if (!normalizedRelative || normalizedRelative.startsWith('..') || path.isAbsolute(normalizedRelative)) {
+      return null
+    }
+    return { resolved, normalizedRelative }
+  }
+
   static async storeUpload(file: MultipartFile, folder: string): Promise<string> {
     const safeFolder = folder.replace(/^\/+|\/+$/g, '').replace(/\.\./g, '')
     const targetDir = this.resolveSafePath(safeFolder)

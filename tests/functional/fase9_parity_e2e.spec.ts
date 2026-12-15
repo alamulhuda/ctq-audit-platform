@@ -521,10 +521,16 @@ test.group('Fase 9 End-to-End Workflows & Mathematical Parity', (group) => {
     const actionPhotoPath = savedDefect.photoActionPlan!
 
     try {
-      // Pastikan file dapat diakses lewat /storage/*
-      const servedDefect = await fetch(`${baseUrl}${StorageService.publicUrl(photoPath)}`)
+      // Tanpa login harus ditolak 401; dengan sesi login file dapat diakses lewat /storage/*
+      const unauthDefect = await fetch(`${baseUrl}${StorageService.publicUrl(photoPath)}`)
+      assert.equal(unauthDefect.status, 401)
+      const servedDefect = await fetch(`${baseUrl}${StorageService.publicUrl(photoPath)}`, {
+        headers: { cookie: rovJar.header() },
+      })
       assert.equal(servedDefect.status, 200)
-      const servedAction = await fetch(`${baseUrl}${StorageService.publicUrl(actionPhotoPath)}`)
+      const servedAction = await fetch(`${baseUrl}${StorageService.publicUrl(actionPhotoPath)}`, {
+        headers: { cookie: rovJar.header() },
+      })
       assert.equal(servedAction.status, 200)
 
       // Edit via POST /rqc/riwayat/:id dengan _method=put: pertahankan photo, hapus photo_action_plan

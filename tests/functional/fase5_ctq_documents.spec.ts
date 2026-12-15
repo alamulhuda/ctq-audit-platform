@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
 import CtqDocument from '#models/ctq_document'
@@ -6,6 +8,7 @@ import CtqDocumentPoint from '#models/ctq_document_point'
 import Model from '#models/model'
 import User from '#models/user'
 import PasswordService from '#services/password_service'
+import StorageService from '#services/storage_service'
 import { baseUrl, CookieJar, loginWith } from '../support/http_helper.js'
 
 async function fetchHtml(jar: CookieJar, path: string) {
@@ -238,5 +241,108 @@ test.group('Fase 5 CTQ Documents & QR Endpoints (Auth Required)', (group) => {
     assert.equal(res2.status, 200)
     assert.include(await res1.text(), 'AUD-MULTI-01')
     assert.include(await res2.text(), 'AUD-MULTI-02')
+  })
+
+  test('Storage enforces normalized path auth, model access, and rejects SVG/HTML uploads', async ({
+    assert,
+  }) => {
+    const hash = await PasswordService.hash('secret1234')
+    await User.create({
+      nik: 'NIK-ADM-505',
+      name: 'Admin Security Test',
+      email: 'admin-505@example.com',
+      password: hash,
+      role: 'admin',
+      isActive: true,
+    })
+    const restrictedAuditor = await User.create({
+      nik: 'NIK-AUD-506',
+      name: 'Auditor Model A',
+      email: 'auditor-506@example.com',
+      password: hash,
+      role: 'auditor',
+      isActive: true,
+      canAccessDashboard: true,
+      canAccessDocuments: true,
+    })
+
+    const modelA = await Model.create({ name: 'MODEL SEC A', isActive: true })
+    const modelB = await Model.create({ name: 'MODEL SEC B', isActive: true })
+    await db.table('model_user').insert({
+      user_id: restrictedAuditor.id,
+      model_id: modelA.id,
+    })
+
+    const docB = await CtqDocument.create({
+      modelId: modelB.id,
+      articles: ['SEC-01'],
+      developmentSeason: 'FW26',
+      auditReferenceId: 'AUD-SEC-01',
+      overallStatus: 'PASSED',
+      publicToken: CtqDocument.generateToken(),
+    })
+    const pointB = await CtqDocumentPoint.create({
+      ctqDocumentId: docB.id,
+      pointNumber: 1,
+      title: 'Security Check',
+      result: 'YES',
+      sortOrder: 1,
+    })
+
+    // Buat file uji di storage/uploads/ctq-documents/{docB.id}/test-sec.png
+    const relPath = `ctq-documents/${docB.id}/test-sec.png`
+    const fullPath = StorageService.resolveSafePath(relPath)!
+    await fs.mkdir(path.dirname(fullPath), { recursive: true })
+    await fs.writeFile(fullPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+
+    try {
+      // 1. Tanpa login (termasuk path non-kanonik ./ctq-documents/...) -> 401
+      const guestDirect = await fetch(`${baseUrl}/storage/${relPath}`)
+      assert.equal(guestDirect.status, 401)
+      const guestDot = await fetch(`${baseUrl}/storage/./${relPath}`)
+      assert.equal(guestDot.status, 401)
+      const guestTraverse = await fetch(`${baseUrl}/storage/other/../${relPath}`)
+      assert.equal(guestTraverse.status, 401)
+
+      // 2. Auditor yang hanya boleh Model A tidak boleh akses file Model B -> 403
+      const auditorLogin = await loginWith('NIK-AUD-506', 'secret1234')
+      const auditorRes = await fetch(`${baseUrl}/storage/${relPath}`, {
+        headers: { cookie: auditorLogin.jar.header() },
+      })
+      assert.equal(auditorRes.status, 403)
+
+      // 3. Admin boleh mengakses file Model B -> 200 dengan Cache-Control private
+      const adminLogin = await loginWith('NIK-ADM-505', 'secret1234')
+      const adminRes = await fetch(`${baseUrl}/storage/${relPath}`, {
+        headers: { cookie: adminLogin.jar.header() },
+      })
+      assert.equal(adminRes.status, 200)
+      assert.include(adminRes.headers.get('cache-control') ?? '', 'private')
+
+      // 4. Upload file SVG berbahaya ditolak (tidak tersimpan)
+      const form = new FormData()
+      form.append('label', 'Dangerous SVG')
+      form.append(
+        'file',
+        new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], { type: 'image/svg+xml' }),
+        'xss.svg'
+      )
+      const uploadHeaders: Record<string, string> = { cookie: adminLogin.jar.header() }
+      const xsrf = adminLogin.jar.xsrfToken()
+      if (xsrf) uploadHeaders['x-xsrf-token'] = xsrf
+
+      await fetch(`${baseUrl}/admin/ctq-document-points/${pointB.id}/attachments`, {
+        method: 'POST',
+        headers: uploadHeaders,
+        body: form,
+        redirect: 'manual',
+      })
+      const savedCount = await CtqDocumentAttachment.query()
+        .where('ctq_document_point_id', pointB.id)
+        .count('* as total')
+      assert.equal(Number(savedCount[0].$extras.total), 0)
+    } finally {
+      await StorageService.deleteIfExists(relPath)
+    }
   })
 })

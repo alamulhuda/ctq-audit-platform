@@ -379,9 +379,27 @@ export default class CtqDocumentController {
 
     const data = await request.validateUsing(attachmentMetaValidator)
 
-    let uploadedFiles = request.files('files', { size: '25mb' })
+    const allowedAttachmentExts = [
+      'pdf',
+      'xlsx',
+      'xls',
+      'csv',
+      'doc',
+      'docx',
+      'ppt',
+      'pptx',
+      'txt',
+      'png',
+      'jpg',
+      'jpeg',
+      'webp',
+      'gif',
+    ]
+    const safeImageExts = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif'])
+
+    let uploadedFiles = request.files('files', { size: '25mb', extnames: allowedAttachmentExts })
     if (uploadedFiles.length === 0) {
-      const single = request.file('file', { size: '25mb' })
+      const single = request.file('file', { size: '25mb', extnames: allowedAttachmentExts })
       if (single) uploadedFiles = [single]
     }
     if (uploadedFiles.length === 0) {
@@ -409,7 +427,8 @@ export default class CtqDocumentController {
         `ctq-documents/${point.ctqDocumentId}`
       )
       const mime = file.type && file.subtype ? `${file.type}/${file.subtype}` : null
-      const isImage = Boolean(mime && mime.startsWith('image/'))
+      const ext = (file.extname || '').toLowerCase()
+      const isImage = Boolean(mime && mime.startsWith('image/') && safeImageExts.has(ext))
 
       await CtqDocumentAttachment.create({
         ctqDocumentPointId: point.id,

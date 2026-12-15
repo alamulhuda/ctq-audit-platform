@@ -7,8 +7,10 @@
 |
 */
 
+import path from 'node:path'
 import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
+import CtqDocument from '#models/ctq_document'
 import StorageService from '#services/storage_service'
 
 const AuthController = () => import('#controllers/auth_controller')
@@ -290,26 +292,60 @@ router
   .prefix('/d')
   .use([middleware.auth(), middleware.documentViewer()])
 
-// Safe local storage serving (/storage/*) — kompatibel dengan URL foto Laravel
+// Safe local storage serving (/storage/*) — wajib login + otorisasi berbasis folder kanonik
+const SAFE_INLINE_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'])
+
 router.get('/storage/*', async ({ params, auth, response }) => {
   const wildcard = Array.isArray(params['*']) ? params['*'].join('/') : String(params['*'] ?? '')
-  const isCtqDocFile = wildcard.startsWith('ctq-documents/')
-  if (isCtqDocFile) {
-    const isAuthenticated = await auth.check()
-    if (!isAuthenticated || !auth.user?.hasDocumentAccess()) {
-      return response.unauthorized('Silakan login untuk mengakses file dokumen CTQ.')
-    }
-  }
-  const resolved = StorageService.resolveSafePath(wildcard)
-  if (!resolved || !(await StorageService.exists(wildcard))) {
+  const safe = StorageService.resolveSafeRelative(wildcard)
+  if (!safe) {
     return response.notFound('File tidak ditemukan.')
   }
-  response.header(
-    'Cache-Control',
-    isCtqDocFile
-      ? 'private, max-age=3600'
-      : 'public, max-age=604800, stale-while-revalidate=86400'
-  )
+
+  const isAuthenticated = await auth.check()
+  const user = auth.user
+  if (!isAuthenticated || !user || !user.isActive) {
+    return response.unauthorized('Silakan login untuk mengakses file ini.')
+  }
+
+  const { resolved, normalizedRelative } = safe
+
+  // File impor mentah ERP hanya untuk admin
+  if (
+    normalizedRelative.startsWith('tqc-imports/') ||
+    normalizedRelative.startsWith('rqc-imports/')
+  ) {
+    if (!user.isAdmin()) {
+      return response.forbidden('Akses file impor hanya untuk admin.')
+    }
+  }
+
+  // File CTQ Document wajib izin akses dokumen + hak akses model
+  if (normalizedRelative.startsWith('ctq-documents/')) {
+    if (!user.hasDocumentAccess()) {
+      return response.forbidden('Akun ini tidak memiliki izin membuka dokumen CTQ.')
+    }
+    const docIdMatch = normalizedRelative.match(/^ctq-documents\/(\d+)\//)
+    if (docIdMatch) {
+      const doc = await CtqDocument.query()
+        .where('id', Number(docIdMatch[1]))
+        .select('id', 'model_id')
+        .first()
+      if (doc && !(await user.canViewModel(Number(doc.modelId)))) {
+        return response.forbidden('Akun ini tidak memiliki akses ke dokumen model tersebut.')
+      }
+    }
+  }
+
+  if (!(await StorageService.exists(normalizedRelative))) {
+    return response.notFound('File tidak ditemukan.')
+  }
+
+  response.header('Cache-Control', 'private, max-age=3600')
+  const ext = path.extname(resolved).toLowerCase()
+  if (!SAFE_INLINE_IMAGE_EXTS.has(ext)) {
+    return response.attachment(resolved)
+  }
   return response.download(resolved)
 })
 
