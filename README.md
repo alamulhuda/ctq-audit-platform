@@ -59,4 +59,4 @@ npm run tunnel:tailscale # Demo tunnel via Tailscale Funnel
 
 ## Dokumentasi
 
-Lihat folder [docs/](docs/README.md) untuk PRD, skema database, rencana desain, dan catatan keputusan arsitektur (`docs/decisions/`), serta [AGENTS.md](AGENTS.md) untuk panduan konvensi kode dan aturan domain.
+Lihat folder [docs/](docs/README.md) untuk PRD, skema database, dan rencana desain, serta [AGENTS.md](AGENTS.md) untuk panduan konvensi kode dan aturan domain.

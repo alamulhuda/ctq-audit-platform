@@ -16,15 +16,12 @@ Dokumen acuan ada di `docs/`:
 
 - `docs/prd/` — PRD (sumber kebutuhan)
 - `docs/database/` — skema database (HTML)
-- `docs/decisions/` — keputusan arsitektur & domain yang sudah dikunci
 - `docs/plans/` — dokumen desain & rencana migrasi
-
-Jangan ubah keputusan domain di `docs/decisions/` tanpa persetujuan user.
 
 ## Stack
 
 - Node.js 22+, TypeScript 5.8, **AdonisJS v6** (`@adonisjs/core`, `@adonisjs/lucid`, `@adonisjs/auth`, `@adonisjs/session`, `@adonisjs/shield`, `@vinejs/vine`)
-- **PostgreSQL** (`pg` + Lucid ORM); seluruh kode PHP/Laravel/Filament/MySQL lama sudah dihapus (lihat `docs/decisions/0013-admin-inertia-vue.md` dan `docs/decisions/0014-migrasi-adonisjs-postgresql.md`)
+- **PostgreSQL** (`pg` + Lucid ORM); seluruh kode PHP/Laravel/Filament/MySQL lama sudah dihapus.
 - Inertia 2 (`@inertiajs/vue3`) + Vue 3 + Vite 6 + Tailwind CSS v3 + `shadcn-vue` (`reka-ui`, `lucide-vue-next`, `@unovis/vue` untuk chart admin)
 - ECharts (`vue-echarts`) untuk dashboard auditor
 - `exceljs` & `csv-parse` untuk impor/ekspor XLSX/CSV
@@ -56,7 +53,7 @@ node ace db:seed         # Jalankan seeder
 - Halaman Vue di `resources/js/Pages/` (admin di `resources/js/Pages/Admin/`, halaman error 403/404 di `resources/js/Pages/Errors/`), komponen di `resources/js/Components/`, layout di `resources/js/Layouts/`.
 - Penyimpanan file lokal di `storage/uploads/` melalui `StorageService` (wajib login di `/storage/*` dengan pengecekan path kanonik dan hak akses folder/model).
 - Jangan edit `node_modules/` atau `build/`.
-- Jangan tambah paket tanpa alasan jelas; cek `docs/decisions/` dulu.
+- Jangan tambah paket tanpa alasan jelas.
 
 ## Auth & role
 
@@ -73,17 +70,17 @@ node ace db:seed         # Jalankan seeder
 ## Aturan domain (jangan diubah tanpa keputusan baru)
 
 - Setup dashboard (tampilan) terpisah dari setup input RQC: parameter tampilan di `dashboard_settings`, parameter domain di `settings`.
-- RQC: input roving, sampel per proses mengikuti **`qty_check_default` setup CTQ** (bawaan 20 pcs, bukan pasang). Sampel sesi = **jumlah qty check seluruh proses aktif dari area yang dipilih (bisa lebih dari satu area)**; area tidak menambah sampel dan bukan dimensi laporan. Lihat `docs/decisions/0009` dan `docs/decisions/0011`.
-- Detail defect disimpan per `rqc_item_defect`: foto defect, action plan, foto action plan, root cause, corrective, dan stop line. Action plan dan root cause wajib saat qty defect > 0; foto opsional. Kolom detail item-level hanya legacy mirror (findings dashboard membaca per defect dengan fallback ke mirror). Lihat `docs/decisions/0010`.
-- Sesi RQC dapat memilih beberapa area sekaligus. Keunikan sesi = roving + tanggal + checking time + cell, bukan area. Area disimpan di pivot `rqc_inspection_areas`; target tetap 2 sesi per cell. Koreksi bebas menambah/menghapus area; menghapus area menghapus item/defect area itu dan minimal satu area harus tersisa. Lihat `docs/decisions/0011`.
-- `checking_time` = **label Checking Time** (`Pagi`/`Sore`), bukan shift, jam, atau waktu aktual. Jam kerja tidak konstan dan tidak divalidasi; roving bebas memilih sesi. Roving boleh mengoreksi sesi miliknya (sesi, cell, PO, area, item); tanggal dan model terkunci. Lihat `docs/decisions/0007` dan `0011`.
-- Target RQC = 2 sesi per cell per hari (Pagi dan Sore); satu roving per cell dengan handover diperbolehkan. Sampel tiap sesi mengikuti jumlah qty check seluruh proses. Sesi ke-3 dan seterusnya tetap disimpan tetapi diberi peringatan target terlampaui. Area (statistik, filter, grafik) tidak dipakai di laporan dashboard; panel proses tetap dikelompokkan per area setup. Lihat `docs/decisions/0008` dan `docs/decisions/0009`.
+- RQC: input roving, sampel per proses mengikuti **`qty_check_default` setup CTQ** (bawaan 20 pcs, bukan pasang). Sampel sesi = **jumlah qty check seluruh proses aktif dari area yang dipilih (bisa lebih dari satu area)**; area tidak menambah sampel dan bukan dimensi laporan.
+- Detail defect disimpan per `rqc_item_defect`: foto defect, action plan, foto action plan, root cause, corrective, dan stop line. Action plan dan root cause wajib saat qty defect > 0; foto opsional. Kolom detail item-level hanya legacy mirror (findings dashboard membaca per defect dengan fallback ke mirror).
+- Sesi RQC dapat memilih beberapa area sekaligus. Keunikan sesi = roving + tanggal + checking time + cell, bukan area. Area disimpan di pivot `rqc_inspection_areas`; target tetap 2 sesi per cell. Koreksi bebas menambah/menghapus area; menghapus area menghapus item/defect area itu dan minimal satu area harus tersisa.
+- `checking_time` = **label Checking Time** (`Pagi`/`Sore`), bukan shift, jam, atau waktu aktual. Jam kerja tidak konstan dan tidak divalidasi; roving bebas memilih sesi. Roving boleh mengoreksi sesi miliknya (sesi, cell, PO, area, item); tanggal dan model terkunci.
+- Target RQC = 2 sesi per cell per hari (Pagi dan Sore); satu roving per cell dengan handover diperbolehkan. Sampel tiap sesi mengikuti jumlah qty check seluruh proses. Sesi ke-3 dan seterusnya tetap disimpan tetapi diberi peringatan target terlampaui. Area (statistik, filter, grafik) tidak dipakai di laporan dashboard; panel proses tetap dikelompokkan per area setup.
 - Input RQC roving lewat `/rqc` (`RqcInputController`), admin lewat `/admin/rqc-inspections` (`AdminRqcInspectionController`).
 - Kedua jalur wajib memakai `RqcInspectionService`; jangan duplikasi aturan di controller/form.
 - `rqc_inspections.user_id` = roving yang diinspeksi (termasuk saat admin input); `created_by` = admin yang mengetik. Sesi unik per roving/tanggal/waktu/cell; area tidak lagi menjadi bagian kunci unik.
 - Model tanpa `model_processes` aktif tidak muncul di daftar roving; area di form diambil dari setup model itu, bukan seluruh tabel `areas`.
-- Roving hanya bisa input model yang ditugaskan admin lewat pivot `model_user`. Roving tanpa penugasan tidak bisa input apa pun; input admin atas nama roving mengikuti penugasan yang sama, sedangkan koreksi sesi lama tetap bebas. Lihat `docs/decisions/0006`.
-- Model nonaktif (`models.is_active = false`) hilang dari picker model roving, form input RQC, dan tab Riwayat RQC; riwayatnya tetap ada di tab "Semua model" dan tetap bisa dikoreksi admin. Lihat `docs/decisions/0005`.
+- Roving hanya bisa input model yang ditugaskan admin lewat pivot `model_user`. Roving tanpa penugasan tidak bisa input apa pun; input admin atas nama roving mengikuti penugasan yang sama, sedangkan koreksi sesi lama tetap bebas.
+- Model nonaktif (`models.is_active = false`) hilang dari picker model roving, form input RQC, dan tab Riwayat RQC; riwayatnya tetap ada di tab "Semua model" dan tetap bisa dikoreksi admin.
 - RQC defect rate = **total defect / sampel sesi**, dengan sampel sesi = jumlah qty check proses. Area bukan dimensi laporan.
 - TQC: penyebut **960 per cell per hari** (`tqc_daily_checks`), bukan dari kolom `qty_check` file.
 - Pass rate = `1 − defect / sampel`. Jangan rata-ratakan persentase harian.
