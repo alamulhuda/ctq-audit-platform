@@ -760,9 +760,6 @@ const lightbox = ref(null);
                                                     <p class="truncate text-xs font-semibold text-slate-800">
                                                         {{ img.original_name }}
                                                     </p>
-                                                    <p class="text-[10px] font-medium text-slate-500">
-                                                        {{ img.label }} &middot; {{ img.extension }} &middot; {{ img.human_size }}
-                                                    </p>
                                                 </div>
                                                 <a
                                                     :href="img.download_url"
@@ -980,9 +977,6 @@ const lightbox = ref(null);
                                             <div class="min-w-0">
                                                 <p class="truncate text-xs font-semibold text-slate-800">
                                                     {{ img.original_name }}
-                                                </p>
-                                                <p class="text-[10px] font-medium text-slate-500">
-                                                    {{ img.label }} &middot; {{ img.extension }} &middot; {{ img.human_size }}
                                                 </p>
                                             </div>
                                             <a
